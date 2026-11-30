@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://scripts/level/LootChest.cs" id="5_chest"]
 [ext_resource type="Script" path="res://scripts/level/EnergyDrinkMachine.cs" id="6_energy"]
 
+[ext_resource type="PackedScene" path="res://scenes/level/loot_dispenser.tscn" id="92_spender"]
 [node name="ArenaGaenge" unique_id=1636446072 instance=ExtResource("1_ttyev")]
 ArenaSize = Vector2i(4000, 1400)
 ColorA = Color(0.2901961, 0.30980393, 0.3529412, 1)
@@ -123,3 +124,15 @@ SizeInTiles = Vector2i(1, 1)
 TileSize = 48
 Round = true
 Color = Color(0.35, 0.45, 0.6, 1)
+
+[node name="Fundbuero" parent="." instance=ExtResource("92_spender")]
+position = Vector2(1400, -250)
+SizeInTiles = Vector2i(1, 1)
+Color = Color(0.5, 0.4, 0.3, 1)
+FrontDirection = Vector2(-1, 0)
+MinInterval = 60.0
+MaxInterval = 100.0
+XpWeight = 4
+ShieldWeight = 4
+HealWeight = 2
+TriggerName = "fundkiste_auf"

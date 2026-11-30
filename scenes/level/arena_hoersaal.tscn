@@ -6,6 +6,7 @@
 
 [ext_resource type="Script" path="res://scripts/level/LootChest.cs" id="90_chest"]
 [ext_resource type="Script" path="res://scripts/level/ItemSpawnPoint.cs" id="91_items"]
+[ext_resource type="PackedScene" path="res://scenes/level/loot_dispenser.tscn" id="92_spender"]
 [node name="ArenaHoersaal" unique_id=1636446072 instance=ExtResource("1_80srh")]
 ArenaSize = Vector2i(3500, 2500)
 ColorA = Color(0.17254902, 0.20784314, 0.3137255, 1)
@@ -81,3 +82,27 @@ Color = Color(0.6, 0.6, 0.65, 1)
 position = Vector2(0, -900)
 SizeInTiles = Vector2i(2, 1)
 Color = Color(0.45, 0.3, 0.2, 1)
+
+[node name="Fundkiste1" parent="." instance=ExtResource("92_spender")]
+position = Vector2(-1300, 0)
+SizeInTiles = Vector2i(1, 1)
+Color = Color(0.5, 0.4, 0.3, 1)
+FrontDirection = Vector2(1, 0)
+MinInterval = 60.0
+MaxInterval = 100.0
+XpWeight = 3
+ShieldWeight = 7
+HealWeight = 0
+TriggerName = "fundkiste_auf"
+
+[node name="Fundkiste2" parent="." instance=ExtResource("92_spender")]
+position = Vector2(1300, 0)
+SizeInTiles = Vector2i(1, 1)
+Color = Color(0.5, 0.4, 0.3, 1)
+FrontDirection = Vector2(-1, 0)
+MinInterval = 60.0
+MaxInterval = 100.0
+XpWeight = 3
+ShieldWeight = 7
+HealWeight = 0
+TriggerName = "fundkiste_auf"

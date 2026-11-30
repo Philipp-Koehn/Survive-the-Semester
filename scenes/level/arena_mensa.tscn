@@ -7,6 +7,7 @@
 
 [ext_resource type="Script" path="res://scripts/level/LootChest.cs" id="90_chest"]
 [ext_resource type="Script" path="res://scripts/level/ItemSpawnPoint.cs" id="91_items"]
+[ext_resource type="PackedScene" path="res://scenes/level/loot_dispenser.tscn" id="92_spender"]
 [node name="ArenaMensa" unique_id=1636446072 instance=ExtResource("1_8bbq5")]
 ArenaSize = Vector2i(3500, 3500)
 ColorA = Color(0.7882353, 0.7607843, 0.6901961, 1)
@@ -120,3 +121,27 @@ position = Vector2(1300, -500)
 SizeInTiles = Vector2i(1, 1)
 Round = true
 Color = Color(0.25, 0.55, 0.3, 1)
+
+[node name="Tablettwagen1" parent="." instance=ExtResource("92_spender")]
+position = Vector2(-1250, 450)
+SizeInTiles = Vector2i(2, 1)
+Color = Color(0.75, 0.75, 0.8, 1)
+FrontDirection = Vector2(1, 0)
+MinInterval = 45.0
+MaxInterval = 90.0
+XpWeight = 2
+ShieldWeight = 2
+HealWeight = 6
+TriggerName = "tablett"
+
+[node name="Tablettwagen2" parent="." instance=ExtResource("92_spender")]
+position = Vector2(1250, -150)
+SizeInTiles = Vector2i(2, 1)
+Color = Color(0.75, 0.75, 0.8, 1)
+FrontDirection = Vector2(-1, 0)
+MinInterval = 45.0
+MaxInterval = 90.0
+XpWeight = 2
+ShieldWeight = 2
+HealWeight = 6
+TriggerName = "tablett"

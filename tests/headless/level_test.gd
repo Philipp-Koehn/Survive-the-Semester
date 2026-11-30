@@ -11,6 +11,7 @@ extends SceneTree
 #   ... -- flaeche <ort>      Flood-Fill (keine Sackgassen/abgeschlossenen Flächen), freie Mitte/Radwege/Sprenger/Kisten/Items
 #   ... -- haengen <szenario> Spieler hinter Hindernis, 6 Gegner von der anderen Seite: kommen sie an?
 #   ... -- ruhezone           Takt der Ruhezone: aus/an, Ankündigung, Bremse, vorzeitig aus beim Verstecken
+#   ... -- spender <ort>      Loot-Spender: springen auf, Loot frei, Gewichte (Item-Punkte aus)
 #   ... -- items <ort>        Kisten und Item-Punkte: Anzahl, frei, Loot, Kiste füllt sich pro Woche
 #   ... -- wochenende <fall>  Woche endet durch Besiegen: kills | trittbrett | boss | nachzuegler | notbremse
 # Achtung: Läufe können über MetaProgress Credits in den lokalen Spielstand schreiben.
@@ -74,6 +75,9 @@ func _initialize():
 	elif mode == "ruhezone":
 		wm.set("TestStartWeek", 6)
 		wm.set("MaxWeekDuration", 0.0)
+	elif mode == "spender":
+		wm.set("TestStartWeek", LOCATION_WEEKS[args[1]])
+		wm.set("MaxWeekDuration", 0.0)
 	elif mode == "items":
 		wm.set("TestStartWeek", LOCATION_WEEKS[args[1]])
 		wm.set("MaxWeekDuration", 0.0)
@@ -101,12 +105,23 @@ func _initialize():
 		var w = main.get_node("WaveManager")
 		w.connect("WeekChanged", func(wk): curve_rows.append(spawner_snapshot(wk)))
 		w.connect("ExamPhaseStarted", func(): curve_exam = spawner_snapshot(15))
-	if LOCATION_WEEKS.has(mode) or mode == "spawn" or mode == "ortswechsel" or mode == "items" or mode == "flaeche" or mode == "haengen" or mode == "ruhezone":
+	if LOCATION_WEEKS.has(mode) or mode == "spawn" or mode == "ortswechsel" or mode == "items" or mode == "flaeche" or mode == "haengen" or mode == "ruhezone" or mode == "spender":
 		main.get_node("EnemySpawner").process_mode = Node.PROCESS_MODE_DISABLED
 		player.get_node("WeaponInventory").process_mode = Node.PROCESS_MODE_DISABLED
 	print("[TEST] Modus ", mode, " Woche ", week, " Dauer ", duration)
 
 func _on_node_added(node: Node):
+	if mode == "spender" and node.get_script() != null:
+		var sp: String = node.get_script().resource_path
+		if sp.ends_with("LootDispenser.cs"):
+			node.set("MinInterval", 1.0); node.set("MaxInterval", 1.5)
+			dispensers.append(node)
+			node.connect("Triggered", func(n): dispenser_triggers[n] = dispenser_triggers.get(n, 0) + 1)
+		elif sp.ends_with("ItemSpawnPoint.cs"):
+			node.process_mode = Node.PROCESS_MODE_DISABLED # nur Spender-Loot zählen
+		elif sp.ends_with("Pickup.cs"):
+			loot_kinds.append(int(node.get("Type")))
+			loot.append(node)
 	if mode == "ruhezone" and node.get_script() != null and node.get_script().resource_path.ends_with("QuietZone.cs"):
 		node.set("InactiveMin", 2.0); node.set("InactiveMax", 2.0)
 		node.set("ActiveMin", 6.0); node.set("ActiveMax", 6.0)
@@ -165,6 +180,7 @@ func _process(delta):
 		"flaeche": return area_test()
 		"haengen": return stuck_test()
 		"ruhezone": return quiet_zone_test()
+		"spender": return dispenser_test()
 	return soak_test()
 
 func soak_test() -> bool:
@@ -1212,3 +1228,35 @@ func quiet_zone_test() -> bool:
 			check(qz.get("EffectActive") == false and offs.size() == 2 and offs[1] < 14.0, "Spieler versteckt sich: Zone endet vorzeitig nach 1,5 s Aufenthalt %s" % str(qz_events))
 			return finish()
 	return false
+
+# ---------------------------------------------------------------- Loot-Spender
+
+const DISPENSER_EXPECT = {"gaenge": [1, "fundkiste_auf"], "campus": [2, "paket_auf"], "bibliothek": [2, "buch_faellt"],
+	"mensa": [2, "tablett"], "hoersaal": [2, "fundkiste_auf"]}
+var dispensers := []
+var dispenser_triggers := {}
+var loot_kinds := []
+
+func dispenser_test() -> bool:
+	if t < 6.0: return false
+	var ort: String = OS.get_cmdline_user_args()[1]
+	var exp = DISPENSER_EXPECT[ort]
+	check(dispensers.size() == exp[0], "%s: %d Loot-Spender (erwartet %d)" % [ort, dispensers.size(), exp[0]])
+	var min_open := 999
+	for d in dispensers: min_open = min(min_open, int(d.get("OpenCount")))
+	check(min_open >= 2, "Jeder Spender springt mehrfach auf (mindestens %d×)" % min_open)
+	check(dispenser_triggers.get(exp[1], 0) >= 2, "Trigger \"%s\" für Sound (%s)" % [exp[1], str(dispenser_triggers)])
+	var bad := 0
+	var lying := 0
+	for l in loot:
+		if not is_instance_valid(l): continue
+		lying += 1
+		var pr := body_problem(l.global_position, 20.0)
+		if pr != "" and pr != "in Sperrzone": bad += 1
+	check(lying > 0 and bad == 0, "Loot liegt frei (%d liegen, %d in Hindernis/Wand)" % [lying, bad])
+	var heal := loot_kinds.count(1)
+	if ort == "bibliothek" or ort == "hoersaal":
+		check(heal == 0, "Gewichte: kein Leben aus Bücherwagen/Fundkiste (%s)" % str(loot_kinds))
+	if ort == "mensa":
+		check(heal >= 1, "Gewichte: Tablettwagen gibt Leben (%d von %d)" % [heal, loot_kinds.size()])
+	return finish()

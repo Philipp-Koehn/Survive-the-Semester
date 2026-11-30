@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://scripts/level/LootChest.cs" id="90_chest"]
 [ext_resource type="Script" path="res://scripts/level/ItemSpawnPoint.cs" id="91_items"]
 [ext_resource type="PackedScene" uid="uid://cmor6jsjgquji" path="res://scenes/level/obstacle.tscn" id="2_obst"]
+[ext_resource type="PackedScene" path="res://scenes/level/loot_dispenser.tscn" id="92_spender"]
 [node name="ArenaCampus" unique_id=1636446072 instance=ExtResource("1_40mdb")]
 ArenaSize = Vector2i(5000, 5000)
 ColorA = Color(0.24705882, 0.41960785, 0.22745098, 1)
@@ -261,3 +262,27 @@ position = Vector2(-250, 1800)
 SizeInTiles = Vector2i(1, 1)
 TileSize = 40
 Color = Color(0.23, 0.23, 0.23, 1)
+
+[node name="Paketstation1" parent="." instance=ExtResource("92_spender")]
+position = Vector2(-1000, 1100)
+SizeInTiles = Vector2i(3, 1)
+Color = Color(0.85, 0.7, 0.2, 1)
+FrontDirection = Vector2(0, -1)
+MinInterval = 45.0
+MaxInterval = 90.0
+XpWeight = 5
+ShieldWeight = 3
+HealWeight = 2
+TriggerName = "paket_auf"
+
+[node name="Paketstation2" parent="." instance=ExtResource("92_spender")]
+position = Vector2(1000, -450)
+SizeInTiles = Vector2i(3, 1)
+Color = Color(0.85, 0.7, 0.2, 1)
+FrontDirection = Vector2(0, 1)
+MinInterval = 45.0
+MaxInterval = 90.0
+XpWeight = 5
+ShieldWeight = 3
+HealWeight = 2
+TriggerName = "paket_auf"

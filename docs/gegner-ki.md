@@ -1630,3 +1630,56 @@ Alles, was der Spieler im Level bekommen kann, mit den Standardwerten aus dem Co
   `RestoreShield` und `StealXp`. Bis er sie einbaut, öffnen und animieren alle Quellen, es kommt je eine Warnung
   „Schnittstelle fehlt“, und es gibt **keine Wirkung**. Der „+…“-Text erscheint nur, wenn der Effekt wirklich angewendet wurde.
 - Abschnitt 38 ergänzt Loot-Spender auf allen Orten (Paketstation, Bücherwagen, Tablettwagen, Fundkisten).
+
+## 38. Loot-Spender auf allen Orten
+
+**Datum:** 30.11.2026
+**Dateien:** `scripts/level/LootDispenser.cs` (neu), `scripts/level/LockerRow.cs`, `scenes/level/loot_dispenser.tscn` (neu),
+alle fünf `scenes/level/arena_*.tscn`, `tests/headless/level_test.gd`, `tests/headless/run_tests.sh`
+
+### Umsetzung
+- Die Aufspring-Logik der Spinde steckt jetzt im gemeinsamen Baustein **`LootDispenser`** (erbt von `Obstacle`):
+  ein Hindernis, das in zufälligen Abständen (`MinInterval`–`MaxInterval`) aufspringt.
+  - Animation: Eine Klappe öffnet sich zur Vorderseite (`FrontDirection`), das Hindernis blitzt kurz auf.
+  - Das Loot springt heraus und landet an der nächsten freien Stelle davor (`SpawnPlacement`).
+  - Nach `OpenDuration` (2 s) schließt die Klappe.
+  - Hat der Spender mehrere Kacheln quer zur Vorderseite (Spindreihe, Paketstation), öffnet sich ein zufälliges Fach.
+  - Art nach Gewichten (`XpWeight`, `ShieldWeight`, `HealWeight`), Menge je 10, nur die vorhandenen Arten
+    (XP, Schild, Leben). Die Wirkung läuft über `PlayerBridge`.
+  - Sound-Ereignis über `Triggered(TriggerName)`.
+- **`LockerRow`** ist jetzt ein `LootDispenser` mit den bisherigen Spind-Werten (60–120 s, 60 % XP / 40 % Schild,
+  `spind_auf`). Das Verhalten der Spinde ist unverändert.
+- Neue Spender, alle im Mittelring, Vorderseite zur Mitte, Positionen vorab gegen die Regeln aus Abschnitt 34 geprüft:
+
+| Ort | Spender | Größe | Anzahl, Position | Gewichte XP / Schild / Leben | Abstand | Trigger |
+|---|---|---|---|---|---|---|
+| Gänge | Fundbüro-Kiste | 1 × 1 | 1 bei (1400, −250) | 40 / 40 / 20 | 60–100 s | `fundkiste_auf` |
+| Outdoor-Campus | Paketstation (ein Fach springt auf) | 3 × 1 | 2 bei (−1000, 1100), (1000, −450) | 50 / 30 / 20 | 45–90 s | `paket_auf` |
+| Bibliothek | Bücherwagen (ein Buch fällt heraus) | 2 × 1 | 2 bei (−300, −1000), (300, 900) | 70 / 30 / 0 | 45–90 s | `buch_faellt` |
+| Mensa | Tablettwagen (ein Tablett rutscht heraus) | 2 × 1 | 2 bei (−1250, 450), (1250, −150) | 20 / 20 / 60 | 45–90 s | `tablett` |
+| Hörsaal | Fundkiste | 1 × 1 | 2 bei (−1300, 0), (1300, 0), Mitte frei | 30 / 70 / 0 | 60–100 s | `fundkiste_auf` |
+
+### Designentscheidungen
+- **Ein Baustein für alle Spender:** Spinde und neue Spender teilen Animation, Loot-Logik und Tests.
+  Neue Spender sind nur Werte in der Szene.
+- **Loot passend zum Ort:** Wissen (Bücher) gibt vor allem XP, Essen (Tabletts) vor allem Leben,
+  im Hörsaal vor den Bosskämpfen vor allem Schild.
+- **Im Mittelring:** Spender stehen dort, wo man sich bewegt, nicht am Rand. Gleichzeitig sind sie Hindernisse
+  wie alle anderen, also mit Abstand, Flood-Fill- und Umweg-tauglich (Abschnitte 34 und 35).
+
+### Test
+- Neuer Test **`spender <ort>`** für alle 5 Orte (Spender im Schnelltakt 1–1,5 s, Item-Punkte aus), alle bestanden:
+  - richtige Anzahl,
+  - jeder Spender springt mehrfach auf,
+  - Trigger für Sound kommt,
+  - Loot liegt frei (nie in Hindernis oder Wand),
+  - Gewichte: Bücherwagen und Fundkisten geben nie Leben, Tablettwagen geben Leben.
+- Gänge-Test: Spinde springen weiterhin auf und lassen Loot fallen.
+- Flächen-Test mit den Spendern weiterhin grün (begehbar 83–94 %, keine abgeschlossenen Flächen).
+- Komplette Suite grün: 56 Prüf-Läufe, 234 Prüfungen.
+
+### Offene Punkte
+- **Fabian:** Grafiken für Fundbüro-Kiste, Paketstation, Bücherwagen, Tablettwagen und Fundkiste (heute farbige
+  Rechtecke mit Klappe).
+- **Tim:** Sounds für `fundkiste_auf`, `paket_auf`, `buch_faellt`, `tablett`.
+- **Philipp:** Ohne `AddXp`, `Heal` und `RestoreShield` hat das Loot weiterhin keine Wirkung (Abschnitt 37).
