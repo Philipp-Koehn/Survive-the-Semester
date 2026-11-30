@@ -2,6 +2,8 @@
 
 ## 1. Basis-Gegner und Verfolgungs-KI
 
+> **Hinweis (30.11.2026):** Teilweise veraltet. Der Test-Spieler (`test_player.tscn`, `TestPlayer.cs`) wurde entfernt, siehe Abschnitt 10. Die Bewegung der Gegner ist inzwischen erweiterbar, siehe Abschnitt 13.
+
 **Datum:** 28.10.2026
 **Dateien:** `scenes/enemies/enemy.tscn`, `scripts/enemies/Enemy.cs`,
 `scenes/test/test_player.tscn`, `scripts/test/TestPlayer.cs`
@@ -41,6 +43,8 @@
   Das ist gewollt: Tod und Game Over gehören zum echten Spieler (Philipp).
 
 ## 2. Gegner-Spawner
+
+> **Hinweis (30.11.2026):** Teilweise veraltet. Den Test-Spieler gibt es nicht mehr (Abschnitt 10). Die Spawn-Position wird heute anders gesucht, siehe Abschnitt 30.
 
 **Datum:** 28.10.2026
 **Dateien:** `scripts/enemies/EnemySpawner.cs`, `main.tscn`,
@@ -82,6 +86,8 @@
   Steuerung funktioniert. Wird durch den Arena-Boden (Leveldesign) gelöst.
 
 ## 3. Platzhalter-Boden der Arena (Leveldesign)
+
+> **Hinweis (30.11.2026):** Der offene Punkt „Rand nur optisch“ ist erledigt, siehe Abschnitt 9 (Wände). Die Arena ist eine eigene Szene je Ort, siehe Abschnitt 11.
 
 **Datum:** 28.10.2026
 **Dateien:** `scripts/level/ArenaFloor.cs`, `main.tscn`
@@ -146,10 +152,15 @@
 - Die Kreisform der Kollision wird zwischen Basis-Szene und geerbten Szenen
   geteilt. Eine Radius-Änderung beim Stapel hätte auch den Basis-Gegner vergrößert.
   → Lösung: Shape beim Stapel über „Einzigartig machen“ als eigene Kopie angelegt.
+- **Aktualisierung 19.11.2026:** Die Deadline hat jetzt eine eigene Hitbox (Radius 18 statt 25),
+  weil die geerbte Hitbox größer war als das verkleinerte Sprite. Normale Gegner werden außerdem
+  pro Woche zäher (Abschnitt 13). Neue Typen: Trittbrettfahrer (Abschnitt 14), Müdigkeit (Abschnitt 15).
 - Die Farben wirken dunkler als eingestellt, weil `Modulate` mit dem blauen
   Platzhalter-Sprite multipliziert wird. Wird mit eigenen Grafiken behoben.
 
 ## 5. Wellensystem (Semester-Wochen)
+
+> **Hinweis (30.11.2026):** Veraltet. Wochen dauern nicht mehr `WeekDuration` (30 s), sondern enden, wenn alle Gegner der Woche erledigt sind, siehe Abschnitt 32.
 
 **Datum:** 28.10.2026
 **Dateien:** `scripts/enemies/WaveManager.cs`, `main.tscn`
@@ -195,8 +206,12 @@
 - Prüfungs-Bosse (Zwischenprüfung, Klausur) werden als Nächstes ergänzt.
 - Die Wochenanzeige auf dem Bildschirm übernimmt die UI (Fabian) über das
   Signal `WeekChanged`.
+- **Aktualisierung 19.11.2026:** Die Gegnerliste pro Woche, die Bosswochen und die Prüfungsphase
+  nach Woche 14 stehen jetzt in Abschnitt 20.
 
 ## 6. Gegner besiegen: Died-Signal und Test-Angriff
+
+> **Hinweis (30.11.2026):** Der Test-Angriff auf der Leertaste ist mit dem Test-Spieler entfernt, siehe Abschnitt 10. Das `Died`-Signal gilt weiterhin.
 
 **Datum:** 28.10.2026
 **Dateien:** `scripts/enemies/Enemy.cs`, `scripts/test/TestPlayer.cs`
@@ -221,6 +236,8 @@
 - Deadline stirbt nach 1 Treffer, Standard-Gegner nach 2, Hausaufgaben-Stapel nach 8.
 
 ## 7. Prüfungs-Boss „Zwischenprüfung“
+
+> **Hinweis (30.11.2026):** Teilweise veraltet. Die Zwischenprüfung heißt „Zwischenprüfung Mathe“, hat 500 HP und kommt in Woche 5, nicht in Woche 7. Die Endklausur gibt es nicht mehr. Siehe Abschnitte 17 und 20.
 
 **Datum:** 28.10.2026
 **Dateien:** `scripts/enemies/Boss.cs`, `scenes/enemies/midterm_exam.tscn`
@@ -256,8 +273,14 @@
 ### Offene Punkte
 - Boss automatisch über den WaveManager spawnen (Woche 7).
 - Endklausur als zweiter Boss in Woche 14, Semester endet erst nach ihrem Sieg.
+- **Aktualisierung 19.11.2026:** Erledigt bzw. geändert. Die Zwischenprüfung heißt jetzt
+  „Zwischenprüfung Mathe“, hat 500 HP (Richtwert aus Philipps Balancing) und kommt in Woche 5.
+  Helfer entstehen nur noch innerhalb der Arena. Ohne `MinionScene` ruft ein Boss keine Helfer.
+  Siehe Abschnitte 17 und 20.
 
 ## 8. Bosse im Semesterablauf
+
+> **Hinweis (30.11.2026):** Veraltet. `MidtermWeek`, `MidtermBoss`, `FinalBoss` und die Endklausur (`final_exam.tscn`) gibt es nicht mehr. Der aktuelle Ablauf steht in Abschnitt 20: Zwischenprüfungen in Woche 5 und 10, nach Woche 14 die Prüfungsphase mit Klausur Mathe 1, Klausur Programmieren und dem Endboss (Abschnitte 18 und 19).
 
 **Datum:** 11.11.2026
 **Dateien:** `scripts/enemies/WaveManager.cs`, `scripts/enemies/EnemySpawner.cs`,
@@ -302,7 +325,16 @@
 - Build-Fehler „} erwartet“ nach dem Ersetzen der Methode: Die schließende
   Klammer der Klasse fehlte. → Klammer ergänzt.
 
+### Aktualisierung 19.11.2026
+- Die Endklausur (`final_exam.tscn`) wurde durch den Endboss „Der Professor“ ersetzt und gelöscht.
+  Vor dem Löschen wurde geprüft, dass keine Szene und kein Skript mehr darauf verweist.
+- `MidtermBoss`/`MidtermWeek`/`FinalBoss` gibt es nicht mehr. Stattdessen `MidtermBosses`/`MidtermWeeks`
+  (Zwischenprüfungen in Woche 5 und 10) und `ExamBosses` (Prüfungsphase *nach* Woche 14,
+  wie in der Präsentation angekündigt). Siehe Abschnitt 20.
+
 ## 9. Arena-Begrenzung (Leveldesign)
+
+> **Hinweis (30.11.2026):** Die beschriebene Spawn-Suche (10 Punkte, sonst in die Arena schieben) ist veraltet, siehe Abschnitt 30. Wände und `IsInside`/`ClampInside` gelten weiterhin.
 
 **Datum:** 11.11.2026
 **Dateien:** `scripts/level/ArenaFloor.cs`, `scripts/enemies/EnemySpawner.cs`
@@ -335,3 +367,1063 @@
   gezeichnet), und der Rahmen wurde mittig auf der Linie gezeichnet.
   → Kachelanzahl aufrunden und am Rand abschneiden, Wände als gefüllte Rechtecke
   an der Position der Kollision zeichnen.
+
+## 10. Umstellung auf den echten Spieler
+
+**Datum:** 16.11.2026
+
+- Philipps `PlayerController` ersetzt in `main.tscn` den Test-Spieler. Er ist in der
+  Group `"player"` und hat `TakeDamage(int)`. Die Gegner funktionieren ohne Änderung.
+- Philipps Waffen treffen die Gegner über `TakeDamage`, sein XP-System nutzt das
+  `Died`-Signal der Gegner.
+- Test: Gegner verursachen Schaden (erst Schild, dann Leben), der Spieler stirbt bei 0,
+  besiegte Gegner geben XP, der Semesterablauf startet nach dem Neustart wieder in Woche 1.
+- `TestPlayer` und `test_player.tscn` wurden gelöscht, da sie nicht mehr benötigt werden.
+- Ungültige UID für `icon.svg` in `enemy.tscn` behoben (Textur neu zugewiesen).
+
+## 11. Orte im Semester (Leveldesign)
+
+> **Hinweis (30.11.2026):** Im Test unten ist „Zwischenprüfung in Woche 7 in der Bibliothek“ veraltet. Heute: Woche 5 auf dem Campus und Woche 10 in der Mensa, siehe Abschnitt 20. Die Elemente der Orte stehen in den Abschnitten 23 und 25 bis 29.
+
+**Datum:** 16.11.2026
+**Dateien:** `scenes/level/arena.tscn`, `scenes/level/arena_gaenge.tscn`,
+`arena_campus.tscn`, `arena_bibliothek.tscn`, `arena_mensa.tscn`, `arena_hoersaal.tscn`,
+`scripts/enemies/WaveManager.cs`, `main.tscn`
+
+### Umsetzung
+- Die Arena ist eine eigene Szene (`arena.tscn`). Jeder Ort ist eine geerbte Szene
+  davon mit eigener Größe und eigenen Farben:
+
+| Wochen | Ort | Arena-Größe (px) |
+|---|---|---|
+| 1–2 | Gänge | 4000 × 1400 (lang und schmal) |
+| 3–5 | Outdoor-Campus | 5000 × 5000 (weitläufig) |
+| 6–8 | Bibliothek | 3000 × 3000 |
+| 9–11 | Mensa | 3500 × 3500 |
+| 12–14 | Hörsaal | 3500 × 2500 |
+
+- Der `WaveManager` bestimmt zu Beginn jeder Woche den Ort (`LocationStartWeeks`).
+  Wechselt er, wird die alte Arena entfernt und die neue geladen
+  (`LocationArenaPaths`). Der Spieler wird in die Mitte gesetzt, normale Gegner
+  werden entfernt, Bosse werden in die neue Arena verschoben.
+- Neues Signal `LocationChanged(int index, string locationName)`, z. B. für eine
+  Ortsanzeige in der UI (Fabian).
+- Philipps alte Test-Arena `scenes/Arena.tscn` wurde nach Absprache gelöscht.
+
+### Designentscheidungen
+- **Geerbte Szenen pro Ort:** Größe, Farben und später Grafiken und Hindernisse
+  können pro Ort im Inspektor geändert werden, Wände und Spawn-Logik bleiben gemeinsam.
+- **Unterschiedliche Größen als Leveldesign:** Enge Gänge erzeugen Druck,
+  der weite Campus erlaubt Ausweichen.
+- **Platzhalter-Farben:** Die Böden werden später durch Pixel-Art von Fabian
+  ersetzt (Kachelgröße 16 oder 32 px, noch offen).
+- **Gegner beim Wechsel entfernen:** Sonst stünden sie außerhalb der neuen,
+  eventuell kleineren Arena.
+
+### Test
+- Mit `WeekDuration = 5` getestet: Die Orte wechseln in den vorgesehenen Wochen
+  (Ausgabe „Neuer Ort: …“), die Zwischenprüfung erscheint in Woche 7 in der Bibliothek,
+  XP des Spielers laufen über den Wechsel weiter. Danach auf 30 s zurückgestellt.
+
+## 12. Hindernisse (Leveldesign)
+
+> **Hinweis (30.11.2026):** Die Punktabfrage (`IntersectPoint`) des Spawners ist veraltet. Heute wird der ganze Körper geprüft, siehe Abschnitt 30.
+
+**Datum:** 16.11.2026
+**Dateien:** `scripts/level/Obstacle.cs`, `scenes/level/obstacle.tscn`,
+`scenes/level/arena_gaenge.tscn`, `scripts/enemies/EnemySpawner.cs`
+
+### Umsetzung
+- `Obstacle` ist ein `StaticBody2D` mit einstellbarer Größe in Kacheln (`SizeInTiles`)
+  und Farbe. Es zeichnet ein Platzhalter-Rechteck und legt beim Spielstart eine
+  passende rechteckige Kollision an. Alle Hindernisse sind in der Group `"obstacles"`.
+- Durch `[Tool]` ist das Rechteck schon im Editor sichtbar, damit man es platzieren kann.
+  Die Kollision wird nur im Spiel angelegt, damit sie nicht in der Szene mitgespeichert wird.
+- Der `EnemySpawner` prüft vor dem Spawnen per Punktabfrage (`IntersectPoint`),
+  ob an der Stelle ein Hindernis steht, und sucht sonst einen anderen Punkt.
+- Gänge (4000 × 1400) bestückt mit:
+
+| Hindernis | Größe (Kacheln) | Anzahl | Platzierung |
+|---|---|---|---|
+| Spindreihe | 3 × 2 | 8 | oben und unten an der Wand, versetzt |
+| Schwarzes Brett | 2 × 1 | 1 | an der oberen Wand |
+| Mülleimer | 1 × 1 | 3 | frei im Gang |
+
+### Designentscheidungen
+- **Ein Baustein für alle Hindernisse:** Ein Skript, beliebig oft in jede Arena gesetzt.
+  Später wird nur das Rechteck durch Fabians Grafik ersetzt.
+- **Versetzte Spindreihen:** erzeugen Engstellen, durch die man sich bewegen muss.
+- **Mitte bleibt frei:** Der Spieler wird beim Ortswechsel in die Mitte gesetzt.
+- **Hindernisse vor allem am Rand:** Die Gegner nutzen keine Wegfindung. Freistehende
+  Hindernisse sind deshalb klein, damit Gegner nicht dauerhaft hängen bleiben.
+
+### Test
+- Spieler kann nicht durch Hindernisse laufen, Gegner spawnen nicht in Hindernissen.
+- **Aktualisierung 20.11.2026:** Die acht Spindreihen sind jetzt `LockerRow` (erbt von `Obstacle`)
+  und springen zufällig auf (Abschnitt 23).
+## 13. Normale Gegner fertiggestellt: Erweiterbarer Basis-Gegner und Leben pro Woche
+
+**Datum:** 19.11.2026
+**Dateien:** `scripts/enemies/Enemy.cs`, `scripts/enemies/EnemySpawner.cs`,
+`scripts/enemies/WaveManager.cs`, `scenes/enemies/deadline.tscn`
+
+### Umsetzung
+- `Enemy` hat drei überschreibbare Methoden, damit neue Typen nur ihr eigenes Verhalten ergänzen:
+  - `GetMoveDirection()`: wohin der Gegner läuft (Standard: direkt zum Spieler),
+  - `GetMoveSpeed()`: wie schnell (Standard: `Speed`),
+  - `OnPlayerContact(Node player)`: was bei Berührung passiert (Standard: `TakeDamage(ContactDamage)`),
+    höchstens alle `DamageCooldown` Sekunden.
+- Das Verhalten von Standard-Gegner, Deadline und Hausaufgaben-Stapel ist dadurch unverändert.
+- **Leben pro Woche:** Der WaveManager setzt zu Beginn jeder Woche
+  `EnemySpawner.HealthMultiplier = 1 + (Woche − 1) × HealthGrowthPerWeek` (Standard 0,06).
+  Jeder normale Gegner multipliziert beim Entstehen (`_Ready`) seine `MaxHealth` damit.
+  Das gilt auch für Helfer, die ein Boss ruft. Bosse selbst wachsen nicht (`ScalesWithWeek = false`).
+- Die Deadline hat eine eigene Hitbox mit Radius 18, passend zum Sprite (Scale 0,35).
+
+| Woche | 1 | 5 | 10 | 14 |
+|---|---|---|---|---|
+| Faktor | ×1,00 | ×1,24 | ×1,54 | ×1,78 |
+| Standard-Gegner (10 HP) | 10 | 12 | 15 | 18 |
+| Hausaufgaben-Stapel (40 HP) | 40 | 50 | 62 | 71 |
+
+### Verhalten
+- **Standard-Gegner** (rot): läuft mit 120 direkt auf den Spieler zu, 5 Kontaktschaden pro Sekunde.
+- **Deadline** (orange, klein): schnell (220), wenig Leben (5), 3 Schaden. Kommt in Massen.
+- **Hausaufgaben-Stapel** (lila, groß): langsam (60), viel Leben (40), 10 Schaden. Blockiert Wege.
+
+### Designentscheidungen
+- **Faktor über den Spawner statt in jeder Szene:** Die Grundwerte bleiben pro Typ im Inspektor,
+  die Steigerung über das Semester steht an einer Stelle (WaveManager). Vorschlag aus
+  Philipps Balancing (`design/balance-waffen.md`, Abschnitt 8).
+- **Gruppe `"enemy_spawner"`:** Gegner finden den Faktor ohne feste Verbindung zum Spawner.
+  Fehlt der Spawner (z. B. in einer Testszene), bleibt der Faktor 1.
+
+### Test
+- Konsole zeigt pro Woche „Gegner-Leben ×…“, Werte wie in der Tabelle.
+- Build ohne Fehler, Spiel startet headless ohne Fehlermeldungen.
+
+## 14. Trittbrettfahrer
+
+**Datum:** 19.11.2026
+**Dateien:** `scripts/enemies/FreeRider.cs`, `scenes/enemies/free_rider.tscn`, `WaveManager.cs`, `main.tscn`
+
+### Umsetzung
+- Geerbte Szene von `enemy.tscn` mit eigenem Skript `FreeRider : Enemy`.
+- Werte: Tempo 170, 15 HP, **kein** Kontaktschaden, grün, Scale 0,4, Hitbox-Radius 20.
+  Erscheint ab Woche 6 (`FreeRiderWeek`).
+
+### Verhalten
+1. Läuft wie ein normaler Gegner direkt auf den Spieler zu.
+2. Beim ersten Kontakt klaut er `StealAmount` XP (Standard 25), färbt sich hellgrün
+   (`LootColor`, „trägt Beute“) und flieht mit `FleeSpeed` (260) direkt vom Spieler weg.
+   Er klaut nur einmal.
+3. **Entkommt** er (nach `FleeDuration` = 8 s Flucht oder bei `EscapeDistance` = 1000 px Abstand),
+   verschwindet er **ohne** `Died`-Signal: Die geklaute XP ist weg, es gibt keine Kill-XP und keinen Kill-Sound.
+4. **Wird er besiegt**, bekommt der Spieler die geklaute XP zurück, zusätzlich zur normalen Kill-XP.
+
+### Designentscheidungen
+- **Klauen beim Kontakt statt XP-Drops wegschnappen:** Es gibt (noch) keine XP-Drops,
+  Philipps `ExperienceSystem` bucht die XP direkt beim `Died`-Signal.
+- **Fluchttempo 260 < Spielertempo 300:** Wer sofort hinterherläuft, kann ihn einholen.
+  Das erzeugt eine bewusste Entscheidung: Beute zurückholen oder Position halten.
+- **15 HP:** Mit weniger würde der Stift (10 Schaden) ihn schon vor dem Kontakt mit einem Schuss erledigen.
+- **Schnittstelle abgesichert:** Der Trittbrettfahrer ruft `StealXp`/`AddXp` am Node
+  `ExperienceSystem` des Spielers nur auf, wenn es die Methoden gibt (`HasMethod`, dann `Call`,
+  wie bei `TakeDamage`). Sonst kommt einmal pro Spielstart eine Warnung und er flieht mit 0 XP.
+
+### Benötigte Schnittstelle (mit Philipp abzusprechen)
+```csharp
+// in ExperienceSystem
+public int StealXp(int amount); // zieht bis zu amount vom Fortschritt im aktuellen Level ab
+                                // (nie unter 0, kein Level-Verlust), löst XpChanged aus,
+                                // gibt die wirklich abgezogene Menge zurück
+public void AddXp(int amount);  // fügt XP hinzu, inklusive Level-Ups und XpChanged
+```
+
+### Test
+- Headless: Trittbrettfahrer neben den Spieler gesetzt (Waffen aus). Er berührt den Spieler,
+  „Trittbrettfahrer klaut 0 XP und flieht!“, nach 8 s „…entkommen“. Ein zweiter, der auf der Flucht
+  besiegt wird, gibt normale Kill-XP. Die Warnung zur fehlenden Schnittstelle kommt nur einmal.
+
+### Offene Punkte
+- Die XP wird erst wirklich abgezogen bzw. zurückgegeben, wenn Philipp `StealXp`/`AddXp` eingebaut hat.
+
+## 15. Müdigkeit
+
+**Datum:** 19.11.2026
+**Dateien:** `scripts/enemies/Tiredness.cs`, `scenes/enemies/tiredness.tscn`, `WaveManager.cs`, `main.tscn`
+
+### Umsetzung
+- Geerbte Szene von `enemy.tscn` mit Skript `Tiredness : Enemy`.
+- Werte: Tempo 90, 15 HP, 2 Kontaktschaden, graublau, Scale 0,55, Hitbox-Radius 28.
+  Erscheint ab Woche 4 (`TirednessWeek`).
+- Verlangsamung: `SlowFactor` 0,5 (halbes Tempo), `SlowDuration` 2 s.
+
+### Verhalten
+- Verfolgt den Spieler direkt wie ein normaler Gegner.
+- Bei jeder Berührung (höchstens 1× pro Sekunde): 2 Schaden **und** der Spieler wird
+  2 Sekunden lang auf halbes Tempo verlangsamt. Bleibt die Müdigkeit dran, wird die Verlangsamung
+  immer wieder erneuert.
+
+### Designentscheidungen
+- **Wenig Schaden, starker Effekt:** Die Müdigkeit ist selbst kaum gefährlich, macht aber die
+  anderen Gegner gefährlich, weil man ihnen langsamer ausweicht (laut Präsentation
+  „verlangsamt bei Berührung“).
+- **Schnittstelle abgesichert** wie beim Trittbrettfahrer: `ApplySlow` wird am Spieler
+  (Group `"player"`) nur aufgerufen, wenn es die Methode gibt. Sonst einmalige Warnung,
+  der Kontaktschaden wirkt trotzdem.
+
+### Benötigte Schnittstelle (mit Philipp abzusprechen)
+```csharp
+// in PlayerController
+public void ApplySlow(float factor, double duration);
+// factor: Anteil des normalen Tempos (0,5 = halb so schnell), duration: Sekunden.
+// Mehrere Aufrufe stapeln sich nicht: stärkster Faktor gilt, Dauer wird erneuert.
+```
+
+### Test
+- Headless: Müdigkeit neben den Spieler gesetzt, „Spieler getroffen! Schaden: 2“ einmal pro Sekunde,
+  Warnung zu `ApplySlow` einmal.
+
+## 16. Boss-Bausteine: Geschosse und Bodenangriffe
+
+**Datum:** 19.11.2026
+**Dateien:** `scripts/enemies/EnemyProjectile.cs`, `scenes/enemies/enemy_projectile.tscn`,
+`scripts/enemies/GroundAttack.cs`, `scenes/enemies/ground_attack.tscn`, `WaveManager.cs`
+
+### Umsetzung
+- **Geschoss (`EnemyProjectile`, `Area2D`):** fliegt geradeaus (`Direction`, `Speed`), trifft den
+  Spieler über `TakeDamage(Damage)` und verschwindet dabei, an Wänden und Hindernissen
+  (`StaticBody2D`) oder nach `Lifetime` (5 s). Andere Gegner werden durchflogen.
+  Platzhalter-Grafik: farbiger Kreis mit schwarzem Rand (`_Draw`).
+- **Bodenangriff (`GroundAttack`):** zeichnet `WarningTime` Sekunden lang eine **Warnmarkierung**:
+  ein durchsichtiger Kreis mit kräftigem Rand, dessen innere Füllung bis zum Einschlag wächst.
+  Dann wird geprüft, ob der Spieler den Kreis berührt (`Radius` + 20 px), und einmal `Damage`
+  ausgeteilt. Der Einschlag ist 0,2 s als voller Kreis zu sehen, dann verschwindet er.
+- Beide sind in der Group `"enemy_attacks"` und werden beim Ortswechsel mit entfernt.
+
+### Designentscheidungen
+- **Nicht in der Group `"enemies"`:** Sonst würden Philipps Waffen auf Geschosse zielen,
+  und jedes Geschoss würde beim Verschwinden XP geben.
+- **Füllender Kreis als Countdown:** Man sieht nicht nur *wo*, sondern auch *wann* es einschlägt.
+  Wer rechtzeitig aus dem Kreis läuft, bekommt keinen Schaden.
+- **Werte kommen vom Boss:** Radius, Vorwarnzeit, Schaden und Farbe setzt der jeweilige Boss.
+  Dieselben Bausteine dienen für Bomben (orange, 2 s) und Bodenausbrüche (rot, 1 s).
+- **Über dem Boden, unter den Figuren** (`ZIndex = -5`): Die Markierung verdeckt weder
+  Spieler noch Gegner.
+
+### Test
+- Über die Bosse in Abschnitt 18 und 19 getestet: Geschosse und Bodenangriffe verursachen
+  Schaden („Spieler getroffen! Schaden: 8/10/18/20“).
+
+## 17. Zwischenprüfungen und gemeinsames Boss-Skript `ExamBoss`
+
+**Datum:** 19.11.2026
+**Dateien:** `scripts/enemies/ExamBoss.cs`, `scripts/enemies/Boss.cs`,
+`scenes/enemies/midterm_exam.tscn`, `scenes/enemies/midterm_programming.tscn`
+
+### Umsetzung
+- `ExamBoss : Boss` ergänzt schaltbare Angriffsmuster. Jeder Angriff ist aus, solange sein
+  Intervall 0 ist. Alle Werte stehen per `[Export]` (in Gruppen) in der Boss-Szene:
+  - **Bewegung:** `PreferredDistance` (0 = direkt verfolgen, sonst Abstand halten und
+    seitlich um den Spieler kreisen, Kreisrichtung wechselt alle 4 s), `AttackRange`
+    (greift nur an, wenn der Spieler näher ist, also im Bild).
+  - **Gezielte Salve:** `AimedShots` Geschosse im Fächer (`AimedSpreadDegrees`) auf den Spieler.
+  - **Ring:** `RingCount` Geschosse in alle Richtungen, jeder Ring um eine halbe Lücke gedreht.
+  - **Bodenangriff:** Marker unter dem Spieler (`GroundAtPlayer`), zufällig um ihn
+    (`GroundScatterCount`, `GroundScatterRadius`) und in einer Linie vom Boss zum Spieler
+    (`GroundLineCount`), die nacheinander einschlägt (`GroundLineStagger`).
+  - **Sturmangriff:** `DashWindup` Sekunden stehen bleiben und weiß blinken, dann `DashDuration`
+    Sekunden mit `DashSpeed` geradeaus.
+  - **Phase 2:** ab `Phase2HealthFraction` der Leben werden alle Intervalle mit
+    `Phase2IntervalFactor` multipliziert, `Phase2ExtraScatter` Bodenmarker mehr, der Boss wird
+    rötlich, optional ruft er erst jetzt Helfer (`SummonOnlyInPhase2`). Signal `PhaseChanged(int phase)`.
+- `Boss` ruft nur Helfer, wenn `MinionScene` gesetzt ist, und setzt sie in die Arena (nicht hinter die Wand).
+
+### Verhalten
+- **Zwischenprüfung Mathe** (`midterm_exam.tscn`, gelb, Woche 5): 500 HP, Tempo 70,
+  15 Kontaktschaden. Verfolgt den Spieler direkt und ruft alle 4 s drei Deadlines im Kreis um sich.
+- **Zwischenprüfung Programmieren** (`midterm_programming.tscn`, türkis, Woche 10): 500 HP,
+  Tempo 75, 15 Kontaktschaden. Verfolgt den Spieler. Alle 5 s **Sturmangriff**: 0,8 s stehen
+  und blinken, dann 0,6 s mit Tempo 520 geradeaus in die Richtung, in der der Spieler am Ende
+  des Blinkens steht. Alle 7 s ruft sie zwei Hausaufgaben-Stapel.
+
+### Designentscheidungen
+- **Ein Skript für alle neuen Bosse:** Neue Bosse oder Balancing brauchen keinen Code, nur Werte
+  in der Szene. Die Grundlogik (Leben, Beschwörung, `HealthChanged`, Group `"bosses"`) bleibt in `Boss`.
+  Dadurch funktionieren Boss-XP, Credits (Philipp) und Boss-Sounds (Tim) automatisch.
+- **Richtung des Sturmangriffs erst am Ende des Blinkens:** Das Blinken ist die Warnung.
+  Wer dann zur Seite geht, weicht aus.
+- **500 HP:** Richtwert aus `design/balance-waffen.md` (Stift L4 brauchte für 150 HP nur 12,6 s).
+
+### Test
+- Headless (Spieler ohne Waffen): beide erscheinen, rufen Helfer, „Zwischenprüfung …: 0/500 HP“,
+  „… bestanden!“, Boss-Zuschlag 100 XP wird gutgeschrieben.
+
+### Probleme & Lösungen
+- Im Test starb der still stehende Test-Spieler durch Sturmangriff und Stapel, danach hing das
+  Testskript am gelöschten Boss. → Kein Spielfehler, im Testskript Spieler mit sehr vielen Leben.
+
+## 18. Klausur-Bosse (Prüfungsphase)
+
+**Datum:** 19.11.2026
+**Dateien:** `scenes/enemies/exam_math.tscn`, `scenes/enemies/exam_programming.tscn`
+
+### Verhalten
+- **Klausur Mathe 1 – „Formel-Regen“** (hellblau, Scale 1,4): 1000 HP, Tempo 60, 20 Kontaktschaden.
+  - Hält etwa 350 px Abstand und kreist seitlich um den Spieler.
+  - Alle 2,2 s gezielter Fächer aus 3 Formel-Geschossen (24°, Tempo 230, je 8 Schaden).
+  - Alle 3,5 s ein Ring aus 14 Geschossen, jeder Ring leicht gedreht, damit man nicht stehen bleiben kann.
+  - Phase 2 ab 50 % HP: alle Angriffe 30 % häufiger.
+- **Klausur Programmieren – „Pop-Quiz-Bombe“** (dunkelblau, Scale 1,4): 1200 HP, Tempo 70, 20 Kontaktschaden.
+  - Hält etwa 300 px Abstand.
+  - Alle 3 s drei Bomben: eine genau unter dem Spieler, zwei im Umkreis von 260 px.
+    Jede zeigt 2 s einen orangen Warnkreis (Radius 110) und explodiert dann (20 Schaden).
+  - Alle 6 s ruft sie vier Deadlines („Bugs“).
+  - Phase 2 ab 50 % HP: Bomben 30 % häufiger, je zwei Bomben mehr.
+
+### Designentscheidungen
+- **Eigene Muster pro Klausur:** Mathe testet Ausweichen zwischen Geschossen (in Bewegung bleiben),
+  Programmieren testet Positionierung (aus Flächen herauslaufen, während Helfer drängen).
+  Das entspricht den Namen aus der Präsentation.
+- **Stärker als Zwischenprüfungen:** doppelte bzw. mehr Leben, mehr Kontaktschaden, Fernangriffe
+  und eine zweite Phase.
+- **Werte:** HP nach Philipps Richtwert (Endklausur ca. 1500), auf zwei Klausuren und den Endboss verteilt.
+
+### Test
+- Headless: Mathe trifft mit Geschossen (8 Schaden), bis zu 35 Geschosse gleichzeitig.
+  Programmieren legt Bomben (20 Schaden) und ruft Deadlines. Bei 50 % erscheint „Phase 2!“.
+
+## 19. Endboss „Der Professor“
+
+**Datum:** 19.11.2026
+**Dateien:** `scenes/enemies/professor.tscn`
+
+### Verhalten
+- Dunkelgrau, groß (Scale 1,8, Hitbox 112), 1800 HP, Tempo 65, 25 Kontaktschaden.
+  Erfundene Karikatur, keine echte Person.
+- Hält etwa 400 px Abstand und kreist um den Spieler, greift bis 1000 px Entfernung an.
+- **Geschosse:**
+  - alle 1,6 s gezielter Fächer aus 5 Geschossen (32°, Tempo 320, je 10 Schaden),
+  - alle 4,5 s ein Ring aus 16 Geschossen.
+- **Bodenangriffe** alle 3,5 s, jeweils mit **1 s Warnmarkierung** (roter Kreis, Radius 80, 18 Schaden):
+  - einer genau unter dem Spieler,
+  - zwei zufällig daneben (bis 240 px),
+  - eine Linie aus 5 Markern vom Professor zum Spieler, die nacheinander einschlägt
+    (je 0,15 s später, wie eine Welle aus dem Boden).
+- **Phase 2** ab 50 % HP: alle Angriffe 40 % häufiger, 3 zusätzliche Bodenmarker, rötliche Färbung,
+  ruft ab jetzt alle 6 s drei Deadlines.
+- Sieg über den Professor beendet das Semester (`SemesterFinished`).
+
+### Designentscheidungen
+- **Kombiniert alle Muster:** Geschosse wie Mathe, Bodenflächen wie Programmieren, dazu die Linie.
+  Damit ist der Endboss eine Abschlussprüfung über alles, was man vorher gelernt hat.
+- **Kurze Vorwarnung (1 s) statt 2 s wie bei den Bomben:** Der Endboss soll fordern, die Markierung
+  reicht aber zum Herauslaufen (Spielertempo 300 px/s, Radius 80).
+- **Helfer erst in Phase 2:** Am Anfang soll man die Muster lernen können.
+
+### Test
+- Headless: Geschosse (10) und Bodenausbrüche (18) treffen, bis zu 40 Angriffe gleichzeitig,
+  in Phase 2 erscheinen Deadlines, nach dem Sieg „Der Professor bestanden!“.
+
+## 20. Semesterablauf mit allen Gegnern und Bossen
+
+> **Hinweis (30.11.2026):** Spawn-Intervall, Leben pro Woche und Gegnermix stehen nicht mehr im Code, sondern als Daten in `data/Enemies/semester_balance.tres`, siehe Abschnitt 31. Die Bosswochen und die Prüfungsphase sind unverändert.
+
+**Datum:** 19.11.2026
+**Dateien:** `scripts/enemies/WaveManager.cs`, `main.tscn`
+
+### Umsetzung
+- **Gegnerliste pro Woche** (mehrfach eingetragen = häufiger):
+
+| Woche | Gegner in der Liste |
+|---|---|
+| 1–2 | 2× Standard |
+| 3 | 2× Standard, 1× Deadline |
+| 4 | + 1× Müdigkeit |
+| 5 | + 1× Hausaufgaben-Stapel |
+| 6–8 | + 1× Trittbrettfahrer |
+| 9–14 | + 1× Deadline, + 1× Stapel (2× Standard, 2× Deadline, 1× Müdigkeit, 2× Stapel, 1× Trittbrettfahrer) |
+
+- **Bosse:**
+
+| Wann | Boss | Ort |
+|---|---|---|
+| Woche 5 | Zwischenprüfung Mathe | Outdoor-Campus |
+| Woche 10 | Zwischenprüfung Programmieren | Mensa |
+| nach Woche 14 | Klausur Mathe 1 → Klausur Programmieren → Der Professor | Hörsaal |
+
+- Zwischenprüfungen erscheinen zu Beginn ihrer Woche. `BossWarningTime` (5 s) vorher kommt
+  „Achtung: … in 5 s!“ und das Signal `BossWarning(string bossName, double secondsUntilSpawn)`.
+- **Prüfungsphase:** Nach Ablauf von Woche 14 kommt „Prüfungsphase beginnt!“ und das Signal
+  `ExamPhaseStarted`. Normale Gegner spawnen weiter, aber nur alle 0,8 s (`ExamPhaseSpawnInterval`),
+  damit die Bosskämpfe spielbar bleiben. Die Klausur-Bosse aus `ExamBosses` kommen einzeln
+  nacheinander, jeweils nach `ExamBossDelay` (5 s) mit Warnung. Erst wenn einer besiegt ist,
+  beginnt die Pause vor dem nächsten. Nach dem letzten (Professor): `SemesterFinished`.
+- `CurrentWeek` bleibt in der Prüfungsphase 14 (XP pro Kill und Credits wie in Woche 14).
+  Neue Eigenschaft `InExamPhase`.
+- Leere Einträge in den Listen werden übersprungen. Fehlt eine Boss-Szene, geht es mit der nächsten weiter.
+
+### Designentscheidungen
+- **Prüfungsphase nach Woche 14:** so in Präsentation und Game-Brief angekündigt.
+- **Bosse nacheinander statt gleichzeitig:** Mit zwei Bossen gleichzeitig wurde es schon in
+  Abschnitt 8 zu voll. Mit Fernangriffen wäre es unfair.
+- **Zwischenprüfungen in Woche 5 und 10:** gleichmäßig über das Semester verteilt, jeweils
+  in einem anderen Ort.
+- **Warn-Signal für die UI:** In der Präsentation (Folie 7) ist eine „Warnung vor dem nächsten
+  Prüfungs-Boss“ eingeplant. Fabian kann `BossWarning` dafür nutzen.
+
+### Test
+- Headless mit `WeekDuration = 2` und `ExamBossDelay = 1` (nur im Testskript, Szene unverändert),
+  Bosse im Test sofort besiegt: Ortswechsel, Warnungen, Zwischenprüfungen in Woche 5 und 10,
+  Prüfungsphase mit drei Bossen in der richtigen Reihenfolge, danach „Semester geschafft!“.
+  Credits „Bosse 5“ wurden korrekt gezählt. Keine Fehlermeldungen.
+
+### Probleme & Lösungen
+- Im ersten Durchlauf blieb der Test in Woche 8 stehen: Die Level-Up-Auswahl pausiert das Spiel.
+  → Im Testskript wird automatisch die erste Option gewählt.
+- Die Testläufe haben über `MetaProgress` echte Credits im lokalen Spielstand gutgeschrieben.
+  → Spielstand danach auf den Wert vor den Tests zurückgesetzt. Bei künftigen Tests beachten.
+
+## 21. Werteübersicht aller Gegner
+
+**Datum:** 19.11.2026
+
+Alle Werte sind `[Export]` und im Inspektor der jeweiligen Szene in `scenes/enemies/` einstellbar.
+Die Steigerung über das Semester (Spawn-Tempo, Leben ×1,06 pro Woche, Bosswochen) steht im `WaveManager`.
+Die XP pro Kill legt Philipps `ExperienceSystem` fest (nach Woche, Bosse +100), nicht der Gegner.
+
+| Typ | Szene | Tempo | Leben | Kontakt­schaden | Besonderes | Farbe / Scale |
+|---|---|---|---|---|---|---|
+| Standard | `enemy.tscn` | 120 | 10* | 5 | – | rot / 0,5 |
+| Deadline | `deadline.tscn` | 220 | 5* | 3 | – | orange / 0,35 |
+| Hausaufgaben-Stapel | `homework_stack.tscn` | 60 | 40* | 10 | – | lila / 0,8 |
+| Müdigkeit | `tiredness.tscn` | 90 | 15* | 2 | verlangsamt auf 50 % für 2 s | graublau / 0,55 |
+| Trittbrettfahrer | `free_rider.tscn` | 170 (Flucht 260) | 15* | 0 | klaut 25 XP, flieht 8 s | grün / 0,4 |
+| Zwischenprüfung Mathe | `midterm_exam.tscn` | 70 | 500 | 15 | 3 Deadlines alle 4 s | gelb / 1,2 |
+| Zwischenprüfung Programmieren | `midterm_programming.tscn` | 75 | 500 | 15 | Sturm alle 5 s, 2 Stapel alle 7 s | türkis / 1,2 |
+| Klausur Mathe 1 | `exam_math.tscn` | 60 | 1000 | 20 | Fächer 3×8, Ring 14×8 | hellblau / 1,4 |
+| Klausur Programmieren | `exam_programming.tscn` | 70 | 1200 | 20 | 3 Bomben (20) alle 3 s, 4 Deadlines | dunkelblau / 1,4 |
+| Der Professor | `professor.tscn` | 65 | 1800 | 25 | Fächer 5×10, Ring 16×10, Boden 18 | dunkelgrau / 1,8 |
+
+\* wächst pro Woche um 6 % (Abschnitt 13). Alle Bosse: Phase 2 ab 50 % HP (außer Zwischenprüfungen).
+
+### Offene Punkte (Absprachen mit anderen)
+- **Philipp:** `ExperienceSystem.StealXp(int)` und `AddXp(int)` für den Trittbrettfahrer
+  (Abschnitt 14), `PlayerController.ApplySlow(float, double)` für die Müdigkeit (Abschnitt 15).
+- **Philipp (optional):** XP pro Gegnertyp. Bisher gibt jeder Kill gleich viel XP.
+  Möglich wäre ein Wert am Gegner, den das `ExperienceSystem` ausliest.
+- **Fabian:** neue Signale für die UI: `WaveManager.BossWarning`, `ExamPhaseStarted`,
+  `ExamBoss.PhaseChanged`. Boss-Lebensleiste weiterhin über `BossSpawned` + `HealthChanged`.
+- **Tim:** Geschosse und Bodenangriffe haben noch keine Sounds. Sie sind in der Group
+  `"enemy_attacks"`, falls er dafür Sounds anhängen will.
+- Nach „Semester geschafft!“ bleiben die noch lebenden Gegner stehen. Das betrifft den
+  Sieg-Bildschirm (Fabian).
+- Balancing der Bossangriffe mit echtem Spieler und Waffen steht noch aus.
+
+## 22. Schnittstellen zum Spieler (`PlayerBridge`)
+
+**Datum:** 20.11.2026
+**Dateien:** `scripts/level/PlayerBridge.cs`, `scripts/level/LevelElement.cs`,
+`scripts/enemies/FreeRider.cs`, `scripts/enemies/Tiredness.cs`
+
+### Umsetzung
+- `PlayerBridge` bündelt alle Aufrufe an Philipps Code an einer Stelle: `AddXp`, `StealXp`,
+  `Heal`, `RestoreShield`, `ApplySlow`. Jede Methode wird nur aufgerufen, wenn es sie gibt
+  (`HasMethod`, dann `Call`). Fehlt sie, kommt pro Spielstart **eine** Warnung
+  „Schnittstelle fehlt: …“, und der Effekt wird übersprungen (Rückgabe `false` bzw. 0).
+- Trittbrettfahrer und Müdigkeit nutzen jetzt ebenfalls `PlayerBridge` (Verhalten unverändert).
+- `LevelElement` ist die Basis aller interaktiven Elemente. Sie hat das Signal
+  `Triggered(string eventName)` für Sounds und einen schwebenden Text (z. B. „+50 XP“).
+  Gemeinsame Zeichenebenen: Raumboden −9, Elemente −4 (unter Spieler und Gegnern), Text 20.
+
+### Benötigte Methoden (mit Philipp abzusprechen)
+
+| Klasse | Signatur | Wofür |
+|---|---|---|
+| `ExperienceSystem` | `int StealXp(int amount)` | Trittbrettfahrer |
+| `ExperienceSystem` | `void AddXp(int amount)` | Trittbrettfahrer (zurückgeben), Kiste, XP-Loot |
+| `PlayerStats` | `void Heal(int amount)` | Kiste, später Essensausgabe (Mensa) |
+| `PlayerStats` | `void RestoreShield(int amount)` | Energy-Drink-Automat, Schild-Loot |
+| `PlayerController` | `void ApplySlow(float factor, double duration)` | Müdigkeit |
+
+### Ereignisse für Sounds (Tim)
+Alle Elemente senden `Triggered` mit diesen Namen: `tuer_auf`, `tuer_zu`, `kiste_auf`,
+`energydrink`, `automat_bereit`, `spind_auf`, `pickup`. Im `SoundManager` reicht eine Zeile
+in `OnNodeAdded`: `else if (node is LevelElement element) element.Triggered += PlayWennDa;`.
+`LockerRow` ist ein Hindernis (`StaticBody2D`) und hat deshalb ein eigenes, gleichnamiges Signal,
+dafür eine zweite Zeile: `else if (node is LockerRow lockers) lockers.Triggered += PlayWennDa;`.
+
+## 23. Leveldesign Gänge: Seminarraum, Energy-Drink-Automat, Spinde
+
+**Datum:** 20.11.2026
+**Dateien:** `scripts/level/SideRoom.cs`, `AutoDoor.cs`, `LootChest.cs`, `Pickup.cs`,
+`EnergyDrinkMachine.cs`, `LockerRow.cs`, `NoSpawnZone.cs`, `scenes/level/locker_row.tscn`,
+`scenes/level/arena_gaenge.tscn`, `scripts/enemies/Enemy.cs`, `scripts/enemies/EnemySpawner.cs`
+
+### Umsetzung und Verhalten
+- **Seminarraum** (`SideRoom`, am linken Ende der Gänge, Innenmaß 300 × 760, Tür rechts):
+  Wände und Boden werden per Code erzeugt. Mit `[Tool]` ist der Raum schon im Editor sichtbar.
+  Im Raum und direkt an seinen Wänden spawnen keine Gegner (`NoSpawnZone`).
+- **Automatische Tür** (`AutoDoor`, 192 px breit): Zwei Flügel gleiten per Tween in 0,3 s
+  auseinander, sobald der Spieler näher als 200 px ist. Sie schließt frühestens 1 s nach dem
+  Weggehen und nur, wenn niemand in der Tür steht und der Raum leer ist. Läuft beim Schließen
+  jemand hinein, geht sie wieder auf.
+- **Wegpunkte durch die Tür:** Sind Spieler und Gegner in verschiedenen Räumen, setzt der Raum
+  alle 0,25 s einen Wegpunkt (`Enemy.Waypoint`). Ist der Spieler drinnen, laufen die Gegner
+  draußen erst vor die Tür und dann hinein. Ist der Spieler draußen, laufen die Gegner drinnen
+  erst zur Tür und dann hinaus. Bosse und der fliehende Trittbrettfahrer folgen keinen Wegpunkten.
+- **Kiste** (`LootChest`, im Seminarraum): pulsiert leicht, solange sie zu ist. Bei Berührung
+  klappt der Deckel hoch, sie ploppt kurz auf und gibt **50 XP und 15 Leben**. Sie öffnet nur
+  einmal pro Ortsbesuch (`RespawnCooldown = 0`).
+- **Energy-Drink-Automat** (`EnergyDrinkMachine`, an der oberen Wand bei x = 100): fester
+  Körper. Bei Berührung gibt es **+25 Schild**, danach **45 s Cooldown**. In der Zeit ist er grau,
+  und ein grüner Ring füllt sich. Ist der Schild schon voll, erscheint „Schild voll“ und es wird
+  nichts verbraucht.
+- **Spinde** (`LockerRow`, alle acht Spindreihen): in Spinde unterteilt (1 Kachel = 1 Spind).
+  Jede Reihe springt alle 60–120 s auf (die erste Öffnung zufällig früher), insgesamt etwa
+  alle 10 s irgendwo. Die Tür klappt in den Gang, die Reihe blitzt auf, und ein Loot springt
+  heraus. 60 % sind **10 XP** (blauer Kristall), sonst **10 Schild** (türkiser Kreis).
+  Nach 2 s geht der Spind wieder zu.
+- **Loot** (`Pickup`): schwebt leicht und wird bei Berührung eingesammelt („+10 XP“). Er blinkt
+  ab 17 s und verschwindet nach 20 s.
+
+### Designentscheidungen
+- **Wegpunkte statt Pathfinding:** Eine Tür ist die einzige Engstelle. Ein Wegpunkt pro Gegner
+  kostet fast nichts und verhindert, dass Gegner an der Raumwand festhängen.
+- **Tür schließt nie auf jemandem:** Sie schließt erst, wenn die Tür frei und der Raum leer ist.
+  Kein Gegner wird eingesperrt, niemand eingeklemmt, und Spieler oder Gegner werden nicht von der Kollision weggeschoben.
+- **Raum am Rand, Tür zum Gang:** Der Gang bleibt frei. Ober- und unterhalb des Raums bleiben
+  mindestens 160 px Durchgang. Keine Bosse in den Gängen, also kein Problem mit großen Hitboxen.
+- **Benutzen durch Berühren statt Taste:** Die Eingaben in `project.godot` sind mit allen geteilt.
+- **Energy-Drink statt Kaffee:** laut Präsentation Energy-Drink = Schild, Kaffee = Tempo-Schub.
+- **Performance:** Tür und Raum prüfen nur alle 0,1 bzw. 0,25 s. Der Automat läuft nur während
+  des Cooldowns und zeichnet dann 5× pro Sekunde neu. Tweens laufen nur beim Animieren,
+  das Pulsieren nur, solange Kiste bzw. Loot da sind. Keine Partikel, keine Shader.
+
+### Test
+Automatisch headless mit `tests/headless/level_test.gd` (Modus `gaenge`, Spawner und Waffen aus),
+alle 14 Prüfungen bestanden:
+- Automat bleibt bei vollem Schild bereit. Nach Schaden löst er aus und geht in Cooldown.
+- Tür geht auf, wenn der Spieler davor steht, und bleibt offen, solange er im Raum ist.
+- 4 Gegner im Gang, Spieler im Raum: Gegner kommen durch die Tür herein. Spieler wieder im Gang:
+  nach 12 s ist kein Gegner mehr im Raum. Danach schließt die Tür.
+- Kiste öffnet bei Berührung, ein zweites Mal nicht.
+- Spinde springen auf (im Test mit 1–2 s Abstand), Loot liegt da, wird eingesammelt und
+  verschwindet nach 20 s.
+- Spieler im Raum, 40 Gegner über den Spawner erzeugt: keiner im Raum.
+
+### Probleme & Lösungen
+- Der erste Test „Automat bei vollem Schild“ schlug fehl. Die Test-Gegner hatten den Spieler vorher
+  getroffen, der Automat hat also richtig aufgefüllt. → Test vor das Erzeugen der Gegner verschoben.
+
+### Offene Punkte
+- XP, Leben und Schild aus Kiste, Automat und Loot wirken erst, wenn Philipp `AddXp`, `Heal` und
+  `RestoreShield` eingebaut hat. Bis dahin öffnen und animieren die Elemente, und es kommt je eine
+  Warnung. Der „+…“-Text erscheint nur, wenn der Effekt wirklich angewendet wurde.
+
+## 24. Test-Option `TestStartWeek` und Headless-Tests
+
+> **Hinweis (30.11.2026):** `WeekDuration` gibt es nicht mehr. Für schnelle Testläufe gibt es `TestEnemyCountFactor`, siehe Abschnitt 32. Die Tests sind darauf umgestellt.
+
+**Datum:** 20.11.2026
+**Dateien:** `scripts/enemies/WaveManager.cs`, `tests/headless/level_test.gd`, `tests/headless/run_tests.sh`
+
+### Umsetzung
+- `WaveManager.TestStartWeek` (Inspektor, Standard 1 = normales Spiel): Das Spiel startet direkt
+  in dieser Woche, also auch am passenden Ort und mit ihrer Zwischenprüfung. Ein Wert größer
+  als `TotalWeeks` (z. B. 15) startet direkt die Prüfungsphase.
+
+| Ort testen | TestStartWeek |
+|---|---|
+| Gänge | 1 |
+| Outdoor-Campus (+ Zwischenprüfung Mathe) | 3 (5) |
+| Bibliothek | 6 |
+| Mensa (+ Zwischenprüfung Programmieren) | 9 (10) |
+| Hörsaal | 12 |
+| Prüfungsphase | 15 |
+
+- `bash tests/headless/run_tests.sh [Ordner]` baut das Projekt und startet:
+  - den Gänge-Test,
+  - einen 60-s-Dauerlauf für die Wochen 1, 3, 5, 6, 9, 10, 12 und 15 (Spieler mit sehr vielen
+    Leben, Waffen an, Level-Ups werden automatisch gewählt). Dabei werden alle 5 s Gegner,
+    Bosse, Geschosse, Bodenangriffe, Pickups und alle Nodes gezählt.
+- Das Skript sichert vorher den lokalen Spielstand (`meta_progress.json`) und stellt ihn danach
+  wieder her, weil Testläufe über `MetaProgress` Credits schreiben können.
+- Die Tests liegen in einem eigenen Ordner und sind in keiner Spielszene eingebunden.
+
+### Test (20.11.2026)
+- Build ohne Fehler, in keinem Lauf eine `ERROR`-Meldung. Warnungen nur „Schnittstelle fehlt“,
+  jede einmal pro Lauf.
+- Node-Anzahl bleibt begrenzt (zusätzlich 180-s-Läufe für Woche 5, 10 und 15):
+  - Normale Gegner: höchstens 50 (`MaxEnemies`).
+  - Mit Boss: bis 64, weil Boss-Helfer nicht unter die Grenze fallen.
+  - Geschosse der Klausur Mathe pendeln zwischen 18 und 33 (Lebensdauer 5 s).
+  - Insgesamt höchstens etwa 260 Nodes. Beim Ortswechsel fällt die Zahl wieder.
+- Spielstand nach den Tests unverändert.
+
+### Offene Punkte
+- ~~Boss-Helfer zählen nicht zur Obergrenze `MaxEnemies`.~~ Erledigt am 20.11.2026: neue Obergrenze
+  `Boss.MaxMinionsAlive` (Standard 12). Ein Boss ruft nur so viele Helfer, bis 12 eigene Helfer
+  leben. Besiegte oder beim Ortswechsel entfernte Helfer werden vor jeder Beschwörung ausgetragen.
+  Test (180 s): Woche 5 höchstens 57 Gegner mit zwei Bossen (vorher 64), Woche 10 höchstens 53.
+- Nach einem fertigen 180-s-Lauf brach Godot einmal beim Beenden ab
+  („mutex lock failed“, nach der Ergebnisausgabe). Der Test war da schon vollständig. Das ist ein
+  Problem beim Herunterfahren im Headless-Skriptmodus, kein Spielfehler. Im vollständigen Testlauf
+  danach (8 Dauerläufe und der Gänge-Test, 20.11.2026) trat es nicht mehr auf. Am 30.11.2026 trat es
+  erneut einmal auf (Dauerlauf Woche 6, wieder erst nach der Ergebnisausgabe), siehe Abschnitt 30.
+
+## 25. Übersicht: Orte und ihre Elemente
+
+> **Hinweis (30.11.2026):** Seit Abschnitt 33 haben alle Orte Kisten (füllen sich jede Woche neu) und Item-Punkte. Die aktuelle Übersicht steht in Abschnitt 33.
+
+| Ort (Wochen) | Hindernisse | Interaktive Elemente | Stand |
+|---|---|---|---|
+| Gänge (1–2) | Spindreihen, Schwarzes Brett, Mülleimer | Seminarraum mit automatischer Tür und Kiste, Energy-Drink-Automat, aufspringende Spinde mit Loot | fertig (20.11.2026) |
+| Outdoor-Campus (3–5) | Sprengerköpfe | 3 Rasensprenger (Gegner auf 60 %), 2 Radwege mit Fahrrad | fertig (20.11.2026) |
+| Bibliothek (6–8) | 12 Bücherregale bündig an den Wänden | Ruhezone (Gegner auf 50 %) | fertig (20.11.2026) |
+| Mensa (9–11) | 7 Tische (2 × 1) mit viel Abstand | Essensausgabe (1× pro Woche +20 Leben), Energy-Drink-Automat | fertig (20.11.2026) |
+| Hörsaal (12–14, Prüfungsphase) | 5 Sitzreihen (6 × 1) bündig an oberer/unterer Wand | Tafel zeigt Boss-Warnung, Bossnamen und Prüfungsphase | fertig (20.11.2026) |
+
+## 26. Leveldesign Outdoor-Campus: Rasensprenger und Radwege
+
+**Datum:** 20.11.2026
+**Dateien:** `scripts/level/SlowZone.cs`, `scripts/level/Sprinkler.cs`, `scripts/level/BikeLane.cs`,
+`scenes/level/arena_campus.tscn`, `scripts/enemies/Enemy.cs`, `tests/headless/level_test.gd`
+
+### Umsetzung und Verhalten
+- **Tempo-Faktor für Gegner:** `Enemy` hat jetzt `SetSpeedModifier`/`ClearSpeedModifier` je Quelle
+  und `SpeedFactor` (der kleinste Faktor gilt). Die Bewegung wird damit multipliziert.
+- **`SlowZone`** (gemeinsamer Baustein, Kreis oder Rechteck): Gegner, die den Bereich betreten,
+  bekommen `EnemySpeedFactor`, beim Verlassen wird er wieder entfernt. Bosse sind ausgenommen
+  (`AffectBosses = false`), der Spieler wird nicht gebremst.
+- **Rasensprenger** (`Sprinkler : SlowZone`, 3 Stück bei (−1200, −900), (1300, 700), (−600, 1500)):
+  ein kleiner fester Sprengerkopf, um ihn ein blauer Kreis aus nassem Gras (Radius 220).
+  Gegner darin laufen mit **60 %** ihres Tempos. Ein Wasserstrahl dreht sich langsam.
+- **Radwege** (`BikeLane`, einer waagerecht bei y = −1700, einer senkrecht bei x = 1900,
+  je 96 px breit, über die ganze Arena): graue Spur mit gestrichelter Mittellinie.
+  - Alle 8–14 s (senkrecht 10–16 s) blinkt die Spur 1,2 s gelb, das ist die Warnung („Klingeln“).
+  - Dann fährt ein rotes Fahrrad mit 900 px/s durch, abwechselnd in beide Richtungen.
+  - Wer getroffen wird, nimmt einmal pro Durchfahrt Schaden: **Gegner 20**, **Spieler 5**.
+    Bosse werden nicht getroffen (`HitsBosses = false`).
+
+### Designentscheidungen
+- **Sprenger als taktischer Ort:** Wer mitten im Sprenger steht, hat mehr Zeit gegen Verfolger.
+  Das belohnt Bewegung über die weite Karte, ohne den Spieler selbst zu bremsen.
+- **Fahrrad als Durchfahrt statt festes bewegliches Hindernis:** Ein fester Körper würde Spieler
+  und Gegner wegschieben oder an Wänden einklemmen. Die Durchfahrt hat eine klare Warnung wie die
+  Bodenangriffe der Bosse, und man kann Gegner absichtlich auf die Spur locken.
+- **Spuren am Rand, Mitte frei:** Der Spieler startet in der Mitte. Auf beiden Spuren bleibt
+  genug Platz zum Ausweichen (die Arena ist 5000 × 5000).
+- **Performance:** Zonen arbeiten nur mit Area2D-Signalen. Der Wasserstrahl dreht nur einen
+  Kind-Knoten, ohne neu zu zeichnen. Die Spur zeichnet nur während der Warnung neu, das Fahrrad
+  gibt es nur während der Durchfahrt.
+
+### Test
+Headless (`level_test.gd -- campus`, Woche 3, Spawner und Waffen aus), 8 von 8 bestanden:
+- 3 Sprenger und 2 Radwege vorhanden.
+- Gegner im Sprenger 72 statt 120 px/s (60 %), außerhalb 120, Boss im Sprenger unverändert 70.
+- Durchfahrt: Warnung ausgelöst, Hausaufgaben-Stapel auf der Spur von 45 auf 25 HP,
+  Spieler auf der Spur genau einmal getroffen, Spur danach wieder frei.
+- Dauerläufe Woche 3 und 5 (je 60 s, mit Zwischenprüfung Mathe): keine Fehler,
+  6 bzw. 3 Durchfahrten, höchstens 37 Gegner und 163 Nodes.
+- Die Gänge-Tests laufen mit dem neuen Tempo-Faktor weiterhin alle durch.
+
+### Offene Punkte
+- Sound für Klingel und Treffer: `Triggered("fahrrad_klingel")` und `Triggered("fahrrad_treffer")` (Tim).
+
+## 27. Leveldesign Bibliothek: Ruhezone und Bücherregale
+
+**Datum:** 20.11.2026
+**Dateien:** `scenes/level/arena_bibliothek.tscn`, `tests/headless/level_test.gd`
+
+### Umsetzung und Verhalten
+- **Ruhezone** (`SlowZone`, Rechteck 800 × 600 bei (−650, −600), oben links von der Mitte):
+  hellblaue Fläche mit der Aufschrift „Ruhezone“. Der Rand pulsiert langsam (alle 3 s).
+  Gegner darin laufen mit **50 %** ihres Tempos, beim Verlassen wieder normal.
+  Bosse und der Spieler werden nicht gebremst.
+- **Bücherregale** (12 × `Obstacle`, braun):
+  - links und rechts je 4 senkrechte Regale (1 × 4 Kacheln), bündig an der Wand,
+  - oben und unten je 2 waagerechte Regale (4 × 1 Kacheln), bündig an der Wand.
+  - Die Mitte bleibt frei.
+- Es war kein neuer Code nötig: Ruhezone und Regale nutzen `SlowZone` (Abschnitt 26) und `Obstacle` (Abschnitt 12).
+
+### Designentscheidungen
+- **Zone nicht in der Mitte:** Der Spieler startet beim Ortswechsel in der Mitte. Läge die Ruhezone
+  dort, wäre sie ein sicherer Startplatz. So muss man sie erst erreichen.
+- **Regale bündig an der Wand:** Ein Spalt zwischen Regal und Wand wäre schmaler als manche Gegner
+  und eine Falle für Gegner, die direkt verfolgen. Bündig gibt es keinen solchen Spalt.
+- **Nur 50 % statt stehen bleiben:** Die Zone gibt Luft, macht den Spieler aber nicht unangreifbar.
+
+### Test
+Headless (`level_test.gd -- bibliothek`, Woche 6), 9 von 9 bestanden:
+- Ruhezone und 12 Regale vorhanden.
+- In der Zone: Standard-Gegner 60 statt 120 px/s, Deadline 110 statt 220. Außerhalb 120.
+  Boss (Zwischenprüfung Programmieren) in der Zone unverändert 75.
+- Ein Gegner, der aus der Zone gesetzt wird, läuft wieder mit 120.
+- Spieler am linken und unteren Rand, je 40 Spawns: keiner in einem Regal.
+- Dauerlauf Woche 6 (60 s): keine Fehler, höchstens 36 Gegner und 159 Nodes.
+
+### Probleme & Lösungen
+- Die Prüfung „nach Verlassen wieder normales Tempo“ war zuerst zu schwach: Der Gegner war nach
+  5 s noch in der Zone, die Prüfung ging dadurch trivial durch. → Der Gegner wird jetzt aus der Zone
+  gesetzt und dann gemessen.
+
+## 28. Leveldesign Mensa: Essensausgabe, Energy-Drink-Automat und Tische
+
+**Datum:** 20.11.2026
+**Dateien:** `scripts/level/FoodCounter.cs`, `scenes/level/arena_mensa.tscn`, `tests/headless/level_test.gd`
+
+### Umsetzung und Verhalten
+- **Essensausgabe** (`FoodCounter`, Theke 320 × 64, bündig an der oberen Wand in der Mitte):
+  - Ist sie bereit, steht ein Tablett mit Teller auf der Theke, und die Theke pulsiert leicht.
+  - Berührt der Spieler die Theke (bis 60 px davor), bekommt er **+20 Leben** (`PlayerBridge.Heal`).
+    Danach ist die Theke leer und pulsiert nicht mehr.
+  - Bei vollem Leben erscheint „Satt“ und es wird nichts verbraucht.
+  - **Einmal pro Woche:** Beim nächsten `WaveManager.WeekChanged` ist sie wieder bereit
+    (`Triggered("essen_bereit")`). Steht der Spieler gerade davor, wird sofort ausgegeben.
+  - Beim Ortswechsel in die Mensa (Woche 9) ist sie sofort bereit.
+- **Energy-Drink-Automat** (wie in den Gängen, Abschnitt 23) bündig an der oberen Wand bei x = 900.
+- **Tische** (7 × `Obstacle`, 2 × 1 Kacheln) bei (±900, ±700), (0, 1000) und (±1300, 0).
+  Um die Mitte bleiben mindestens 600 px frei.
+
+### Designentscheidungen
+- **Heilung an die Woche gekoppelt:** passt zum Thema (einmal Mittagessen pro Woche) und lässt
+  sich nicht ausnutzen. Die Woche kommt über das vorhandene Signal `WeekChanged`.
+- **Tische freistehend, aber klein und weit auseinander:** In Woche 10 kommt die Zwischenprüfung
+  Programmieren mit Sturmangriff. Kleine Tische geben Deckung, ohne den Sturmangriff zu blockieren.
+  Gegner rutschen an 2 × 1 Kacheln ohne Wegfindung vorbei.
+- **Theke und Automat bündig an der Wand:** kein Spalt, in dem Gegner hängen bleiben.
+
+### Test
+Headless (`level_test.gd -- mensa`, Woche 9), 8 von 8 bestanden:
+- 7 Tische vorhanden.
+- Essensausgabe bei vollem Leben nicht verbraucht. Nach Schaden gibt sie aus und ist leer,
+  in derselben Woche kein zweites Mal.
+- Simulierte neue Woche (`WeekChanged`) mit Spieler vor der Theke: wieder bereit und sofort ausgegeben.
+- Energy-Drink-Automat löst bei leerem Schild aus.
+- Je 40 Spawns neben einem Tisch und vor der Theke: keiner in einem Hindernis.
+- Dauerläufe Woche 9 und 10 (je 60 s, mit Zwischenprüfung Programmieren): keine Fehler,
+  höchstens 52 Gegner (50 plus 2 Boss-Helfer) und 204 Nodes.
+
+### Offene Punkte
+- Die Heilung wirkt erst mit `PlayerStats.Heal` von Philipp.
+- Sounds: `Triggered("essen")` und `Triggered("essen_bereit")` (Tim).
+
+## 29. Leveldesign Hörsaal: Sitzreihen und Tafel
+
+**Datum:** 20.11.2026
+**Dateien:** `scripts/level/Blackboard.cs`, `scenes/level/arena_hoersaal.tscn`, `tests/headless/level_test.gd`
+
+### Umsetzung und Verhalten
+- **Sitzreihen** (5 × `Obstacle`, 6 × 1 Kacheln, violett-grau), bündig an der Wand:
+  oben bei x = ±1200, unten bei x = −1200, 0 und 1200. Die gesamte Mitte bleibt frei.
+  Boss-Geschosse verschwinden an Hindernissen, die Reihen sind also Deckung am Rand.
+- **Tafel** (`Blackboard`, 640 × 44, oben in der Mitte an der Wand, **ohne Kollision**):
+  dunkelgrüne Tafel mit Holzrahmen und Kreideschrift. Sie hört auf die Signale des WaveManagers:
+
+| Signal | Tafel zeigt |
+|---|---|
+| (Start) | „Vorlesung“ |
+| `BossWarning` | „<Boss> in 5 s!“, blinkt 3× rot (`Triggered("tafel_warnung")`) |
+| `BossSpawned` | Name des Bosses |
+| `ExamPhaseStarted` | „Prüfungsphase“, blinkt 2× |
+| `SemesterFinished` | „Bestanden!“ |
+
+### Designentscheidungen
+- **Bossarena bleibt frei:** Hier finden ab Woche 12 die Prüfungsphase und der Endboss statt.
+  Keine Zonen, keine Fahrräder, nichts, was Bodenangriffe oder Bossbewegung verändert.
+- **Sitzreihen bündig an der Wand statt mit Gang dahinter:** Ein Gang hinter den Reihen wäre
+  schmaler als der Professor (Durchmesser 224). Der Spieler könnte sich dort vor dem Kontaktschaden
+  verstecken. Bündig gibt es dieses Versteck nicht.
+- **Tafel ohne Kollision:** reine Anzeige. Sie macht die Warnung aus Folie 7 der Präsentation
+  („Warnung vor dem nächsten Prüfungs-Boss“) schon im Level sichtbar, bis Fabians UI sie übernimmt.
+
+### Test
+Headless (`level_test.gd -- hoersaal`, Woche 12), 10 von 10 bestanden:
+- 5 Sitzreihen vorhanden. Die Tafel zeigt „Vorlesung“, nach `BossWarning` „Testklausur in 5 s!“,
+  nach `ExamPhaseStarted` „Prüfungsphase“.
+- Endboss „Der Professor“ 20 s lang im Hörsaal, Spieler läuft im Kreis: Er bewegt sich
+  (1300 px Weg), bleibt in der Arena, bis zu 8 Bodenangriffe und 52 Geschosse gleichzeitig.
+- Je 40 Spawns vor einer Sitzreihe und vor der Tafel: keiner in einem Hindernis.
+- Dauerläufe Woche 12 und Prüfungsphase (15), je 60 s: keine Fehler, höchstens 50 Gegner
+  und 250 Nodes. In der Prüfungsphase zeigte die Tafel die Warnung vor der Klausur Mathe 1.
+
+## 30. Spawns prüfen den ganzen Körper (Fix)
+
+**Datum:** 30.11.2026
+**Dateien:** `scripts/enemies/SpawnPlacement.cs` (neu), `scripts/enemies/EnemySpawner.cs`,
+`scripts/enemies/Boss.cs`, `scripts/enemies/WaveManager.cs`, `tests/headless/level_test.gd`,
+`tests/headless/run_tests.sh`
+
+### Problem (aus der Prüfung vom 30.11.2026)
+- Der Spawner prüfte nur den **Mittelpunkt** eines Gegners. Der Körper konnte deshalb in einem
+  Hindernis stecken: an Spinden in den Gängen, am Tisch bei (0, 1000) in der Mensa, und der Professor
+  (Radius 112) an den Sitzreihen im Hörsaal.
+- Die **Notlösung** nach 20 erfolglosen Versuchen (Spieler in einer Ecke oder im Seminarraum) schob den
+  Punkt nur in die Arena und prüfte sonst nichts. Dabei landete einmal ein Gegner mit dem Mittelpunkt
+  in einem Hindernis und einmal einer im Seminarraum.
+- **Boss-Helfer** (`Boss.SummonMinions`) wurden nur an die Arenawand geklemmt. Neben einer Sitzreihe
+  im Hörsaal lagen im Test alle 60 Helfer im Hindernis.
+- **Bosse beim Ortswechsel** wurden nur in die neue Arena geschoben. Ein Boss bei (900, 700) in der
+  Bibliothek stand danach mitten in einem Mensa-Tisch.
+
+### Umsetzung
+- Neuer Baustein **`SpawnPlacement`** (statisch):
+  - `BodyRadius(node)`: Radius aus der Kollisionsform (Kreis: Radius, Rechteck: halbe Diagonale).
+  - `IsFree(tree, pos, radius, wallMargin)`: Der Kreis liegt ganz in der Arena (plus Abstand zur Wand),
+    berührt keine `NoSpawnZone` und überlappt kein Hindernis (Group `"obstacles"`).
+  - `FindFreeNear(tree, pos, radius)`: sucht ab `pos` in Ringen nach außen die nächste freie Stelle.
+- Die Prüfung ist **rein geometrisch** über die Kollisionsformen der Hindernisse, nicht über die Physik.
+  Grund: Beim Ortswechsel entstehen die neue Arena und z. B. ein Boss im selben Frame. Die Physik kennt
+  die neuen Hindernisse zu diesem Zeitpunkt noch nicht (das hat der Test gezeigt).
+- **`EnemySpawner.SpawnScene`** bestimmt zuerst den Radius des Gegners. `FindSpawnPosition` prüft bei
+  allen 20 Versuchen den ganzen Körper (Mittelpunkt weiterhin mindestens 100 px von der Wand).
+  Die Notlösung schiebt den Punkt in die Arena und sucht von dort mit `FindFreeNear` die nächste freie
+  Stelle. Sie landet also nie in Hindernissen oder Sperrzonen. Die alte Punktabfrage `IsBlocked` ist entfernt.
+- **`Boss.SummonMinions`**: Jeder Helfer kommt an die nächste freie Stelle zu seinem Platz im Kreis.
+- **`WaveManager.ChangeLocation`**:
+  - Die alte Arena wird sofort aus dem Baum genommen (nicht nur zum Löschen vorgemerkt), damit ihre
+    Hindernisse die Platzierung in der neuen Arena nicht verfälschen.
+  - Bosse werden in die Arena geschoben und dann an die nächste freie Stelle gesetzt.
+  - Der Spieler kommt in die Mitte bzw. an die nächste freie Stelle.
+- Die Seminarraum-Wand, die 32 px in die Arenawand ragt, bleibt wie besprochen. Sie stört nicht:
+  Die Prüfung arbeitet mit der Arena-Begrenzung, und dort ist die Wand ohnehin.
+
+### Designentscheidungen
+- **Ein gemeinsamer Baustein** für Spawner, Helfer und Ortswechsel. Die Regeln für „frei“ stehen nur an einer Stelle.
+- **Nächste freie Stelle statt Abbruch:** Ein Spawn fällt nie aus. Bei Bossen wäre ein ausgefallener
+  Spawn ein übersprungener Boss.
+- **Kosten:** Die Prüfung läuft nur beim Spawnen, nicht jeden Frame. Pro Ort gibt es höchstens etwa
+  20 Hindernisse.
+
+### Test
+- Neue dauerhafte Tests in `level_test.gd`:
+  - `spawn <woche>` (Wochen 1, 5, 6, 9, 12): Spieler in der Mitte, in allen Ecken, an allen Kanten und
+    im Seminarraum. Je Ort 360–400 Standard-Gegner, 135–150 Stapel und 90 Spawns des größten Bosses dort.
+    Dazu ein Boss direkt neben einem Hindernis, der in 3,5 s 60 Helfer ruft (geprüft im Moment des Erscheinens).
+  - `ortswechsel`: Boss in der Bibliothek auf die spätere Tisch-Position (900, 700), Wechsel in die Mensa.
+  - Geprüft wird doppelt: geometrisch und über die Physik, ob der Körper ein Hindernis, eine Wand oder eine Sperrzone berührt.
+- **Gegenprobe mit dem alten Code:** Die Tests schlagen an.
+  - Gänge: 9 von 400 bzw. 7 von 150 Spawns überlappen, darunter Spawns im Seminarraum, dazu 13 von 60 Helfern.
+  - Mensa: 4, 3 und 3 Spawns, dazu 15 von 60 Helfern.
+  - Hörsaal: Professor 5 von 90, Helfer 60 von 60.
+  - Ortswechsel: Boss im Tisch.
+- **Mit dem Fix: 0 Überlappungen** in allen Fällen. Der Ortswechsel setzt den Boss frei.
+- Komplette Suite grün:
+  - Orte: Gänge 14/14, Campus 8/8, Bibliothek 9/9, Mensa 8/8, Hörsaal 10/10.
+  - 8 Dauerläufe ohne `ERROR`, höchstens 52 Gegner und 250 Nodes.
+
+### Probleme & Lösungen
+- Der erste Ortswechsel-Test fand den alten Fehler nicht. Er prüfte nur über die Physik, und die kannte
+  die gerade geladene Mensa noch nicht. → Geometrische Prüfung ergänzt, danach schlug die Gegenprobe an.
+- Der bekannte Abbruch beim Beenden („mutex lock failed“, Abschnitt 24) trat einmal wieder auf
+  (Dauerlauf Woche 6), erst nach der Ergebnisausgabe. Der Test war vollständig. Das ist kein Spielfehler,
+  sondern ein Problem beim Herunterfahren im Headless-Skriptmodus.
+
+### Offene Punkte
+- Liegt der Spieler direkt an einer Wand, kann die Notlösung einen Gegner näher als `SpawnDistance`
+  (700 px) setzen, weil sie die nächste freie Stelle nimmt. Das ist selten und war vorher genauso.
+
+## 31. Schwierigkeitskurve als Daten
+
+**Datum:** 30.11.2026
+**Dateien:** `scripts/enemies/WeekBalance.cs`, `scripts/enemies/EnemySpawnEntry.cs`,
+`scripts/enemies/SemesterBalance.cs` (neu), `data/Enemies/semester_balance.tres` (neu),
+`scripts/enemies/WaveManager.cs`, `scripts/enemies/EnemySpawner.cs`, `main.tscn`, `tests/headless/*`
+
+### Umsetzung
+- Die Kurve des Semesters liegt jetzt als **Ressource** in `data/Enemies/semester_balance.tres`.
+  Sie ist im Inspektor bearbeitbar, Balancing geht ohne Code.
+  - **`WeekBalance`** (je Woche und einmal für die Prüfungsphase): `SpawnInterval`, `EnemiesPerSpawn`
+    (Gruppengröße), `MaxEnemies` (Obergrenze gleichzeitig lebender Gegner) und `HealthMultiplier`.
+  - **`EnemySpawnEntry`** (je Gegnertyp): `Scene`, `FromWeek`, `UntilWeek` (0 = bis zum Ende) und `Weight`.
+    Mehrere Einträge für denselben Typ addieren sich.
+  - **`SemesterBalance`**: `Weeks` (Eintrag 0 = Woche 1), `ExamPhase` und `Enemies`.
+    Fehlen Wochen, gilt die letzte weiter. `Validate()` meldet Lücken als Warnung beim Start.
+- Der **WaveManager** hat statt der alten Einzelwerte (`StartInterval`, `IntervalStep`, `MinInterval`,
+  `HealthGrowthPerWeek`, `ExamPhaseSpawnInterval`, `BasicEnemy`, `Deadline`, …) nur noch `Balance`.
+  Zu Beginn jeder Woche überträgt er deren Werte auf den Spawner, in der Prüfungsphase die Werte von `ExamPhase`.
+  Ist `Balance` leer, lädt er die Standarddatei und warnt.
+- Der **Spawner** kann jetzt Gruppen: Pro Spawn kommen `EnemiesPerSpawn` Gegner, jeder mit eigenem Typ
+  und eigener freier Position (Abschnitt 30). Die Obergrenze wird nie überschritten, eine Gruppe wird notfalls gekürzt.
+
+### Startwerte
+
+| Woche | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | Prüfung |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Intervall (s) | 1,5 | 1,4 | 1,3 | 1,2 | 1,1 | 1,0 | 1,8 | 1,6 | 1,4 | 1,2 | 1,0 | 1,2 | 0,9 | 0,9 | 1,6 |
+| Gegner pro Spawn | 1 | 1 | 1 | 1 | 1 | 1 | 2 | 2 | 2 | 2 | 2 | 3 | 3 | 3 | 2 |
+| Gegner pro Sekunde | 0,67 | 0,71 | 0,77 | 0,83 | 0,91 | 1,0 | 1,11 | 1,25 | 1,43 | 1,67 | 2,0 | 2,5 | 3,33 | 3,33 | 1,25 |
+| Obergrenze | 30 | 32 | 34 | 36 | 38 | 42 | 44 | 46 | 48 | 50 | 52 | 55 | 58 | 60 | 50 |
+| Leben | ×1,00 | ×1,06 | ×1,12 | ×1,18 | ×1,24 | ×1,30 | ×1,36 | ×1,42 | ×1,48 | ×1,54 | ×1,60 | ×1,66 | ×1,72 | ×1,78 | ×1,78 |
+
+Gegnermix (unverändert): Standard ab Woche 1 (Gewicht 2), Deadline ab 3 und nochmal ab 9, Müdigkeit ab 4,
+Hausaufgaben-Stapel ab 5 und nochmal ab 9, Trittbrettfahrer ab 6.
+
+### Designentscheidungen
+- **Gleiche Gegner pro Sekunde wie vorher:** Die Rate (Gegner pro Spawn ÷ Intervall) entspricht in
+  jeder Woche genau der alten Formel. Philipps Waffen-Balancing (`design/balance-waffen.md`) bleibt damit gültig.
+- **Mehr Gegner zugleich und Gruppen:** Neu steigt die Obergrenze von 30 auf 60, statt durchgehend 50 zu sein.
+  Ab Woche 7 kommen Gegner zu zweit, ab Woche 12 zu dritt. So steigt die gefühlte Gegneranzahl, ohne
+  den Gegnerstrom zu verändern. Früh im Semester ist die Grenze niedriger als vorher, spät höher.
+- **Ressource statt JSON:** Godot-Ressourcen lassen sich im Inspektor bearbeiten, Szenen direkt
+  zuweisen (keine Pfade als Text) und werden vom Editor geprüft. `data/` nutzt Philipp schon für
+  `PassiveUpgrades.tres`, meine Daten liegen getrennt in `data/Enemies/`.
+- **Gegnertypen als Einträge „ab Woche“ statt als Liste je Woche:** Ein neuer Gegner ist ein einziger
+  Eintrag (wichtig für Mail-Spammer und Dasher in Punkt 3).
+- Die Datei wurde von Godot selbst gespeichert (über ein temporäres Skript), nicht von Hand geschrieben.
+
+### Test
+- Neuer Test `kurve`: alle 14 Wochen und die Prüfungsphase im Schnelldurchlauf.
+  - Intervall, Gruppe, Obergrenze, Leben und Gegnermix des Spawners stimmen in jeder Woche mit der Datei überein.
+  - Keine Woche wird leichter als die vorige: Obergrenze, Leben und Rate sinken nie.
+  - Die Prüfungsphase nutzt ihre eigenen Werte.
+- Neuer Test `gruppe` (Woche 12): Ein Spawn bringt 3 Gegner. Bei Obergrenze 4 wird die nächste Gruppe auf 1 gekürzt.
+- Komplette Suite grün: alle 13 Prüf-Läufe ohne Fehler, 8 Dauerläufe ohne `ERROR`.
+  Höchstens 58 Gegner (Woche 12, Grenze 55 plus Boss-Helfer aus Woche 10) und 248 Nodes.
+
+### Offene Punkte
+- Die Startwerte sind ein Vorschlag. Zusammen mit Philipp im Spiel abstimmen (`design/balance-waffen.md`, Abschnitt 8).
+
+## 32. Wochen enden durch Besiegen statt nach Zeit
+
+**Datum:** 30.11.2026
+**Dateien:** `scripts/enemies/WaveManager.cs`, `scripts/enemies/EnemySpawner.cs`, `scripts/enemies/WeekBalance.cs`,
+`data/Enemies/semester_balance.tres`, `tests/headless/level_test.gd`, `tests/headless/run_tests.sh`
+
+### Umsetzung und Verhalten
+- **Gegner pro Woche** stehen in den Balance-Daten (`WeekBalance.EnemyCount`):
+
+| Woche | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Gegner | 20 | 22 | 24 | 26 | 28 | 30 | 34 | 38 | 44 | 50 | 60 | 75 | 90 | 100 |
+
+  Das entspricht etwa 30 s im bisherigen Spawn-Tempo (Abschnitt 31).
+- **Spawner:** spawnt pro Woche genau diese Zahl (`StartQuota`), weiterhin mit Intervall, Gruppen und
+  Obergrenze. Er meldet jeden dieser Gegner mit `EnemySpawned(enemy)`. Kann ein Gegner gerade nicht
+  entstehen (Obergrenze erreicht), wird er später nachgeholt. Boss-Helfer gehören nicht zur Woche.
+- **Zählen:** Ein Gegner der Woche gilt als erledigt, sobald er die Szene verlässt (`TreeExiting`).
+  Das gilt für besiegt (`Died`, danach `QueueFree`) und für entkommen (Trittbrettfahrer).
+- **Woche geschafft**, wenn alle Gegner gespawnt und erledigt sind und, in Bosswochen (5 und 10),
+  die Zwischenprüfung besiegt ist. Dann:
+  1. Signal `WeekCleared(week)`, Konsole „Woche X geschafft!“,
+  2. Pause `WeekBreak` (3 s). Folgt eine Bosswoche, dauert sie mindestens `BossWarningTime` (5 s), und in
+     dieser Pause kommt die `BossWarning`. Vorher hing die Warnung am Wochen-Timer.
+  3. Nächste Woche (`WeekChanged`) bzw. nach Woche 14 die Prüfungsphase.
+- **Prüfungsphase unverändert:** Gegner spawnen ohne Kontingent weiter, das Ende bestimmen die Klausur-Bosse.
+- **Fortschritt für die UI:** `EnemiesRemainingChanged(remaining, total)` kommt beim Wochenstart und bei
+  jedem erledigten Gegner. Der Boss zählt dabei nicht mit, er hat eigene Signale (`BossSpawned`, `HealthChanged`).
+  Dazu kommen die Eigenschaften `WeekTotal`, `WeekResolved`, `WeekRemaining` und `InWeekBreak`.
+
+### Absicherung, damit eine Woche nie hängen bleibt
+1. **Nachzügler holen:** Sind nur noch ≤ `StragglerCount` (5) Gegner übrig, den Boss mitgezählt, und
+   wurde seit `StragglerTime` (15 s) keiner erledigt, kommen alle übrigen Gegner der Woche, die weiter als
+   `StragglerMinDistance` (600 px) entfernt sind, an freie Stellen im Spawn-Abstand um den Spieler
+   (`SpawnPlacement`). Das gilt auch für den Boss. Wiederholt sich alle 15 s. Signal `StragglersRelocated(count)`.
+   So kommen festgefahrene, eingeklemmte und weit entfernte Gegner wieder ins Spiel.
+2. **Spawn-Garantie:** Fehlende Spawns werden nachgeholt, nicht vergessen.
+3. **Notbremse:** Nach `MaxWeekDuration` (240 s, 0 = aus) gilt die Woche als geschafft. Es kommt eine
+   Warnung im Log, es wird nichts mehr nachgespawnt, übrige Gegner bleiben als normale Gegner.
+   Ein Boss wird davon nicht beendet: Eine Bosswoche endet immer mit seinem Sieg (dafür greifen die Nachzügler).
+
+### Designentscheidungen
+- **„Verlässt die Szene“ statt „Died“ zählen:** deckt besiegt und entkommen mit einer Regel ab und
+  funktioniert auch mit dem geplanten Object Pooling (dann verlässt ein Gegner die Szene beim Zurücklegen).
+- **Gegnerzahlen als Daten:** Balancing ohne Code. `TestEnemyCountFactor` (Standard 1) skaliert sie für Tests.
+- **Boss nicht im Zähler:** „noch 3 von 28 Gegnern“ bleibt verständlich, auch wenn ein Boss dabei ist.
+- **Nachzügler ab 600 px:** Gegner im Spawn-Abstand (700 px) können dabei ebenfalls versetzt werden, aber nur
+  nach 15 s ohne einen einzigen Kill und nur an eine andere Stelle im gleichen Abstand. Das ist harmlos.
+
+### Was andere betrifft (nicht geändert)
+- **Philipp:** `ExperienceSystem` (`WeekChanged`, `CurrentWeek`) und `RunManager` (`CurrentWeek`,
+  `SemesterFinished`) funktionieren unverändert. Das Balancing in `design/balance-waffen.md` und Story 009
+  rechnet aber mit 30-s-Wochen (XP pro Woche, Spieldauer) und muss auf „feste Gegnerzahl pro Woche“ umgerechnet werden.
+- **Tim:** `SoundManager` (`WeekChanged`, `SemesterFinished`) funktioniert unverändert. Optional ein Sound für `WeekCleared`.
+- **Fabian:** Es gibt noch keinen UI-Code. Die Präsentation plant „Semesterwoche mit Timer“ im HUD.
+  Statt eines Timers: „noch X von Y“ über `EnemiesRemainingChanged`, eventuell „Woche geschafft“ über `WeekCleared`.
+- **Alle:** „1 Woche = 1 min“ aus der Präsentation gilt nicht mehr, Wochen haben keine feste Länge.
+
+### Testwerte (Standard)
+`TestStartWeek` 1, `TestEnemyCountFactor` 1, `MaxWeekDuration` 240, `WeekBreak` 3. `WeekDuration` gibt es nicht mehr.
+
+### Test
+- Neuer Test `wochenende` mit fünf Fällen, alle bestanden:
+  - `kills`: 5 Gegner. Nach 4 Kills „noch 1 von 5“, Woche läuft. Letzter Gegner verschwindet ohne `Died`:
+    Woche geschafft, 3 s Pause, dann Woche 2 mit 6 Gegnern.
+  - `trittbrett`: Woche nur aus Trittbrettfahrern. Woche geschafft, nachdem sie entkommen sind.
+  - `boss`: Woche 5, alle Gegner besiegt, Boss lebt: Woche läuft weiter. Boss besiegt: Woche geschafft.
+  - `nachzuegler`: 4 Gegner in Ecken festgesetzt (Tempo 0). Nach 2 s (Testwert) alle zum Spieler geholt, alle stehen frei.
+  - `notbremse`: Notbremse 6 s (Testwert): Woche 3 endet mit Warnung, obwohl Gegner leben, nichts wird nachgespawnt.
+- `kurve` und `ortswechsel` laufen jetzt mit `TestEnemyCountFactor = 0` (Wochen sofort geschafft).
+  `kurve` prüft zusätzlich, dass die Gegnerzahl pro Woche steigt.
+- Komplette Suite grün: 86 Prüfungen, 8 Dauerläufe ohne `ERROR`.
+
+### Probleme & Lösungen
+- Der Notbremse-Test fand einen echten Fehler: `StartQuota(SpawnedCount)` setzte den Zähler zurück, bevor er
+  gelesen wurde. Die Woche hätte danach weiter gespawnt, statt zu enden. → Eigene Methode `StopQuota()`, die
+  Gesamtzahl bleibt für die Anzeige stehen.
+- Der erste Nachzügler-Test erzeugte 6 Gegner, die Regel greift aber erst ab ≤ 5. → Test auf 4 Gegner umgestellt.
+
+## 33. Kisten und Item-Punkte auf allen Orten
+
+**Datum:** 30.11.2026
+**Dateien:** `scripts/level/ItemSpawnPoint.cs` (neu), `scripts/level/LootChest.cs`,
+`scenes/level/arena_campus.tscn`, `arena_bibliothek.tscn`, `arena_mensa.tscn`, `arena_hoersaal.tscn`,
+`tests/headless/level_test.gd`, `tests/headless/run_tests.sh`
+
+### Ursache: warum es Kisten und Items nur in den Gängen gab
+- Kisten (`LootChest`), Loot (`Pickup`) und Spinde (`LockerRow`) sind **eigene Leveldesign-Elemente**
+  in `scripts/level/`. Es gibt kein System von Philipp dafür.
+- Sie waren nur in `arena_gaenge.tscn` **platziert** (Kiste im Seminarraum, Loot aus den Spinden).
+  Es ging also nur um die Platzierung.
+- Dass Items im Moment **keine Wirkung** haben, ist ein anderes Thema: Es fehlen weiterhin
+  `AddXp`, `Heal` und `RestoreShield` bei Philipp (Abschnitt 22). Bis dahin öffnen und animieren
+  Kisten und Loot, und es kommt je eine Warnung „Schnittstelle fehlt“.
+
+### Umsetzung und Verhalten
+- **Kisten füllen sich jede Woche neu** (`LootChest.RefillEachWeek`, Standard an): Bei
+  `WaveManager.WeekChanged` schließt sich eine geöffnete Kiste wieder, pulsiert und kann erneut
+  geöffnet werden (`Triggered("kiste_voll")`). Das gilt auch für die Kiste im Seminarraum.
+  Grund: Wochen enden jetzt durch Besiegen, ein Ort dauert 2–3 Wochen.
+- **Neu: `ItemSpawnPoint`** (Item-Punkt):
+  - Ein dezenter weißer Kreis am Boden zeigt die Stelle.
+  - Das erste Loot kommt nach zufällig 0–20 s, danach alle 40–70 s, aber nur, wenn das letzte
+    eingesammelt oder verschwunden ist. Es liegen also nie mehrere Loots am selben Punkt.
+  - Das Loot springt an die nächste freie Stelle (`SpawnPlacement`), nie in Hindernisse.
+  - Art nach Gewichten: XP 5, Schild 3, Leben 2. Menge je 10. Alles per `[Export]` einstellbar.
+  - `Triggered("item_erscheint")` für Sound.
+
+| Ort | Kisten | Item-Punkte | Besonderheit |
+|---|---|---|---|
+| Gänge | 1 (Seminarraum) | – | dazu Loot aus den Spinden (Abschnitt 23) |
+| Outdoor-Campus | 2, in entfernten Ecken (2250, −2250) und (−2250, 2250) | 4 | ein Punkt im nassen Gras des Sprengers, alle abseits der Radwege |
+| Bibliothek | 1, Ecke oben rechts zwischen den Regalen | 3 | ein Punkt mitten in der Ruhezone |
+| Mensa | 1, unten links | 3 | abseits der Tische |
+| Hörsaal | 1, seitlich links (−1550, 0) | 2 | vor den Sitzreihen, die Mitte bleibt frei für Bosse |
+
+### Designentscheidungen
+- **Kisten in entfernten Ecken, Items verteilt:** Erkunden lohnt sich, besonders auf dem großen Campus.
+- **Item-Punkte an taktischen Orten** (Sprenger, Ruhezone): Dort ist man ohnehin sicherer, so entsteht
+  ein Grund, diese Orte aufzusuchen.
+- **Hörsaal dezent:** nur eine Kiste und zwei Punkte am Rand, damit die Bosskämpfe unverändert bleiben.
+- **Ein Loot pro Punkt:** Loot kann sich nicht stapeln. Die Zahl der Pickups bleibt begrenzt
+  (Performance), im Dauerlauf waren es höchstens 4 gleichzeitig.
+
+### Test
+- Neuer Test `items <ort>` für alle 5 Orte, alle bestanden (32 Prüfungen):
+  - richtige Anzahl Kisten und Item-Punkte,
+  - alle stehen frei von Hindernissen und Wänden (Radius 40). Sperrzonen gelten nur für Gegner, die
+    Seminarraum-Kiste steht absichtlich im Raum,
+  - jeder Punkt erzeugt Loot an einer freien Stelle, kein zweites, solange das erste liegt,
+  - Loot wird eingesammelt, Kiste öffnet, nach `WeekChanged` ist die Kiste wieder voll.
+- Komplette Suite grün: 118 Prüfungen, 8 Dauerläufe ohne `ERROR`.
+
+### Probleme & Lösungen
+- Der erste Items-Test meldete die Seminarraum-Kiste als „in Sperrzone“. Das ist kein Fehler: Die
+  Sperrzone verhindert nur Gegner-Spawns im Raum. → Test prüft für Kisten und Items nur Hindernisse und Wände.
+
+### Offene Punkte
+- **Philipp:** Ohne `AddXp`, `Heal` und `RestoreShield` haben Kisten und Loot keine Wirkung.
+- **Tim:** neue Ereignisse `kiste_voll` und `item_erscheint`.
+- **Fabian:** Grafik für Item-Punkte (heute ein weißer Kreis), Kisten und Loot.

@@ -1,35 +1,89 @@
 using Godot;
 using System.Collections.Generic;
 
-// Steuert den Ablauf des Semesters: Alle WeekDuration Sekunden beginnt eine neue Woche.
-// Mit jeder Woche spawnen Gegner schneller, neue Gegnertypen kommen dazu,
-// in bestimmten Wochen erscheinen Prüfungs-Bosse.
+// Steuert den Ablauf des Semesters. Jede Woche hat eine feste Zahl an Gegnern (EnemyCount in Balance).
+// Die Woche ist geschafft, wenn alle besiegt (oder entkommen) sind, in Bosswochen zusätzlich der Boss.
+// Danach kurze Pause (vor Bosswochen mit Boss-Warnung), dann die nächste Woche.
+// Damit keine Woche hängen bleibt: Nachzügler werden zum Spieler geholt, und eine Notbremse beendet
+// die Woche spätestens nach MaxWeekDuration Sekunden.
+// Mit jeder Woche spawnen mehr Gegner, sie werden zäher, neue Gegnertypen kommen dazu
+// (alle Werte als Daten in Balance, siehe SemesterBalance / data/Enemies/semester_balance.tres),
+// in bestimmten Wochen erscheinen Zwischenprüfungen, und der Ort (Arena) wechselt nach Plan.
+// Nach der letzten Woche beginnt die Prüfungsphase: Die Klausur-Bosse kommen nacheinander,
+// der letzte ist der Endboss. Ist er besiegt, ist das Semester geschafft.
 public partial class WaveManager : Node
 {
 	// Signale, z. B. für die UI (Fabian)
 	[Signal] public delegate void WeekChangedEventHandler(int week);
+	[Signal] public delegate void LocationChangedEventHandler(int index, string locationName);
 	[Signal] public delegate void BossSpawnedEventHandler(Boss boss);
+	[Signal] public delegate void BossWarningEventHandler(string bossName, double secondsUntilSpawn);
+	[Signal] public delegate void ExamPhaseStartedEventHandler();
 	[Signal] public delegate void SemesterFinishedEventHandler();
+	[Signal] public delegate void EnemiesRemainingChangedEventHandler(int remaining, int total); // Fortschritt der Woche (UI)
+	[Signal] public delegate void WeekClearedEventHandler(int week);                             // alle Gegner der Woche erledigt
+	[Signal] public delegate void StragglersRelocatedEventHandler(int count);                    // Nachzügler zum Spieler geholt
 
 	[Export] public EnemySpawner Spawner;
-	[Export] public PackedScene BasicEnemy;
-	[Export] public PackedScene Deadline;
-	[Export] public PackedScene HomeworkStack;
-	[Export] public PackedScene MidtermBoss;      // Zwischenprüfung
-	[Export] public PackedScene FinalBoss;        // Endklausur (letzte Woche)
-	[Export] public int MidtermWeek = 7;
 
-	[Export] public double WeekDuration = 30.0;   // Sekunden pro Woche
+	// Schwierigkeitskurve: Spawn-Intervall, Gruppengröße, Obergrenze, Leben und Gegnermix pro Woche
+	[Export] public SemesterBalance Balance;
+	private const string DefaultBalancePath = "res://data/Enemies/semester_balance.tres";
+
+	// Zwischenprüfungen: gleicher Index = gleiche Prüfung, erscheint zu Beginn der Woche
+	[Export] public PackedScene[] MidtermBosses = new PackedScene[0];
+	[Export] public int[] MidtermWeeks = { 5, 10 };
+
+	// Prüfungsphase nach der letzten Woche: Bosse nacheinander, der letzte ist der Endboss
+	[Export] public PackedScene[] ExamBosses = new PackedScene[0];
+	[Export] public double ExamBossDelay = 5.0;          // Pause (mit Warnung) vor jedem Klausur-Boss
+	[Export] public double BossWarningTime = 5.0;        // so viele Sekunden vor einer Zwischenprüfung warnen
+
+	// Wochenablauf
+	[Export] public double WeekBreak = 3.0;              // Pause nach einer geschafften Woche (vor Bosswochen mind. BossWarningTime)
+	[Export] public double MaxWeekDuration = 240.0;      // Notbremse: Woche gilt spätestens dann als geschafft (0 = aus)
+	[Export] public int StragglerCount = 5;              // Nachzügler holen, wenn höchstens so viele übrig sind ...
+	[Export] public double StragglerTime = 15.0;         // ... und so lange keiner erledigt wurde
+	[Export] public float StragglerMinDistance = 600f;   // nur Gegner, die weiter weg sind, werden geholt
+
+	// Test-Option: in dieser Woche starten (und damit am passenden Ort). 1 = normales Spiel.
+	// Größer als TotalWeeks = direkt in die Prüfungsphase.
+	[Export] public int TestStartWeek = 1;
+	// Test-Option: Gegnerzahl pro Woche mit diesem Faktor (1 = normales Spiel, 0 = Wochen sofort geschafft)
+	[Export] public float TestEnemyCountFactor = 1f;
+
 	[Export] public int TotalWeeks = 14;
-	[Export] public double StartInterval = 1.5;   // Spawn-Intervall in Woche 1
-	[Export] public double IntervalStep = 0.1;    // pro Woche so viel schneller
-	[Export] public double MinInterval = 0.3;     // schneller geht es nicht
+
+	// Orte im Semester: gleicher Index = gleicher Ort
+	[Export] public string[] LocationNames = { "Gänge", "Outdoor-Campus", "Bibliothek", "Mensa", "Hörsaal" };
+	[Export] public int[] LocationStartWeeks = { 1, 3, 6, 9, 12 };
+	[Export] public string[] LocationArenaPaths =
+	{
+		"res://scenes/level/arena_gaenge.tscn",
+		"res://scenes/level/arena_campus.tscn",
+		"res://scenes/level/arena_bibliothek.tscn",
+		"res://scenes/level/arena_mensa.tscn",
+		"res://scenes/level/arena_hoersaal.tscn",
+	};
 
 	public int CurrentWeek { get; private set; }
+	public int CurrentLocation { get; private set; } = -1;
+	public bool InExamPhase { get; private set; }
+
+	public int WeekTotal { get; private set; }       // Gegner dieser Woche
+	public int WeekResolved { get; private set; }    // davon erledigt (besiegt oder entkommen)
+	public int WeekRemaining => Mathf.Max(0, WeekTotal - WeekResolved);
+	public bool InWeekBreak { get; private set; }
 
 	private double _timeLeft;
 	private bool _finished;
-	private bool _finalBossAlive;
+	private readonly Dictionary<ulong, Node2D> _weekEnemies = new(); // noch nicht erledigte Gegner der Woche
+	private Boss _weekBoss;                                          // Zwischenprüfung dieser Woche
+	private double _weekTime;
+	private double _sinceProgress;
+	private bool _emergencyStopped;
+	private int _examIndex = -1;   // aktueller Klausur-Boss
+	private bool _waitingForExam;  // Pause vor dem nächsten Klausur-Boss läuft
 
 	public override void _Ready()
 	{
@@ -39,6 +93,23 @@ public partial class WaveManager : Node
 			_finished = true;
 			return;
 		}
+		if (Balance == null)
+		{
+			Balance = GD.Load<SemesterBalance>(DefaultBalancePath);
+			GD.PushWarning($"WaveManager: Keine Balance im Inspektor zugewiesen, nutze {DefaultBalancePath}.");
+		}
+		if (Balance == null)
+		{
+			GD.PushWarning("WaveManager: Keine Schwierigkeitskurve gefunden, es spawnen keine Gegner!");
+		}
+		else
+		{
+			foreach (string problem in Balance.Validate(TotalWeeks))
+				GD.PushWarning($"WaveManager: Schwierigkeitskurve unvollständig: {problem}");
+		}
+
+		Spawner.EnemySpawned += OnEnemySpawned;
+
 		// Woche 1 startet im ersten Frame, wenn alle Nodes bereit sind
 		CurrentWeek = 0;
 		_timeLeft = 0;
@@ -48,72 +119,323 @@ public partial class WaveManager : Node
 	{
 		if (_finished) return;
 
-		_timeLeft -= delta;
-		if (_timeLeft > 0) return;
+		if (InExamPhase)
+		{
+			ProcessExamPhase(delta);
+			return;
+		}
 
-		if (CurrentWeek < TotalWeeks)
+		if (CurrentWeek == 0)
 		{
-			StartWeek(CurrentWeek + 1);
+			StartWeek(Mathf.Clamp(TestStartWeek, 1, TotalWeeks));
+			if (TestStartWeek > 1)
+				GD.Print($"[Test] Start in Woche {CurrentWeek} (TestStartWeek = {TestStartWeek})");
+			if (TestStartWeek > TotalWeeks)
+				StartExamPhase();
+			return;
 		}
-		else if (!_finalBossAlive)
+
+		if (InWeekBreak)
 		{
-			// Nur falls keine Endklausur eingetragen ist: nach Ablauf der letzten Woche fertig
-			FinishSemester();
+			_timeLeft -= delta;
+			if (_timeLeft > 0) return;
+			InWeekBreak = false;
+			if (CurrentWeek < TotalWeeks)
+				StartWeek(CurrentWeek + 1);
+			else
+				StartExamPhase();
+			return;
 		}
-		// Sonst: warten, bis die Endklausur besiegt ist
+
+		ProcessWeek(delta);
 	}
 
 	private void StartWeek(int week)
 	{
 		CurrentWeek = week;
-		_timeLeft = WeekDuration;
 
-		Spawner.SpawnInterval = Mathf.Max(MinInterval, StartInterval - (week - 1) * IntervalStep);
-		Spawner.EnemyScenes = BuildEnemyList(week);
+		// Erst den Ort prüfen, damit Gegner und Bosse schon in der neuen Arena entstehen
+		int location = LocationForWeek(week);
+		if (location != CurrentLocation)
+			ChangeLocation(location);
 
-		GD.Print($"Woche {week} beginnt (Spawn alle {Spawner.SpawnInterval:0.00} s)");
+		WeekBalance values = Balance?.ForWeek(week);
+		ApplyBalance(values, week);
+		WeekTotal = Mathf.Max(0, Mathf.RoundToInt((values?.EnemyCount ?? 0) * TestEnemyCountFactor));
+		WeekResolved = 0;
+		_weekEnemies.Clear();
+		_weekBoss = null;
+		_weekTime = 0;
+		_sinceProgress = 0;
+		_emergencyStopped = false;
+		Spawner.StartQuota(WeekTotal);
+
+		GD.Print($"Woche {week} beginnt ({WeekTotal} Gegner, Spawn alle {Spawner.SpawnInterval:0.00} s, je {Spawner.EnemiesPerSpawn}, " +
+				 $"max. {Spawner.MaxEnemies} gleichzeitig, Gegner-Leben ×{Spawner.HealthMultiplier:0.00})");
 		EmitSignal(SignalName.WeekChanged, week);
+		EmitSignal(SignalName.EnemiesRemainingChanged, WeekRemaining, WeekTotal);
 
-		if (week == MidtermWeek)
-			SpawnBoss(MidtermBoss, false);
-		if (week == TotalWeeks)
-			SpawnBoss(FinalBoss, true);
+		PackedScene midterm = MidtermForWeek(week);
+		if (midterm != null)
+			_weekBoss = SpawnBoss(midterm);
 	}
 
-	// Welche Gegner in welcher Woche vorkommen. Mehrfach eingetragen = häufiger.
-	private PackedScene[] BuildEnemyList(int week)
+	// ---------- Wochenablauf: zählen, Nachzügler, Notbremse ----------
+
+	private void OnEnemySpawned(Node2D enemy)
 	{
-		var list = new List<PackedScene> { BasicEnemy, BasicEnemy };
-		if (week >= 3) list.Add(Deadline);
-		if (week >= 5) list.Add(HomeworkStack);
-		if (week >= 9)
+		if (InExamPhase || InWeekBreak || CurrentWeek == 0) return;
+		ulong id = enemy.GetInstanceId();
+		_weekEnemies[id] = enemy;
+		// Verlässt die Szene = erledigt: besiegt (Died, dann QueueFree) oder entkommen (Trittbrettfahrer)
+		enemy.TreeExiting += () => OnWeekEnemyGone(id);
+	}
+
+	private void OnWeekEnemyGone(ulong id)
+	{
+		if (!_weekEnemies.Remove(id)) return; // gehört nicht (mehr) zur laufenden Woche
+		WeekResolved++;
+		_sinceProgress = 0;
+		EmitSignal(SignalName.EnemiesRemainingChanged, WeekRemaining, WeekTotal);
+	}
+
+	private void ProcessWeek(double delta)
+	{
+		_weekTime += delta;
+		_sinceProgress += delta;
+
+		bool bossAlive = _weekBoss != null && IsInstanceValid(_weekBoss) && _weekBoss.Health > 0;
+
+		// Geschafft: alle Gegner der Woche gespawnt und erledigt, und kein Boss mehr übrig
+		if (Spawner.QuotaReached && WeekRemaining == 0 && !bossAlive)
 		{
-			list.Add(Deadline);
-			list.Add(HomeworkStack);
+			ClearWeek();
+			return;
 		}
-		return list.ToArray();
+
+		// Notbremse: Gegner der Woche gelten als erledigt, übrige bleiben als normale Gegner.
+		// Ein Boss wird davon nicht beendet, eine Bosswoche endet immer mit seinem Sieg.
+		if (!_emergencyStopped && MaxWeekDuration > 0 && _weekTime >= MaxWeekDuration)
+		{
+			_emergencyStopped = true;
+			GD.PushWarning($"WaveManager: Woche {CurrentWeek} per Notbremse nach {MaxWeekDuration:0} s beendet " +
+						   $"({WeekRemaining} Gegner nicht erledigt).");
+			Spawner.StopQuota();      // nichts mehr nachspawnen
+			WeekResolved = WeekTotal; // Gesamtzahl bleibt für die Anzeige stehen
+			_weekEnemies.Clear();
+			EmitSignal(SignalName.EnemiesRemainingChanged, 0, WeekTotal);
+			return;
+		}
+
+		// Nachzügler: wenige übrig und lange kein Fortschritt -> weit entfernte zum Spieler holen
+		int remaining = WeekRemaining + (bossAlive ? 1 : 0);
+		if (Spawner.QuotaReached && remaining > 0 && remaining <= StragglerCount && _sinceProgress >= StragglerTime)
+		{
+			_sinceProgress = 0;
+			RelocateStragglers(bossAlive);
+		}
 	}
 
-	private void SpawnBoss(PackedScene scene, bool isFinal)
+	private void RelocateStragglers(bool includeBoss)
 	{
-		if (scene == null) return;
+		if (GetTree().GetFirstNodeInGroup("player") is not Node2D player) return;
+
+		var candidates = new List<Node2D>(_weekEnemies.Values);
+		if (includeBoss) candidates.Add(_weekBoss);
+
+		int moved = 0;
+		foreach (Node2D enemy in candidates)
+		{
+			if (!IsInstanceValid(enemy) || enemy.GlobalPosition.DistanceTo(player.GlobalPosition) <= StragglerMinDistance)
+				continue;
+			if (enemy is Enemy e) e.Waypoint = null;
+			enemy.GlobalPosition = Spawner.FindPositionNearPlayer(enemy);
+			moved++;
+		}
+		if (moved == 0) return;
+		GD.Print($"Nachzügler geholt: {moved} Gegner in Woche {CurrentWeek}");
+		EmitSignal(SignalName.StragglersRelocated, moved);
+	}
+
+	private void ClearWeek()
+	{
+		InWeekBreak = true;
+		GD.Print($"Woche {CurrentWeek} geschafft!");
+		EmitSignal(SignalName.WeekCleared, CurrentWeek);
+
+		_timeLeft = WeekBreak;
+		int next = CurrentWeek + 1;
+		PackedScene midterm = next <= TotalWeeks ? MidtermForWeek(next) : null;
+		if (midterm != null)
+		{
+			// Vor einer Bosswoche: Pause mindestens so lang wie die Warnung
+			_timeLeft = Mathf.Max(WeekBreak, BossWarningTime);
+			WarnBoss(midterm, _timeLeft);
+		}
+	}
+
+	private PackedScene MidtermForWeek(int week)
+	{
+		for (int i = 0; i < MidtermWeeks.Length && i < MidtermBosses.Length; i++)
+		{
+			if (MidtermWeeks[i] == week)
+				return MidtermBosses[i];
+		}
+		return null;
+	}
+
+	// ---------- Prüfungsphase ----------
+
+	private void StartExamPhase()
+	{
+		InExamPhase = true;
+		Spawner.StartQuota(-1); // in der Prüfungsphase spawnen Gegner bis zum Endboss
+		// eigene Werte für die Bosskämpfe (etwas mehr Luft), Gegnermix wie in der letzten Woche
+		ApplyBalance(Balance?.ExamPhase ?? Balance?.ForWeek(TotalWeeks), TotalWeeks + 1);
+		GD.Print("Prüfungsphase beginnt!");
+		EmitSignal(SignalName.ExamPhaseStarted);
+		QueueNextExam();
+	}
+
+	private void QueueNextExam()
+	{
+		_examIndex++;
+		if (_examIndex >= ExamBosses.Length)
+		{
+			FinishSemester(); // alle Klausuren bestanden (oder keine eingetragen)
+			return;
+		}
+
+		_waitingForExam = true;
+		_timeLeft = ExamBossDelay;
+		WarnBoss(ExamBosses[_examIndex], ExamBossDelay);
+	}
+
+	private void ProcessExamPhase(double delta)
+	{
+		if (!_waitingForExam) return; // ein Klausur-Boss lebt, warten auf sein Died
+
+		_timeLeft -= delta;
+		if (_timeLeft > 0) return;
+
+		_waitingForExam = false;
+		Boss boss = SpawnBoss(ExamBosses[_examIndex]);
+		if (boss == null)
+			QueueNextExam(); // Szene fehlt: überspringen statt hängen zu bleiben
+		else
+			boss.Died += _ => QueueNextExam();
+	}
+
+	// Letzter Ort, dessen Startwoche erreicht ist
+	private int LocationForWeek(int week)
+	{
+		int result = 0;
+		for (int i = 0; i < LocationStartWeeks.Length; i++)
+		{
+			if (week >= LocationStartWeeks[i])
+				result = i;
+		}
+		return result;
+	}
+
+	// Ersetzt die aktuelle Arena durch die des neuen Ortes
+	private void ChangeLocation(int index)
+	{
+		if (index < 0 || index >= LocationArenaPaths.Length) return;
+
+		var scene = GD.Load<PackedScene>(LocationArenaPaths[index]);
+		if (scene == null)
+		{
+			GD.PushWarning($"WaveManager: Arena nicht gefunden: {LocationArenaPaths[index]}");
+			return;
+		}
+
+		// Alte Arena sofort aus dem Baum nehmen: Ihre Hindernisse und Sperrzonen dürfen die
+		// Platzierung in der neuen Arena nicht mehr beeinflussen (QueueFree allein wirkt erst am Frame-Ende)
+		foreach (Node old in GetTree().GetNodesInGroup("arena"))
+		{
+			old.GetParent()?.RemoveChild(old);
+			old.QueueFree();
+		}
+
+		// Neue Arena ganz nach hinten in die Hauptszene setzen
+		var arena = scene.Instantiate<ArenaFloor>();
+		Node parent = GetParent();
+		parent.AddChild(arena);
+		parent.MoveChild(arena, 0);
+		arena.Position = Vector2.Zero;
+
+		// Spieler in die Mitte setzen (bzw. die nächste freie Stelle, falls dort etwas steht)
+		if (GetTree().GetFirstNodeInGroup("player") is Node2D player)
+			player.GlobalPosition = SpawnPlacement.FindFreeNear(GetTree(), arena.GlobalPosition, SpawnPlacement.BodyRadius(player));
+
+		// Geschosse und Bodenangriffe der Bosse entfernen
+		foreach (Node attack in GetTree().GetNodesInGroup("enemy_attacks"))
+			attack.QueueFree();
+
+		// Normale Gegner entfernen, Bosse in die neue Arena schieben
+		foreach (Node node in GetTree().GetNodesInGroup("enemies"))
+		{
+			if (node.IsInGroup("bosses") && node is Node2D boss)
+			{
+				// in die Arena schieben, dann eine Stelle suchen, an der der ganze Boss frei steht
+				float radius = SpawnPlacement.BodyRadius(boss);
+				Vector2 inside = arena.ClampInside(boss.GlobalPosition, Mathf.Max(150f, radius));
+				boss.GlobalPosition = SpawnPlacement.FindFreeNear(GetTree(), inside, radius);
+			}
+			else
+				node.QueueFree();
+		}
+
+		CurrentLocation = index;
+		string locationName = index < LocationNames.Length ? LocationNames[index] : $"Ort {index + 1}";
+		GD.Print($"Neuer Ort: {locationName}");
+		EmitSignal(SignalName.LocationChanged, index, locationName);
+	}
+
+	// Überträgt die Werte einer Woche (oder der Prüfungsphase) auf den Spawner
+	private void ApplyBalance(WeekBalance values, int week)
+	{
+		if (values == null) return;
+		Spawner.SpawnInterval = values.SpawnInterval;
+		Spawner.EnemiesPerSpawn = Mathf.Max(1, values.EnemiesPerSpawn);
+		Spawner.MaxEnemies = values.MaxEnemies;
+		Spawner.HealthMultiplier = values.HealthMultiplier;
+		Spawner.EnemyScenes = Balance.BuildEnemyList(week);
+	}
+
+	private Boss SpawnBoss(PackedScene scene)
+	{
+		if (scene == null) return null;
 
 		var boss = Spawner.SpawnScene(scene) as Boss;
-		if (boss == null) return;
+		if (boss == null) return null;
 
 		EmitSignal(SignalName.BossSpawned, boss);
-
-		if (isFinal)
-		{
-			_finalBossAlive = true;
-			boss.Died += OnFinalBossDied;
-		}
+		return boss;
 	}
 
-	private void OnFinalBossDied(Enemy enemy)
+	private void WarnBoss(PackedScene scene, double seconds)
 	{
-		_finalBossAlive = false;
-		FinishSemester();
+		string name = BossNameOf(scene);
+		GD.Print($"Achtung: {name} in {seconds:0} s!");
+		EmitSignal(SignalName.BossWarning, name, seconds);
+	}
+
+	// Liest BossName aus der Szene, ohne sie zu erzeugen (auch aus geerbten Szenen)
+	private static string BossNameOf(PackedScene scene)
+	{
+		while (scene != null)
+		{
+			SceneState state = scene.GetState();
+			for (int i = 0; i < state.GetNodePropertyCount(0); i++)
+			{
+				if (state.GetNodePropertyName(0, i) == "BossName")
+					return state.GetNodePropertyValue(0, i).AsString();
+			}
+			scene = state.GetNodeInstance(0);
+		}
+		return "Prüfung";
 	}
 
 	private void FinishSemester()

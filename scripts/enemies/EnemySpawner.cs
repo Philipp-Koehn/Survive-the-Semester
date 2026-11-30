@@ -1,14 +1,29 @@
 using Godot;
 
 // Erzeugt in regelmäßigen Abständen Gegner auf einem Kreis um den Spieler,
-// außerhalb des sichtbaren Bereichs, aber immer innerhalb der Arena.
-// Der Gegnertyp wird zufällig aus einer Liste gewählt.
+// außerhalb des sichtbaren Bereichs, aber immer innerhalb der Arena, nicht in Hindernissen
+// und nicht in Bereichen mit NoSpawnZone (z. B. Nebenräume). Geprüft wird der ganze Körper
+// des Gegners (Radius seiner Kollisionsform), siehe SpawnPlacement.
+// Der Gegnertyp wird zufällig aus einer Liste gewählt. Pro Spawn können mehrere Gegner als Gruppe kommen.
+// Intervall, Gruppengröße, Obergrenze und Leben-Faktor setzt der WaveManager aus SemesterBalance.
 public partial class EnemySpawner : Node2D
 {
+	// Jeder Gegner aus dem normalen Spawn (nicht Bosse, nicht Boss-Helfer), z. B. zum Zählen der Woche
+	[Signal] public delegate void EnemySpawnedEventHandler(Node2D enemy);
+
 	[Export] public PackedScene[] EnemyScenes = new PackedScene[0]; // mögliche Gegnertypen
 	[Export] public double SpawnInterval = 1.5;   // Sekunden zwischen zwei Spawns
 	[Export] public float SpawnDistance = 700f;   // Abstand zum Spieler (außerhalb des Bildschirms)
 	[Export] public int MaxEnemies = 50;          // Obergrenze gleichzeitig lebender Gegner
+	[Export] public int EnemiesPerSpawn = 1;      // so viele Gegner pro Spawn
+
+	// Kontingent der laufenden Woche: so viele Gegner werden insgesamt gespawnt. -1 = ohne Ende (Prüfungsphase).
+	public int SpawnQuota { get; private set; } = -1;
+	public int SpawnedCount { get; private set; }
+	public bool QuotaReached => SpawnQuota >= 0 && SpawnedCount >= SpawnQuota;
+
+	// Faktor auf die Leben normaler Gegner, wird vom WaveManager pro Woche gesetzt (Bosse ausgenommen)
+	public float HealthMultiplier { get; set; } = 1f;
 
 	private double _timeLeft;
 	private Node2D _player;
@@ -18,6 +33,7 @@ public partial class EnemySpawner : Node2D
 	{
 		_rng.Randomize();
 		_timeLeft = SpawnInterval;
+		AddToGroup("enemy_spawner"); // Gegner lesen hier den HealthMultiplier
 	}
 
 	public override void _Process(double delta)
@@ -28,7 +44,9 @@ public partial class EnemySpawner : Node2D
 		if (_timeLeft > 0) return;
 		_timeLeft = SpawnInterval;
 
-		if (GetTree().GetNodesInGroup("enemies").Count >= MaxEnemies) return;
+		if (QuotaReached) return;
+		int room = MaxEnemies - GetTree().GetNodesInGroup("enemies").Count;
+		if (room <= 0) return;   // Obergrenze erreicht: später nachholen, nichts geht verloren
 
 		if (EnemyScenes.Length == 0)
 		{
@@ -36,40 +54,77 @@ public partial class EnemySpawner : Node2D
 			return;
 		}
 
-		PackedScene scene = EnemyScenes[_rng.RandiRange(0, EnemyScenes.Length - 1)];
-		SpawnScene(scene);
+		// Gruppe: jeder Gegner mit eigenem Typ und eigener Position, nie über die Obergrenze
+		int count = Mathf.Min(EnemiesPerSpawn, room);
+		if (SpawnQuota >= 0)
+			count = Mathf.Min(count, SpawnQuota - SpawnedCount);
+		for (int i = 0; i < count; i++)
+		{
+			Node2D enemy = SpawnScene(EnemyScenes[_rng.RandiRange(0, EnemyScenes.Length - 1)]);
+			if (enemy == null) continue; // nicht gezählt, wird beim nächsten Spawn nachgeholt
+			SpawnedCount++;
+			EmitSignal(SignalName.EnemySpawned, enemy);
+		}
 	}
 
-	// Erzeugt einen Gegner der angegebenen Szene außerhalb des Bildschirms.
-	// Wird auch vom WaveManager für Bosse genutzt (ohne MaxEnemies-Grenze).
+	// Startet ein neues Kontingent (Woche): count Gegner, -1 = ohne Ende
+	public void StartQuota(int count)
+	{
+		SpawnQuota = count;
+		SpawnedCount = 0;
+	}
+
+	// Beendet das laufende Kontingent: Es wird nichts mehr nachgespawnt, der Zähler bleibt erhalten
+	public void StopQuota()
+	{
+		SpawnQuota = SpawnedCount;
+	}
+
+	// Freie Stelle im Spawn-Abstand um den Spieler für einen vorhandenen Körper (z. B. Nachzügler holen)
+	public Vector2 FindPositionNearPlayer(Node2D body)
+	{
+		if (!EnsurePlayer()) return body.GlobalPosition;
+		return FindSpawnPosition(SpawnPlacement.BodyRadius(body));
+	}
+
+	// Erzeugt einen Gegner der angegebenen Szene außerhalb des Bildschirms, an einer Stelle,
+	// an der sein ganzer Körper frei steht. Wird auch vom WaveManager für Bosse genutzt
+	// (ohne MaxEnemies-Grenze).
 	public Node2D SpawnScene(PackedScene scene)
 	{
 		if (scene == null || !EnsurePlayer()) return null;
 
 		var enemy = scene.Instantiate<Node2D>();
+		Vector2 pos = FindSpawnPosition(SpawnPlacement.BodyRadius(enemy));
 		GetParent().AddChild(enemy);
-		enemy.GlobalPosition = FindSpawnPosition();
+		enemy.GlobalPosition = pos;
 		return enemy;
 	}
 
-	// Sucht einen Punkt im Abstand SpawnDistance zum Spieler, der in der Arena liegt
-	private Vector2 FindSpawnPosition()
+	// Sucht einen Punkt im Abstand SpawnDistance zum Spieler, an dem der ganze Körper (radius)
+	// in der Arena liegt, mindestens WallMargin von der Wand, und kein Hindernis oder keine
+	// NoSpawnZone berührt. Findet sich so keiner (Spieler in einer Ecke oder im Nebenraum),
+	// wird ab einem in die Arena geschobenen Punkt die nächste freie Stelle gesucht.
+	private Vector2 FindSpawnPosition(float radius)
 	{
 		var arena = GetTree().GetFirstNodeInGroup("arena") as ArenaFloor;
-		const float margin = 100f; // Abstand zu den Wänden
+		const float wallDistance = 100f;                        // Mittelpunkt mindestens so weit von der Wand
+		float extraMargin = Mathf.Max(0f, wallDistance - radius); // zusätzlich zum Radius
 
-		for (int i = 0; i < 10; i++)
+		for (int i = 0; i < 20; i++)
 		{
 			float angle = _rng.RandfRange(0f, Mathf.Tau);
 			Vector2 pos = _player.GlobalPosition + Vector2.FromAngle(angle) * SpawnDistance;
-			if (arena == null || arena.IsInside(pos, margin))
+			if (SpawnPlacement.IsFree(GetTree(), pos, radius, extraMargin))
 				return pos;
 		}
 
-		// Kein passender Punkt gefunden (Spieler steht in einer Ecke): in die Arena zurückschieben
+		// Notlösung: Punkt in die Arena schieben und von dort die nächste freie Stelle suchen
 		Vector2 fallback = _player.GlobalPosition
 						 + Vector2.FromAngle(_rng.RandfRange(0f, Mathf.Tau)) * SpawnDistance;
-		return arena.ClampInside(fallback, margin);
+		if (arena != null)
+			fallback = arena.ClampInside(fallback, radius + extraMargin);
+		return SpawnPlacement.FindFreeNear(GetTree(), fallback, radius, extraMargin);
 	}
 
 	// Sucht den Spieler, falls er noch nicht bekannt ist

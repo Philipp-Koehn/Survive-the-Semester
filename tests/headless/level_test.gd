@@ -1,0 +1,883 @@
+extends SceneTree
+# Headless-Tests für Gegner und Leveldesign (nicht Teil des Spiels).
+# Aufruf aus dem Projektordner:
+#   Godot --headless --path . -s res://tests/headless/level_test.gd -- soak <woche> <sekunden>
+#   Godot --headless --path . -s res://tests/headless/level_test.gd -- gaenge
+#   ... -- campus | bibliothek | mensa | hoersaal
+#   ... -- spawn <woche>      Spawn-Stresstest (ganzer Körper, Notlösung, Boss-Helfer)
+#   ... -- ortswechsel        Boss und Spieler beim Wechsel Bibliothek -> Mensa
+#   ... -- kurve              Spawner-Werte jeder Woche = data/Enemies/semester_balance.tres
+#   ... -- gruppe             Gruppen-Spawn (3 pro Spawn in Woche 12) und Obergrenze
+#   ... -- items <ort>        Kisten und Item-Punkte: Anzahl, frei, Loot, Kiste füllt sich pro Woche
+#   ... -- wochenende <fall>  Woche endet durch Besiegen: kills | trittbrett | boss | nachzuegler | notbremse
+# Achtung: Läufe können über MetaProgress Credits in den lokalen Spielstand schreiben.
+# run_tests.sh sichert den Spielstand vorher und stellt ihn danach wieder her.
+
+var main: Node
+var player: Node2D
+var mode := ""
+var week := 1
+var t := 0.0
+var duration := 60.0
+var next_log := 0.0
+var samples := []
+var triggers := {}
+var step := 0
+var fails := 0
+
+const LOCATION_WEEKS = {"gaenge": 1, "campus": 3, "bibliothek": 6, "mensa": 9, "hoersaal": 12}
+
+# Orts-Tests
+var room: Node2D
+var door: Node
+var chest: Node
+var machine: Node
+var spawned := []
+
+func _initialize():
+	var args := OS.get_cmdline_user_args()
+	mode = args[0] if args.size() > 0 else "soak"
+	week = int(args[1]) if args.size() > 1 else 1
+	if args.size() > 2:
+		duration = float(args[2])
+
+	node_added.connect(_on_node_added)
+	main = load("res://main.tscn").instantiate()
+	main.get_node("PlayerController/PlayerStats").set("MaxHealth", 1000000) # Test-Spieler stirbt nicht
+	var wm = main.get_node("WaveManager")
+	if mode == "spawn":
+		wm.set("TestStartWeek", week)
+		wm.set("MaxWeekDuration", 0.0)
+	elif mode == "kurve":
+		wm.set("TestEnemyCountFactor", 0.0) # Wochen sofort geschafft
+		wm.set("WeekBreak", 0.05)
+		wm.set("BossWarningTime", 0.05)
+	elif mode == "gruppe":
+		wm.set("TestStartWeek", 12)
+		wm.set("MaxWeekDuration", 0.0)
+	elif mode == "ortswechsel":
+		wm.set("TestStartWeek", 8)
+		wm.set("TestEnemyCountFactor", 0.0) # Woche 8 sofort geschafft, nach der Pause Woche 9 (Mensa)
+		wm.set("WeekBreak", 1.0)
+	elif LOCATION_WEEKS.has(mode):
+		wm.set("TestStartWeek", LOCATION_WEEKS[mode])
+		wm.set("MaxWeekDuration", 0.0)
+	elif mode == "items":
+		wm.set("TestStartWeek", LOCATION_WEEKS[args[1]])
+		wm.set("MaxWeekDuration", 0.0)
+	elif mode == "wochenende":
+		var test_case: String = args[1]
+		wm.set("MaxWeekDuration", 0.0)
+		match test_case:
+			"kills": wm.set("TestStartWeek", 1); wm.set("TestEnemyCountFactor", 0.25)        # 5 Gegner
+			"trittbrett": wm.set("TestStartWeek", 1); wm.set("TestEnemyCountFactor", 0.1)   # 2 Gegner
+			"boss": wm.set("TestStartWeek", 5); wm.set("TestEnemyCountFactor", 0.1)         # 3 Gegner + Zwischenprüfung
+			"nachzuegler": wm.set("TestStartWeek", 2); wm.set("TestEnemyCountFactor", 0.2); wm.set("StragglerTime", 2.0) # 4 Gegner (Regel ab <= 5)
+			"notbremse": wm.set("TestStartWeek", 3); wm.set("TestEnemyCountFactor", 0.2); wm.set("MaxWeekDuration", 6.0)  # 5 Gegner
+		wm.connect("EnemiesRemainingChanged", func(r, tot): last_remaining = [r, tot])
+		wm.connect("WeekCleared", func(w): cleared.append(w))
+		wm.connect("WeekChanged", func(w): started.append(w))
+		wm.connect("StragglersRelocated", func(n): relocated += n)
+	else:
+		wm.set("TestStartWeek", week)
+	root.add_child(main)
+	current_scene = main
+	player = main.get_node("PlayerController")
+	if mode == "gruppe" or mode == "kurve" or mode == "wochenende":
+		player.get_node("WeaponInventory").process_mode = Node.PROCESS_MODE_DISABLED
+	if mode == "kurve":
+		var w = main.get_node("WaveManager")
+		w.connect("WeekChanged", func(wk): curve_rows.append(spawner_snapshot(wk)))
+		w.connect("ExamPhaseStarted", func(): curve_exam = spawner_snapshot(15))
+	if LOCATION_WEEKS.has(mode) or mode == "spawn" or mode == "ortswechsel" or mode == "items":
+		main.get_node("EnemySpawner").process_mode = Node.PROCESS_MODE_DISABLED
+		player.get_node("WeaponInventory").process_mode = Node.PROCESS_MODE_DISABLED
+	print("[TEST] Modus ", mode, " Woche ", week, " Dauer ", duration)
+
+func _on_node_added(node: Node):
+	if watch_minions and node is CharacterBody2D and node.is_in_group("enemies") == false and not node.is_in_group("player"):
+		check_body_later.call_deferred(node, "Boss-Helfer")
+	if node.has_signal("Triggered") and not node.is_connected("Triggered", _on_triggered):
+		node.connect("Triggered", _on_triggered)
+	if mode == "gaenge" and node.get_class() == "StaticBody2D" and node.get("MinInterval") != null:
+		node.set("MinInterval", 1.0)   # Spinde im Test schnell aufspringen lassen
+		node.set("MaxInterval", 2.0)
+
+func _on_triggered(name: String):
+	triggers[name] = triggers.get(name, 0) + 1
+
+func count(group: String) -> int:
+	return get_nodes_in_group(group).size()
+
+func count_class(group: String, script_name: String) -> int:
+	var n := 0
+	for node in get_nodes_in_group(group):
+		var s = node.get_script()
+		if s and s.resource_path.ends_with(script_name):
+			n += 1
+	return n
+
+func check(ok: bool, text: String):
+	print("[OK] " if ok else "[FAIL] ", text)
+	if not ok:
+		fails += 1
+
+func _process(delta):
+	t += delta
+	# Level-Up-Auswahl pausiert das Spiel: automatisch die erste Option wählen
+	var up = player.get_node("UpgradeManager")
+	if up.get("IsChoosing"):
+		up.call("Choose", 0)
+
+	match mode:
+		"gaenge": return gaenge_test()
+		"campus": return campus_test()
+		"bibliothek": return bibliothek_test()
+		"mensa": return mensa_test()
+		"hoersaal": return hoersaal_test()
+		"spawn": return spawn_test()
+		"ortswechsel": return location_change_test()
+		"kurve": return curve_test()
+		"gruppe": return group_test()
+		"wochenende": return week_end_test()
+		"items": return items_test()
+	return soak_test()
+
+func soak_test() -> bool:
+	if t >= next_log:
+		next_log += 5.0
+		var sample = {
+			"t": int(t),
+			"gegner": count("enemies"),
+			"bosse": count("bosses"),
+			"geschosse": count_class("enemy_attacks", "EnemyProjectile.cs"),
+			"boden": count_class("enemy_attacks", "GroundAttack.cs"),
+			"pickups": count("pickups"),
+			"nodes": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
+		}
+		samples.append(sample)
+		print("[COUNT] ", sample)
+	if t >= duration:
+		# Wachstum: letztes Drittel gegen mittleres Drittel vergleichen
+		var n := samples.size()
+		var mid = samples[n / 3]["nodes"]
+		var last = samples[n - 1]["nodes"]
+		var peak := 0
+		for s in samples:
+			peak = max(peak, s["nodes"])
+		print("[RESULT] Nodes Mitte ", mid, " Ende ", last, " Maximum ", peak, " Trigger ", triggers)
+		return true
+	return false
+
+func in_room(pos: Vector2) -> bool:
+	var size: Vector2 = room.get("InnerSize")
+	return Rect2(room.global_position - size / 2, size).has_point(pos)
+
+func gaenge_test() -> bool:
+	match step:
+		0:
+			if t < 0.5: return false
+			var arena = get_first_node_in_group("arena")
+			room = arena.get_node("Seminarraum")
+			door = room.get("Door")
+			chest = room.get_node("Kiste")
+			machine = arena.get_node("EnergyDrinkAutomat")
+			player.global_position = Vector2(100, -560) # am Automaten, Schild ist noch voll
+			step = 1
+		1:
+			if t < 1.5: return false
+			check(machine.get("IsReady") == true and triggers.get("energydrink", 0) == 0, "Automat wird bei vollem Schild nicht verbraucht")
+			player.global_position = Vector2(-1550, 0) # vor der Tür
+			step = 2
+		2:
+			if t < 2.5: return false
+			check(door.get("IsOpen") == true and triggers.get("tuer_auf", 0) >= 1, "Tür geht auf, wenn der Spieler davor steht")
+			player.global_position = Vector2(-1850, 250) # im Raum
+			step = 3
+		3:
+			if t < 3.0: return false
+			check(door.get("IsOpen") == true, "Tür bleibt offen, solange der Spieler im Raum ist")
+			for p in [Vector2(-900, -200), Vector2(-700, 0), Vector2(-900, 250), Vector2(-500, 100)]:
+				var e = load("res://scenes/enemies/enemy.tscn").instantiate()
+				main.add_child(e)
+				e.global_position = p
+				spawned.append(e)
+			step = 4
+		4:
+			if t < 13.0: return false
+			var inside := 0
+			for e in spawned:
+				if is_instance_valid(e) and in_room(e.global_position): inside += 1
+			check(inside >= 2, "Gegner finden durch die Tür in den Raum (%d/4 drin)" % inside)
+			player.global_position = Vector2(900, 0) # weit weg im Gang
+			step = 5
+		5:
+			if t < 25.0: return false
+			var inside := 0
+			for e in spawned:
+				if is_instance_valid(e) and in_room(e.global_position): inside += 1
+			check(inside == 0, "Gegner verlassen den Raum wieder (%d noch drin)" % inside)
+			for e in spawned:
+				if is_instance_valid(e): e.call("TakeDamage", 100000)
+			step = 6
+		6:
+			if t < 29.0: return false
+			check(door.get("IsOpen") == false and triggers.get("tuer_zu", 0) >= 1, "Tür schließt, wenn niemand mehr da ist")
+			player.global_position = Vector2(-1850, 250)
+			step = 7
+		7:
+			if t < 30.0: return false
+			player.global_position = chest.global_position # Kiste berühren
+			step = 8
+		8:
+			if t < 31.0: return false
+			check(chest.get("IsOpen") == true and triggers.get("kiste_auf", 0) == 1, "Kiste öffnet bei Berührung")
+			player.global_position = Vector2(-1850, -250)
+			step = 9
+		9:
+			if t < 31.5: return false
+			player.global_position = chest.global_position # zweites Mal
+			step = 10
+		10:
+			if t < 32.5: return false
+			check(triggers.get("kiste_auf", 0) == 1, "Kiste öffnet nur einmal")
+			player.global_position = Vector2(100, -560)
+			step = 11
+		11:
+			if t < 33.5: return false
+			player.global_position = Vector2(100, -300)
+			player.get_node("PlayerStats").call("TakeDamage", 10) # Schild 25 -> 15
+			step = 12
+		12:
+			if t < 34.0: return false
+			player.global_position = Vector2(100, -560)
+			step = 13
+		13:
+			if t < 35.0: return false
+			check(machine.get("IsReady") == false and triggers.get("energydrink", 0) == 1, "Automat löst bei Berührung aus und geht in Cooldown")
+			check(triggers.get("spind_auf", 0) >= 3, "Spinde springen auf (%d×)" % triggers.get("spind_auf", 0))
+			var pickups = get_nodes_in_group("pickups")
+			check(pickups.size() >= 1, "Spinde lassen Loot fallen (%d liegen)" % pickups.size())
+			if pickups.size() > 0:
+				player.global_position = pickups[0].global_position
+			step = 14
+		14:
+			if t < 36.0: return false
+			check(triggers.get("pickup", 0) >= 1, "Loot wird bei Berührung eingesammelt")
+			# Spawn-Test: Spieler im Raum, 40 Gegner über den Spawner erzeugen
+			player.global_position = Vector2(-1850, 250)
+			step = 15
+		15:
+			if t < 36.5: return false
+			var spawner = main.get_node("EnemySpawner")
+			var bad := 0
+			var scene = load("res://scenes/enemies/enemy.tscn")
+			for i in 40:
+				var e = spawner.call("SpawnScene", scene)
+				var pos: Vector2 = e.global_position
+				for z in get_nodes_in_group("no_spawn"):
+					if z.call("Contains", pos): bad += 1
+				e.queue_free()
+			check(bad == 0, "Kein Spawn im Seminarraum (%d von 40 im Raum)" % bad)
+			step = 16
+		16:
+			if t < 37.0: return false
+			# Pickups verschwinden nach ihrer Lebenszeit: alle Spinde jetzt lange zu lassen
+			for n in get_nodes_in_group("obstacles"):
+				if n.get("MinInterval") != null:
+					n.set("MinInterval", 10000.0); n.set("MaxInterval", 10001.0)
+			player.global_position = Vector2(900, 0)
+			step = 17
+		17:
+			if t < 62.0: return false
+			check(count("pickups") == 0, "Loot verschwindet nach 20 s (%d übrig)" % count("pickups"))
+			print("[RESULT] Fehlgeschlagen: ", fails, " Trigger ", triggers)
+			return true
+	return false
+
+func spawn_enemy(path: String, pos: Vector2) -> Node:
+	var e = load(path).instantiate()
+	main.add_child(e)
+	e.global_position = pos
+	spawned.append(e)
+	return e
+
+func near(value: float, target: float, tolerance := 0.06) -> bool:
+	return abs(value - target) <= target * tolerance
+
+func finish() -> bool:
+	print("[RESULT] Fehlgeschlagen: ", fails, " Trigger ", triggers)
+	return true
+
+var probe: Node
+var probe_hp := 0
+var zones := []
+var lanes := []
+
+func campus_test() -> bool:
+	match step:
+		0:
+			if t < 0.5: return false
+			zones = get_nodes_in_group("slow_zones")
+			lanes = get_nodes_in_group("bike_lanes")
+			check(zones.size() == 3 and lanes.size() == 2, "Campus hat 3 Rasensprenger und 2 Radwege (%d/%d)" % [zones.size(), lanes.size()])
+			spawn_enemy("res://scenes/enemies/enemy.tscn", zones[0].global_position + Vector2(30, 0))
+			spawn_enemy("res://scenes/enemies/enemy.tscn", Vector2(800, -300))
+			spawn_enemy("res://scenes/enemies/midterm_exam.tscn", zones[1].global_position)
+			step = 1
+		1:
+			if t < 1.0: return false
+			var v_in: float = spawned[0].velocity.length()
+			var v_out: float = spawned[1].velocity.length()
+			var v_boss: float = spawned[2].velocity.length()
+			check(near(v_in, 120.0 * 0.6), "Gegner im nassen Gras auf 60 %% gebremst (%.0f statt 120)" % v_in)
+			check(near(v_out, 120.0), "Gegner außerhalb normal schnell (%.0f)" % v_out)
+			check(near(v_boss, 70.0), "Boss im nassen Gras nicht gebremst (%.0f statt 70)" % v_boss)
+			for e in spawned: e.queue_free()
+			spawned.clear()
+			step = 2
+		2:
+			if t < 1.5: return false
+			player.global_position = Vector2(0, -1700) # auf dem Radweg
+			probe = spawn_enemy("res://scenes/enemies/homework_stack.tscn", Vector2(250, -1700))
+			step = 3
+		3:
+			if t < 1.7: return false
+			probe_hp = probe.get("Health")
+			lanes[0].call("StartPass")
+			check(lanes[0].get("IsActive") == true and triggers.get("fahrrad_klingel", 0) == 1, "Radweg warnt vor der Durchfahrt (Klingeln)")
+			step = 4
+		4:
+			if t < 10.5: return false
+			var hp = probe.get("Health") if is_instance_valid(probe) else -1
+			check(hp >= 0 and hp <= probe_hp - 20, "Fahrrad trifft Gegner (%d -> %d HP)" % [probe_hp, hp])
+			check(triggers.get("fahrrad_treffer", 0) == 1, "Fahrrad trifft Spieler genau einmal")
+			check(lanes[0].get("IsActive") == false, "Radweg nach der Durchfahrt wieder frei")
+			return finish()
+	return false
+
+func blocked_by_obstacle(pos: Vector2) -> bool:
+	var q := PhysicsPointQueryParameters2D.new()
+	q.position = pos
+	for hit in root.get_world_2d().direct_space_state.intersect_point(q):
+		if hit["collider"].is_in_group("obstacles"):
+			return true
+	return false
+
+func spawn_check(where: Vector2, label: String):
+	player.global_position = where
+	var spawner = main.get_node("EnemySpawner")
+	var scene = load("res://scenes/enemies/enemy.tscn")
+	var bad := 0
+	for i in 40:
+		var e = spawner.call("SpawnScene", scene)
+		if blocked_by_obstacle(e.global_position): bad += 1
+		e.queue_free()
+	check(bad == 0, "%s: kein Spawn in Hindernissen (%d von 40)" % [label, bad])
+
+func bibliothek_test() -> bool:
+	match step:
+		0:
+			if t < 0.5: return false
+			zones = get_nodes_in_group("slow_zones")
+			check(zones.size() == 1, "Bibliothek hat eine Ruhezone (%d)" % zones.size())
+			var shelves := 0
+			for n in get_nodes_in_group("obstacles"):
+				if n.name.begins_with("Regal"): shelves += 1
+			check(shelves == 12, "12 Bücherregale (%d)" % shelves)
+			player.global_position = Vector2(700, 700) # weit weg von der Zone
+			spawn_enemy("res://scenes/enemies/enemy.tscn", zones[0].global_position)
+			spawn_enemy("res://scenes/enemies/deadline.tscn", zones[0].global_position + Vector2(100, 100))
+			spawn_enemy("res://scenes/enemies/enemy.tscn", Vector2(900, -900))
+			spawn_enemy("res://scenes/enemies/midterm_programming.tscn", zones[0].global_position + Vector2(-200, 0))
+			step = 1
+		1:
+			if t < 1.0: return false
+			check(near(spawned[0].velocity.length(), 60.0), "Standard-Gegner in der Ruhezone halb so schnell (%.0f statt 120)" % spawned[0].velocity.length())
+			check(near(spawned[1].velocity.length(), 110.0), "Deadline in der Ruhezone halb so schnell (%.0f statt 220)" % spawned[1].velocity.length())
+			check(near(spawned[2].velocity.length(), 120.0), "Gegner außerhalb normal schnell (%.0f)" % spawned[2].velocity.length())
+			check(near(spawned[3].velocity.length(), 75.0), "Boss in der Ruhezone nicht gebremst (%.0f statt 75)" % spawned[3].velocity.length())
+			step = 2
+		2:
+			if t < 1.5: return false
+			spawned[0].global_position = Vector2(900, 0) # aus der Zone heraus
+			step = 3
+		3:
+			if t < 2.0: return false
+			var e = spawned[0]
+			var inside: bool = zones[0].call("ContainsPoint", e.global_position)
+			check(not inside and near(e.velocity.length(), 120.0), "Nach Verlassen der Zone wieder normales Tempo (%.0f, drin: %s)" % [e.velocity.length(), inside])
+			for x in spawned: if is_instance_valid(x): x.queue_free()
+			spawned.clear()
+			step = 4
+		4:
+			if t < 2.5: return false
+			spawn_check(Vector2(-1100, 0), "Spieler am linken Rand")
+			spawn_check(Vector2(0, 1100), "Spieler am unteren Rand")
+			return finish()
+	return false
+
+var counter: Node
+
+func mensa_test() -> bool:
+	match step:
+		0:
+			if t < 0.5: return false
+			var arena = get_first_node_in_group("arena")
+			counter = arena.get_node("Essensausgabe")
+			machine = arena.get_node("EnergyDrinkAutomat")
+			var tables := 0
+			for n in get_nodes_in_group("obstacles"):
+				if n.name.begins_with("Tisch"): tables += 1
+			check(tables == 7, "Mensa hat 7 Tische (%d)" % tables)
+			player.global_position = counter.global_position + Vector2(0, 90) # vor der Theke, volles Leben
+			step = 1
+		1:
+			if t < 1.5: return false
+			check(counter.get("IsReady") == true and triggers.get("essen", 0) == 0, "Essensausgabe bei vollem Leben nicht verbraucht")
+			player.global_position = Vector2(0, 0)
+			player.get_node("PlayerStats").call("TakeDamage", 40) # Schild 25 weg, 15 Leben weg
+			step = 2
+		2:
+			if t < 2.0: return false
+			player.global_position = counter.global_position + Vector2(0, 90)
+			step = 3
+		3:
+			if t < 3.0: return false
+			check(counter.get("IsReady") == false and triggers.get("essen", 0) == 1, "Essensausgabe gibt Essen aus und ist danach leer")
+			player.global_position = Vector2(0, 0)
+			step = 4
+		4:
+			if t < 3.5: return false
+			player.global_position = counter.global_position + Vector2(0, 90)
+			step = 5
+		5:
+			if t < 4.5: return false
+			check(triggers.get("essen", 0) == 1, "In derselben Woche kein zweites Essen")
+			main.get_node("WaveManager").emit_signal("WeekChanged", 10) # neue Woche, Spieler steht noch davor
+			step = 6
+		6:
+			if t < 5.0: return false
+			check(triggers.get("essen_bereit", 0) == 1 and triggers.get("essen", 0) == 2, "Neue Woche: wieder bereit und sofort ausgegeben (Spieler steht davor)")
+			player.global_position = machine.global_position + Vector2(0, 75)
+			step = 7
+		7:
+			if t < 6.0: return false
+			check(machine.get("IsReady") == false and triggers.get("energydrink", 0) == 1, "Energy-Drink-Automat in der Mensa löst aus (Schild war leer)")
+			spawn_check(Vector2(-1300, 300), "Spieler neben einem Tisch")
+			spawn_check(Vector2(0, -1400), "Spieler vor der Theke")
+			return finish()
+	return false
+
+var board: Node
+var boss: Node
+var boss_start := Vector2.ZERO
+var max_ground := 0
+var max_proj := 0
+var boss_path := 0.0
+var boss_last := Vector2.ZERO
+
+func hoersaal_test() -> bool:
+	if is_instance_valid(boss):
+		max_ground = max(max_ground, count_class("enemy_attacks", "GroundAttack.cs"))
+		max_proj = max(max_proj, count_class("enemy_attacks", "EnemyProjectile.cs"))
+		boss_path += boss.global_position.distance_to(boss_last)
+		boss_last = boss.global_position
+	match step:
+		0:
+			if t < 0.5: return false
+			var arena = get_first_node_in_group("arena")
+			board = arena.get_node("Tafel")
+			var rows := 0
+			for n in get_nodes_in_group("obstacles"):
+				if n.name.begins_with("Sitzreihe"): rows += 1
+			check(rows == 5, "Hörsaal hat 5 Sitzreihen (%d)" % rows)
+			check(board.get("CurrentText") == "Vorlesung", "Tafel zeigt am Anfang \"Vorlesung\"")
+			main.get_node("WaveManager").emit_signal("BossWarning", "Testklausur", 5.0)
+			step = 1
+		1:
+			if t < 1.0: return false
+			check(str(board.get("CurrentText")).contains("Testklausur") and triggers.get("tafel_warnung", 0) == 1, "Tafel zeigt Boss-Warnung (\"%s\")" % board.get("CurrentText"))
+			main.get_node("WaveManager").emit_signal("ExamPhaseStarted")
+			step = 2
+		2:
+			if t < 1.5: return false
+			check(board.get("CurrentText") == "Prüfungsphase", "Tafel zeigt \"Prüfungsphase\"")
+			# Endboss in den Hörsaal, Spieler bewegt sich im Kreis (weicht nicht aus, ist aber unverwundbar)
+			boss = spawn_enemy("res://scenes/enemies/professor.tscn", Vector2(600, 0))
+			boss_start = boss.global_position
+			boss_last = boss_start
+			step = 3
+		3:
+			player.global_position = Vector2(cos(t * 0.5), sin(t * 0.5)) * 500.0
+			if t < 21.5: return false
+			check(boss_path > 400.0, "Professor bewegt sich im Hörsaal (%.0f px in 20 s)" % boss_path)
+			check(max_ground > 0, "Bodenangriffe im Hörsaal (bis %d gleichzeitig)" % max_ground)
+			check(max_proj > 0, "Geschosse im Hörsaal (bis %d gleichzeitig)" % max_proj)
+			var arena = get_first_node_in_group("arena")
+			check(arena.call("IsInside", boss.global_position, 0.0), "Professor bleibt in der Arena")
+			boss.call("TakeDamage", 1000000)
+			step = 4
+		4:
+			if t < 22.5: return false
+			spawn_check(Vector2(-1200, 900), "Spieler vor einer Sitzreihe")
+			spawn_check(Vector2(0, -900), "Spieler vor der Tafel")
+			return finish()
+	return false
+
+# ---------------------------------------------------------------- Spawn-Stresstest
+
+var watch_minions := false
+var body_checks := 0
+var body_bad := 0
+var body_examples := []
+
+func body_radius(n: Node) -> float:
+	for c in n.get_children():
+		if c is CollisionShape2D and c.shape is CircleShape2D: return c.shape.radius
+	return 25.0
+
+# Unabhängige Prüfung über die Physik: berührt der Körper ein Hindernis, eine Wand, eine Sperrzone?
+func body_problem(pos: Vector2, r: float) -> String:
+	var arena = get_first_node_in_group("arena")
+	if not arena.call("IsInside", pos, r): return "an/hinter der Wand"
+	for z in get_nodes_in_group("no_spawn"):
+		var rect: Rect2 = z.get("GlobalRect")
+		if rect.grow(r).has_point(pos): return "in Sperrzone"
+	# 1. geometrisch über die Kollisionsformen (gilt auch im Frame, in dem eine Arena geladen wurde)
+	for o in get_nodes_in_group("obstacles"):
+		for c in o.get_children():
+			if not (c is CollisionShape2D) or c.disabled or c.shape == null: continue
+			if c.shape is RectangleShape2D:
+				var half: Vector2 = c.shape.size / 2
+				var closest := pos.clamp(c.global_position - half, c.global_position + half)
+				if closest.distance_to(pos) < r - 0.5: return "in Hindernis %s" % o.name
+			elif c.shape is CircleShape2D:
+				if c.global_position.distance_to(pos) < c.shape.radius + r - 0.5: return "in Hindernis %s" % o.name
+	# 2. zusätzlich über die Physik
+	var q := PhysicsShapeQueryParameters2D.new()
+	var shape := CircleShape2D.new(); shape.radius = r - 0.5
+	q.shape = shape
+	q.transform = Transform2D(0, pos)
+	for h in root.get_world_2d().direct_space_state.intersect_shape(q, 8):
+		if h["collider"].is_in_group("obstacles"): return "in Hindernis %s" % h["collider"].name
+	return ""
+
+func check_body_later(n: Node, label: String):
+	if not is_instance_valid(n) or not n.is_inside_tree(): return
+	body_checks += 1
+	var p := body_problem(n.global_position, body_radius(n))
+	if p != "":
+		body_bad += 1
+		if body_examples.size() < 3: body_examples.append("%s bei %s: %s" % [label, n.global_position.round(), p])
+
+func spawn_test() -> bool:
+	match step:
+		0:
+			if t < 0.6: return false
+			var arena = get_first_node_in_group("arena")
+			var bounds: Rect2 = arena.get("Bounds")
+			var c0 := bounds.get_center()
+			var hx := bounds.size.x / 2 - 90
+			var hy := bounds.size.y / 2 - 90
+			var spots := [c0, c0 + Vector2(-hx, -hy), c0 + Vector2(hx, -hy), c0 + Vector2(-hx, hy), c0 + Vector2(hx, hy),
+				c0 + Vector2(-hx, 0), c0 + Vector2(hx, 0), c0 + Vector2(0, -hy), c0 + Vector2(0, hy)]
+			if week == 1: spots.append(Vector2(-1850, 250)) # im Seminarraum
+			var tests := [["Standard-Gegner", "res://scenes/enemies/enemy.tscn", 40],
+				["Hausaufgaben-Stapel", "res://scenes/enemies/homework_stack.tscn", 15]]
+			match week:
+				5: tests.append(["Zwischenprüfung Mathe", "res://scenes/enemies/midterm_exam.tscn", 10])
+				9, 10: tests.append(["Zwischenprüfung Programmieren", "res://scenes/enemies/midterm_programming.tscn", 10])
+				12: tests.append(["Der Professor", "res://scenes/enemies/professor.tscn", 10])
+			var spawner = main.get_node("EnemySpawner")
+			for test in tests:
+				var scene = load(test[1])
+				var total := 0
+				var bad := 0
+				var ex := []
+				for sp in spots:
+					player.global_position = sp
+					for i in test[2]:
+						var e = spawner.call("SpawnScene", scene)
+						total += 1
+						var p := body_problem(e.global_position, body_radius(e))
+						if p != "":
+							bad += 1
+							if ex.size() < 3: ex.append("Spieler %s -> %s: %s" % [sp.round(), e.global_position.round(), p])
+						e.queue_free()
+				check(bad == 0, "%s: %d Spawns, Körper überlappt Hindernis/Wand/Sperrzone: %d %s" % [test[0], total, bad, ", ".join(ex)])
+			# Boss-Helfer: Boss direkt neben ein Hindernis stellen und schnell beschwören lassen
+			player.global_position = c0
+			var target: Node2D = null
+			for o in get_nodes_in_group("obstacles"):
+				if target == null or o.global_position.distance_to(c0) < target.global_position.distance_to(c0): target = o
+			var boss = load("res://scenes/enemies/midterm_programming.tscn").instantiate()
+			boss.set("SummonInterval", 0.3)
+			boss.set("MinionsPerSummon", 6)
+			boss.set("MaxMinionsAlive", 60)
+			boss.set("DashInterval", 0.0)
+			boss.set("Speed", 0.0)
+			main.add_child(boss)
+			boss.global_position = target.global_position + Vector2(0, 130) if target else c0
+			spawned.append(boss)
+			watch_minions = true
+			step = 1
+		1:
+			if t < 4.0: return false
+			watch_minions = false
+			check(body_checks >= 30 and body_bad == 0, "Boss-Helfer neben Hindernis: %d geprüft, im Hindernis/Wand/Sperrzone: %d %s" % [body_checks, body_bad, ", ".join(body_examples)])
+			return finish()
+	return false
+
+# ---------------------------------------------------------------- Ortswechsel
+
+var moved_boss: Node
+
+func location_change_test() -> bool:
+	match step:
+		0:
+			if t < 0.5: return false
+			# Boss in der Bibliothek genau dorthin stellen, wo in der Mensa ein Tisch steht (900, 700)
+			moved_boss = load("res://scenes/enemies/midterm_exam.tscn").instantiate()
+			moved_boss.set("Speed", 0.0)
+			moved_boss.set("MinionScene", null)
+			main.add_child(moved_boss)
+			moved_boss.global_position = Vector2(900, 700)
+			main.get_node("WaveManager").connect("LocationChanged", func(i, n):
+				check_body_later.call_deferred(moved_boss, "Boss nach Ortswechsel")
+				check_body_later.call_deferred(player, "Spieler nach Ortswechsel"))
+			step = 1
+		1:
+			if t < 3.5: return false
+			var loc = main.get_node("WaveManager").get("LocationNames")[main.get_node("WaveManager").get("CurrentLocation")]
+			check(loc == "Mensa", "Ortswechsel Bibliothek -> Mensa erfolgt (%s)" % loc)
+			check(body_checks == 2 and body_bad == 0, "Boss und Spieler nach dem Ortswechsel frei (%d geprüft, %d Probleme) %s" % [body_checks, body_bad, ", ".join(body_examples)])
+			return finish()
+	return false
+
+# ---------------------------------------------------------------- Schwierigkeitskurve
+
+var curve_rows := []
+var curve_exam = null
+
+func spawner_snapshot(wk: int) -> Dictionary:
+	var sp = main.get_node("EnemySpawner")
+	var names := {}
+	for sc in sp.get("EnemyScenes"):
+		var n: String = sc.resource_path.get_file().get_basename()
+		names[n] = names.get(n, 0) + 1
+	return {"woche": wk, "intervall": sp.get("SpawnInterval"), "gruppe": sp.get("EnemiesPerSpawn"),
+		"max": sp.get("MaxEnemies"), "leben": sp.get("HealthMultiplier"), "mix": names}
+
+func expected_mix(balance, wk: int) -> Dictionary:
+	var names := {}
+	for e in balance.get("Enemies"):
+		var from: int = e.get("FromWeek")
+		var until: int = e.get("UntilWeek")
+		if wk >= from and (until <= 0 or wk <= until):
+			var n: String = e.get("Scene").resource_path.get_file().get_basename()
+			names[n] = names.get(n, 0) + int(e.get("Weight"))
+	return names
+
+func curve_test() -> bool:
+	for b in get_nodes_in_group("bosses"): b.call("TakeDamage", 100000000) # Bosswochen nicht aufhalten
+	if curve_exam == null and t < 30.0: return false
+	var balance = load("res://data/Enemies/semester_balance.tres")
+	var weeks = balance.get("Weeks")
+	check(curve_rows.size() == 14, "Alle 14 Wochen durchlaufen (%d)" % curve_rows.size())
+	var bad := []
+	var prev = null
+	for r in curve_rows:
+		var w = weeks[r["woche"] - 1]
+		if not is_equal_approx(r["intervall"], w.get("SpawnInterval")) or r["gruppe"] != w.get("EnemiesPerSpawn") \
+			or r["max"] != w.get("MaxEnemies") or not is_equal_approx(r["leben"], w.get("HealthMultiplier")):
+			bad.append("Woche %d Werte" % r["woche"])
+		if r["mix"] != expected_mix(balance, r["woche"]):
+			bad.append("Woche %d Mix %s" % [r["woche"], r["mix"]])
+		if prev != null:
+			var rate_prev: float = prev["gruppe"] / prev["intervall"]
+			var rate: float = r["gruppe"] / r["intervall"]
+			if r["max"] < prev["max"] or r["leben"] <= prev["leben"] or rate < rate_prev - 0.001:
+				bad.append("Woche %d wird leichter als Woche %d" % [r["woche"], prev["woche"]])
+		prev = r
+	check(bad.is_empty(), "Spawner-Werte jeder Woche stimmen mit den Daten überein und steigen an %s" % str(bad))
+	var counts := []
+	for w in weeks: counts.append(int(w.get("EnemyCount")))
+	var rising := true
+	for i in range(1, counts.size()):
+		if counts[i] < counts[i - 1] or counts[i] <= 0: rising = false
+	check(rising, "Gegnerzahl pro Woche steigt (%s)" % str(counts))
+	var ex = balance.get("ExamPhase")
+	check(curve_exam != null and is_equal_approx(curve_exam["intervall"], ex.get("SpawnInterval")) and curve_exam["gruppe"] == ex.get("EnemiesPerSpawn") \
+		and curve_exam["max"] == ex.get("MaxEnemies"), "Prüfungsphase nutzt ihre eigenen Werte %s" % str(curve_exam))
+	for r in [curve_rows[0], curve_rows[6], curve_rows[13]]:
+		print("[KURVE] ", r)
+	return finish()
+
+func group_test() -> bool:
+	match step:
+		0:
+			if t < 2.0: return false # erster Spawn nach 1,5 s
+			check(count("enemies") == 3, "Woche 12: ein Spawn bringt eine Gruppe von 3 Gegnern (%d)" % count("enemies"))
+			main.get_node("EnemySpawner").set("MaxEnemies", 4)
+			step = 1
+		1:
+			if t < 3.0: return false # zweiter Spawn nach weiteren 1,2 s
+			check(count("enemies") == 4, "Gruppe wird an der Obergrenze gekürzt (4 statt 6: %d)" % count("enemies"))
+			return finish()
+	return false
+
+# ---------------------------------------------------------------- Wochenende durch Besiegen
+
+var last_remaining := [-1, -1]
+var cleared := []
+var started := []
+var relocated := 0
+
+func week_enemies() -> Array:
+	var out := []
+	for e in get_nodes_in_group("enemies"):
+		if not e.is_in_group("bosses"): out.append(e)
+	return out
+
+func timed_out(limit: float, what: String) -> bool:
+	if t < limit: return false
+	check(false, "Zeitüberschreitung: %s" % what)
+	return finish()
+
+func week_end_test() -> bool:
+	var wm = main.get_node("WaveManager")
+	var sp = main.get_node("EnemySpawner")
+	var test_case: String = OS.get_cmdline_user_args()[1]
+	match test_case:
+		"kills":
+			match step:
+				0:
+					if not sp.get("QuotaReached"): return timed_out(20.0, "Gegner der Woche gespawnt")
+					check(last_remaining == [5, 5] and cleared.is_empty(), "Alle 5 Gegner der Woche da, Woche läuft noch (%s)" % str(last_remaining))
+					var es := week_enemies()
+					for i in range(es.size() - 1): es[i].call("TakeDamage", 100000)
+					probe = es[es.size() - 1]
+					step = 1; probe_hp = int(t * 10)
+				1:
+					if t * 10 < probe_hp + 3: return false
+					check(last_remaining == [1, 5] and cleared.is_empty(), "Nach 4 Kills: noch 1 von 5, Woche nicht geschafft (%s)" % str(last_remaining))
+					probe.queue_free() # verschwindet ohne Died (wie ein entkommener Trittbrettfahrer)
+					step = 2; probe_hp = int(t * 10)
+				2:
+					if t * 10 < probe_hp + 3: return false
+					check(cleared == [1] and last_remaining == [0, 5], "Letzter Gegner weg: Woche 1 geschafft (%s, %s)" % [str(cleared), str(last_remaining)])
+					check(not started.has(2), "Pause nach der Woche (Woche 2 noch nicht gestartet)")
+					step = 3; probe_hp = int(t * 10)
+				3:
+					if t * 10 < probe_hp + 35: return false
+					check(started.has(2) and wm.get("WeekTotal") == 6 and last_remaining == [6, 6], "Nach 3 s Pause beginnt Woche 2 mit 6 Gegnern (%s)" % str(last_remaining))
+					return finish()
+		"trittbrett":
+			match step:
+				0:
+					if t < 0.2: return false
+					sp.set("EnemyScenes", [load("res://scenes/enemies/free_rider.tscn")])
+					step = 1
+				1:
+					for e in week_enemies(): e.set("FleeDuration", 1.5)
+					if cleared.is_empty() and t < 30.0: return false
+					check(cleared == [1], "Woche geschafft, nachdem die Trittbrettfahrer entkommen sind (%s)" % str(cleared))
+					return finish()
+		"boss":
+			match step:
+				0:
+					if not sp.get("QuotaReached") or week_enemies().size() < 3: return timed_out(20.0, "Gegner der Woche gespawnt")
+					for e in week_enemies(): e.call("TakeDamage", 100000)
+					step = 1; probe_hp = int(t * 10)
+				1:
+					if t * 10 < probe_hp + 5: return false
+					check(last_remaining == [0, 3] and cleared.is_empty() and get_nodes_in_group("bosses").size() == 1, "Bosswoche: alle Gegner besiegt, aber Boss lebt, Woche läuft weiter")
+					get_nodes_in_group("bosses")[0].call("TakeDamage", 100000000)
+					step = 2; probe_hp = int(t * 10)
+				2:
+					if t * 10 < probe_hp + 5: return false
+					check(cleared == [5], "Boss besiegt: Woche 5 geschafft (%s)" % str(cleared))
+					return finish()
+		"nachzuegler":
+			match step:
+				0:
+					if not sp.get("QuotaReached") or week_enemies().size() < 4: return timed_out(20.0, "Gegner der Woche gespawnt")
+					player.global_position = Vector2.ZERO
+					var corners := [Vector2(-1850, -550), Vector2(1850, -550), Vector2(-1850, 550), Vector2(1850, 550), Vector2(1700, 0), Vector2(-1700, 0)]
+					var i := 0
+					for e in week_enemies():
+						e.set("Speed", 0.0) # festgefahren
+						e.global_position = corners[i % corners.size()]
+						i += 1
+					step = 1; probe_hp = int(t * 10)
+				1:
+					if t * 10 < probe_hp + 30: return false
+					var far := 0
+					var bad := 0
+					for e in week_enemies():
+						if e.global_position.distance_to(player.global_position) > 760: far += 1
+						if body_problem(e.global_position, body_radius(e)) != "": bad += 1
+					check(relocated >= 4 and far == 0, "Festsitzende Nachzügler zum Spieler geholt (%d verschoben, %d noch weit weg)" % [relocated, far])
+					check(bad == 0, "Geholte Nachzügler stehen frei (%d in Hindernissen)" % bad)
+					return finish()
+		"notbremse":
+			if t < 7.5: return false
+			check(cleared == [3] and last_remaining == [0, 5] and sp.get("QuotaReached"), "Notbremse: Woche 3 nach 6 s beendet, obwohl Gegner leben (%s, %s, %d leben)" % [str(cleared), str(last_remaining), week_enemies().size()])
+			return finish()
+	return false
+
+# ---------------------------------------------------------------- Kisten und Item-Punkte
+
+const ITEM_EXPECT = {"gaenge": [1, 0], "campus": [2, 4], "bibliothek": [1, 3], "mensa": [1, 3], "hoersaal": [1, 2]}
+var chests := []
+var points := []
+var loot := []
+
+func items_test() -> bool:
+	var ort: String = OS.get_cmdline_user_args()[1]
+	match step:
+		0:
+			if t < 0.6: return false
+			chests = get_nodes_in_group("chests")
+			points = get_nodes_in_group("item_spawn_points")
+			check(chests.size() == ITEM_EXPECT[ort][0] and points.size() == ITEM_EXPECT[ort][1],
+				"%s: %d Kisten, %d Item-Punkte (erwartet %s)" % [ort, chests.size(), points.size(), str(ITEM_EXPECT[ort])])
+			var bad := []
+			for n in chests + points:
+				var p := body_problem(n.global_position, 40.0)
+				if p != "" and p != "in Sperrzone": bad.append("%s %s" % [n.name, p]) # Sperrzonen gelten nur für Gegner
+			check(bad.is_empty(), "Kisten und Item-Punkte stehen frei von Hindernissen und Wänden (Radius 40) %s" % str(bad))
+			for pt in points: loot.append(pt.call("SpawnNow"))
+			step = 1
+		1:
+			if t < 1.2: return false
+			if points.is_empty():
+				step = 3
+				return false
+			var bad := 0
+			for l in loot:
+				if not is_instance_valid(l) or body_problem(l.global_position, 20.0) != "": bad += 1
+			check(bad == 0, "Jeder Item-Punkt erzeugt Loot an einer freien Stelle (%d von %d nicht ok)" % [bad, loot.size()])
+			check(points[0].call("SpawnNow") == loot[0], "Kein zweites Loot, solange das erste liegt")
+			player.global_position = loot[0].global_position
+			step = 2
+		2:
+			if t < 1.8: return false
+			check(triggers.get("pickup", 0) >= 1 and points[0].get("Current") == null, "Loot wird eingesammelt, Punkt ist wieder frei")
+			step = 3
+		3:
+			if t < 2.0: return false
+			player.global_position = chests[0].global_position
+			step = 4
+		4:
+			if t < 2.8: return false
+			check(chests[0].get("IsOpen") == true, "Kiste öffnet bei Berührung")
+			player.global_position = Vector2.ZERO
+			main.get_node("WaveManager").emit_signal("WeekChanged", LOCATION_WEEKS[ort] + 1)
+			step = 5
+		5:
+			if t < 3.2: return false
+			check(chests[0].get("IsOpen") == false and triggers.get("kiste_voll", 0) == 1, "Neue Woche: Kiste ist wieder voll")
+			return finish()
+	return false
