@@ -19,6 +19,27 @@ public partial class SlowZone : LevelElement
 
 	private readonly System.Collections.Generic.HashSet<Enemy> _inside = new();
 
+	// Wirkt die Zone gerade? (Rasensprenger immer, Ruhezone im Takt, siehe QuietZone)
+	public bool EffectActive { get; private set; } = true;
+	public bool PlayerInside { get; private set; }
+
+	// Schaltet die Bremse für alle Gegner in der Zone ein oder aus
+	protected void SetEffectActive(bool active)
+	{
+		if (EffectActive == active) return;
+		EffectActive = active;
+		foreach (Enemy enemy in _inside)
+		{
+			if (!IsInstanceValid(enemy)) continue;
+			if (active) enemy.SetSpeedModifier(this, EnemySpeedFactor);
+			else enemy.ClearSpeedModifier(this);
+		}
+		QueueRedraw();
+	}
+
+	protected virtual void OnPlayerEntered() { }
+	protected virtual void OnPlayerExited() { }
+
 	public override void _Ready()
 	{
 		ZAsRelative = false;
@@ -62,13 +83,15 @@ public partial class SlowZone : LevelElement
 
 	private void OnBodyEntered(Node2D body)
 	{
+		if (body.IsInGroup("player")) { PlayerInside = true; OnPlayerEntered(); return; }
 		if (body is not Enemy enemy || (!AffectBosses && enemy is Boss)) return;
-		enemy.SetSpeedModifier(this, EnemySpeedFactor);
+		if (EffectActive) enemy.SetSpeedModifier(this, EnemySpeedFactor);
 		_inside.Add(enemy);
 	}
 
 	private void OnBodyExited(Node2D body)
 	{
+		if (body.IsInGroup("player")) { PlayerInside = false; OnPlayerExited(); return; }
 		if (body is not Enemy enemy) return;
 		enemy.ClearSpeedModifier(this);
 		_inside.Remove(enemy);

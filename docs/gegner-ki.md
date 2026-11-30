@@ -1555,3 +1555,58 @@ Weil eine Woche erst endet, wenn alle Gegner erledigt sind, war das wichtig.
 ### Offene Punkte
 - Bei sehr dichten Gruppen von Hindernissen (Abstand < 170 px) kann der Umweg an seine Grenzen kommen.
   Die Regeln aus Abschnitt 34 verhindern solche Gruppen. Neue Hindernisse bitte mit `flaeche` und `haengen` testen.
+
+## 36. Ruhezone im Takt
+
+**Datum:** 30.11.2026
+**Dateien:** `scripts/level/QuietZone.cs` (neu), `scripts/level/SlowZone.cs`, `scenes/level/arena_bibliothek.tscn`,
+`tests/headless/level_test.gd`, `tests/headless/run_tests.sh`
+
+### Umsetzung und Verhalten
+- Die Ruhezone der Bibliothek ist jetzt eine **`QuietZone`** (erbt von `SlowZone`) und wirkt nicht mehr dauerhaft:
+
+| Phase | Dauer (Standard) | Anzeige | Wirkung |
+|---|---|---|---|
+| aus | zufällig 25–35 s | nur schwacher Umriss | Gegner normal schnell |
+| Ankündigung „an“ | 2 s (die letzten 2 s von „aus“) | Zone blinkt | noch keine |
+| an | zufällig 10–15 s | Fläche und Rand sichtbar | Gegner mit 50 % |
+| Ankündigung „aus“ | 2 s (die letzten 2 s von „an“) | Zone blinkt | wirkt noch |
+
+- Sie **startet im Aus**, damit sie zu Beginn einer Woche kein sicherer Platz ist.
+- **Gegen Verstecken:** Steht der Spieler 6 s am Stück in der aktiven Zone, endet sie vorzeitig, mit der normalen
+  2-s-Ankündigung. Verlässt er die Zone, beginnt die Zählung neu. Ein Abklingen der Wirkung gibt es bewusst nicht.
+- Beim Ausschalten wird die Bremse von allen Gegnern in der Zone genommen, beim Einschalten bekommen alle die Bremse,
+  die schon drin stehen. `SlowZone` hat dafür `EffectActive`, `SetEffectActive` und `PlayerInside`.
+  Der Rasensprenger ist davon nicht betroffen, er wirkt weiterhin immer.
+- Alle Werte per `[Export]`: `ActiveMin/Max`, `InactiveMin/Max`, `WarningTime`, `MaxPlayerStay`, dazu
+  `SetActiveNow(bool)` zum direkten Schalten (Tests, Debug).
+
+### Signale (Tim, Fabian)
+- `QuietZoneChanged(bool active)`: Zone an bzw. aus.
+- `QuietZoneWarning(bool turningOn)`: Ankündigung beginnt (true = gleich an, false = gleich aus).
+- Für Sounds zusätzlich `Triggered("ruhezone_warnung")`, `Triggered("ruhezone_an")`, `Triggered("ruhezone_aus")`.
+
+### Designentscheidungen
+- **Kurz an, länger aus:** Die Zone ist eine Chance, kein Rückzugsort. Bei 10–15 s an und 25–35 s aus wirkt sie
+  im Schnitt etwa ein Viertel der Zeit.
+- **Vorzeitig aus statt Abklingen:** Für den Spieler klar erkennbar (Blinken, dann aus). Ein schleichendes Nachlassen
+  der Wirkung wäre schwer zu sehen.
+- **2 s Ankündigung:** genug Zeit, um hinein- oder hinauszulaufen (Spielertempo 300 px/s, Zone 800 × 600).
+
+### Test
+- Neuer Test **`ruhezone`** (Zeiten verkürzt: 2 s aus, 6 s an, 0,5 s Ankündigung, vorzeitig aus nach 1,5 s), alle bestanden:
+  - Zone startet aus, Gegner darin 120 px/s.
+  - Ankündigung bei 1,7 s, an bei 2,1 s, Gegner darin 60 px/s.
+  - Nach 6 s angekündigt aus (7,7 s / 8,2 s), Gegner wieder 120 px/s.
+  - Spieler versteckt sich ab 11,3 s: Ankündigung bei 12,9 s, aus bei 13,4 s statt nach 6 s.
+- Die bisherigen Bibliothek-Tests schalten die Zone mit `SetActiveNow(true)` an und prüfen die Bremse wie vorher.
+- Komplette Suite grün: 51 Prüf-Läufe, 211 Prüfungen, 0 Fehlschläge.
+
+### Probleme & Lösungen
+- In 2 von 59 Läufen meldete Godot beim Beenden, nach dem Ergebnis, „RID allocations … leaked at exit“ bzw.
+  „resources still in use at exit“. Das sind C#-Objekte (Kollisionsformen), deren Speicherbereinigung beim Prozessende
+  noch nicht gelaufen ist. Für das Spiel ist das harmlos, es kommt nur sporadisch im Headless-Testmodus vor.
+
+### Offene Punkte
+- **Fabian:** Grafik für die Zone im An- und Aus-Zustand und für das Blinken.
+- **Tim:** Sounds für Ankündigung, an und aus.

@@ -10,6 +10,7 @@ extends SceneTree
 #   ... -- gruppe             Gruppen-Spawn (3 pro Spawn in Woche 12) und Obergrenze
 #   ... -- flaeche <ort>      Flood-Fill (keine Sackgassen/abgeschlossenen Flächen), freie Mitte/Radwege/Sprenger/Kisten/Items
 #   ... -- haengen <szenario> Spieler hinter Hindernis, 6 Gegner von der anderen Seite: kommen sie an?
+#   ... -- ruhezone           Takt der Ruhezone: aus/an, Ankündigung, Bremse, vorzeitig aus beim Verstecken
 #   ... -- items <ort>        Kisten und Item-Punkte: Anzahl, frei, Loot, Kiste füllt sich pro Woche
 #   ... -- wochenende <fall>  Woche endet durch Besiegen: kills | trittbrett | boss | nachzuegler | notbremse
 # Achtung: Läufe können über MetaProgress Credits in den lokalen Spielstand schreiben.
@@ -70,6 +71,9 @@ func _initialize():
 	elif mode == "haengen":
 		wm.set("TestStartWeek", STUCK_CASES[args[1]][0])
 		wm.set("MaxWeekDuration", 0.0)
+	elif mode == "ruhezone":
+		wm.set("TestStartWeek", 6)
+		wm.set("MaxWeekDuration", 0.0)
 	elif mode == "items":
 		wm.set("TestStartWeek", LOCATION_WEEKS[args[1]])
 		wm.set("MaxWeekDuration", 0.0)
@@ -97,12 +101,18 @@ func _initialize():
 		var w = main.get_node("WaveManager")
 		w.connect("WeekChanged", func(wk): curve_rows.append(spawner_snapshot(wk)))
 		w.connect("ExamPhaseStarted", func(): curve_exam = spawner_snapshot(15))
-	if LOCATION_WEEKS.has(mode) or mode == "spawn" or mode == "ortswechsel" or mode == "items" or mode == "flaeche" or mode == "haengen":
+	if LOCATION_WEEKS.has(mode) or mode == "spawn" or mode == "ortswechsel" or mode == "items" or mode == "flaeche" or mode == "haengen" or mode == "ruhezone":
 		main.get_node("EnemySpawner").process_mode = Node.PROCESS_MODE_DISABLED
 		player.get_node("WeaponInventory").process_mode = Node.PROCESS_MODE_DISABLED
 	print("[TEST] Modus ", mode, " Woche ", week, " Dauer ", duration)
 
 func _on_node_added(node: Node):
+	if mode == "ruhezone" and node.get_script() != null and node.get_script().resource_path.ends_with("QuietZone.cs"):
+		node.set("InactiveMin", 2.0); node.set("InactiveMax", 2.0)
+		node.set("ActiveMin", 6.0); node.set("ActiveMax", 6.0)
+		node.set("WarningTime", 0.5); node.set("MaxPlayerStay", 1.5)
+		node.connect("QuietZoneChanged", func(on): qz_events.append(["an" if on else "aus", snappedf(t, 0.1)]))
+		node.connect("QuietZoneWarning", func(on): qz_events.append(["warnung_an" if on else "warnung_aus", snappedf(t, 0.1)]))
 	if watch_minions and node is CharacterBody2D and node.is_in_group("enemies") == false and not node.is_in_group("player"):
 		check_body_later.call_deferred(node, "Boss-Helfer")
 	if node.has_signal("Triggered") and not node.is_connected("Triggered", _on_triggered):
@@ -154,6 +164,7 @@ func _process(delta):
 		"items": return items_test()
 		"flaeche": return area_test()
 		"haengen": return stuck_test()
+		"ruhezone": return quiet_zone_test()
 	return soak_test()
 
 func soak_test() -> bool:
@@ -403,6 +414,7 @@ func bibliothek_test() -> bool:
 			if t < 0.5: return false
 			zones = get_nodes_in_group("slow_zones")
 			check(zones.size() == 1, "Bibliothek hat eine Ruhezone (%d)" % zones.size())
+			zones[0].call("SetActiveNow", true) # Ruhezone läuft im Takt (Abschnitt 36), hier direkt an
 			var shelves := 0
 			for n in get_nodes_in_group("obstacles"):
 				if n.name.begins_with("Regal"): shelves += 1
@@ -1140,3 +1152,63 @@ func path_clear_gd(from: Vector2, to: Vector2, r: float) -> bool:
 					return false
 		d += r
 	return true
+
+# ---------------------------------------------------------------- Ruhezone im Takt
+
+var qz_events := []
+var qz: Node2D
+
+func probe_speed() -> float:
+	# frischer Gegner mitten in der Zone, Tempo nach ein paar Physikschritten
+	return probe.velocity.length() if is_instance_valid(probe) else -1.0
+
+func new_probe():
+	if is_instance_valid(probe): probe.queue_free()
+	probe = spawn_enemy("res://scenes/enemies/enemy.tscn", qz.global_position)
+
+func quiet_zone_test() -> bool:
+	match step:
+		0:
+			if t < 0.6: return false
+			qz = get_nodes_in_group("slow_zones")[0]
+			player.global_position = Vector2(900, 900) # weit weg von der Zone
+			check(qz.get("EffectActive") == false, "Ruhezone startet aus")
+			new_probe()
+			step = 1
+		1:
+			if t < 0.9: return false
+			check(near(probe_speed(), 120.0), "Zone aus: Gegner normal schnell (%.0f)" % probe_speed())
+			step = 2
+		2:
+			if t < 2.5: return false
+			new_probe()
+			step = 3
+		3:
+			if t < 2.8: return false
+			var warned_before: bool = qz_events.size() >= 2 and qz_events[0][0] == "warnung_an" and qz_events[1][0] == "an"
+			check(warned_before and qz.get("EffectActive") == true, "Ankündigung (Blinken), dann an %s" % str(qz_events))
+			check(near(probe_speed(), 60.0), "Zone an: Gegner halb so schnell (%.0f)" % probe_speed())
+			step = 4
+		4:
+			if t < 8.7: return false # 6 s an, dann aus
+			new_probe()
+			step = 5
+		5:
+			if t < 9.0: return false
+			var names := []
+			for e in qz_events: names.append(e[0])
+			check(names.slice(0, 4) == ["warnung_an", "an", "warnung_aus", "aus"] and qz.get("EffectActive") == false, "Nach 6 s angekündigt aus %s" % str(qz_events))
+			check(near(probe_speed(), 120.0), "Wieder aus: Gegner normal schnell (%.0f)" % probe_speed())
+			step = 6
+		6:
+			if t < 11.3: return false # nächste aktive Phase ab ca. 10,7 s
+			check(qz.get("EffectActive") == true, "Zone wieder an")
+			player.global_position = qz.global_position # Spieler versteckt sich in der Zone
+			step = 7
+		7:
+			if t < 13.6: return false # 1,5 s Aufenthalt + 0,5 s Ankündigung, statt 6 s
+			var offs := []
+			for e in qz_events: if e[0] == "aus": offs.append(e[1])
+			check(qz.get("EffectActive") == false and offs.size() == 2 and offs[1] < 14.0, "Spieler versteckt sich: Zone endet vorzeitig nach 1,5 s Aufenthalt %s" % str(qz_events))
+			return finish()
+	return false

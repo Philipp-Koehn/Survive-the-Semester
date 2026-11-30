@@ -2,7 +2,7 @@
 
 [ext_resource type="PackedScene" uid="uid://ca47r1su74m1t" path="res://scenes/level/arena.tscn" id="1_n1q0g"]
 [ext_resource type="PackedScene" uid="uid://cmor6jsjgquji" path="res://scenes/level/obstacle.tscn" id="2_obst"]
-[ext_resource type="Script" path="res://scripts/level/SlowZone.cs" id="3_zone"]
+[ext_resource type="Script" path="res://scripts/level/QuietZone.cs" id="3_zone"]
 
 [ext_resource type="Script" path="res://scripts/level/LootChest.cs" id="90_chest"]
 [ext_resource type="Script" path="res://scripts/level/ItemSpawnPoint.cs" id="91_items"]
@@ -59,7 +59,6 @@ Shape = 1
 Size = Vector2(800, 600)
 EnemySpeedFactor = 0.5
 Color = Color(0.55, 0.75, 1, 0.14)
-PulseBorder = true
 Caption = "Ruhezone"
 
 [node name="Kiste1" type="Node2D" parent="."]

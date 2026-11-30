@@ -26,6 +26,7 @@ for l in $LOCATIONS; do run "$l" & done
 run ortswechsel &
 run kurve &
 run gruppe &
+run ruhezone &
 wait
 for c in kills trittbrett boss nachzuegler notbremse; do run wochenende "$c" & done
 wait
