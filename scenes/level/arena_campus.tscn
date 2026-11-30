@@ -4,6 +4,8 @@
 [ext_resource type="Script" path="res://scripts/level/Sprinkler.cs" id="2_sprinkler"]
 [ext_resource type="Script" path="res://scripts/level/BikeLane.cs" id="3_bike"]
 
+[ext_resource type="Script" path="res://scripts/level/LootChest.cs" id="90_chest"]
+[ext_resource type="Script" path="res://scripts/level/ItemSpawnPoint.cs" id="91_items"]
 [node name="ArenaCampus" unique_id=1636446072 instance=ExtResource("1_40mdb")]
 ArenaSize = Vector2i(5000, 5000)
 ColorA = Color(0.24705882, 0.41960785, 0.22745098, 1)
@@ -37,3 +39,27 @@ script = ExtResource("3_bike")
 Length = 5000.0
 MinInterval = 10.0
 MaxInterval = 16.0
+
+[node name="Kiste1" type="Node2D" parent="."]
+position = Vector2(2250, -2250)
+script = ExtResource("90_chest")
+
+[node name="Kiste2" type="Node2D" parent="."]
+position = Vector2(-2250, 2250)
+script = ExtResource("90_chest")
+
+[node name="ItemPunkt1" type="Node2D" parent="."]
+position = Vector2(-1200, -780)
+script = ExtResource("91_items")
+
+[node name="ItemPunkt2" type="Node2D" parent="."]
+position = Vector2(1450, -300)
+script = ExtResource("91_items")
+
+[node name="ItemPunkt3" type="Node2D" parent="."]
+position = Vector2(-300, 1100)
+script = ExtResource("91_items")
+
+[node name="ItemPunkt4" type="Node2D" parent="."]
+position = Vector2(600, 2050)
+script = ExtResource("91_items")

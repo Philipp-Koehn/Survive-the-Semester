@@ -5,6 +5,8 @@
 [ext_resource type="Script" path="res://scripts/level/FoodCounter.cs" id="3_food"]
 [ext_resource type="Script" path="res://scripts/level/EnergyDrinkMachine.cs" id="4_energy"]
 
+[ext_resource type="Script" path="res://scripts/level/LootChest.cs" id="90_chest"]
+[ext_resource type="Script" path="res://scripts/level/ItemSpawnPoint.cs" id="91_items"]
 [node name="ArenaMensa" unique_id=1636446072 instance=ExtResource("1_8bbq5")]
 ArenaSize = Vector2i(3500, 3500)
 ColorA = Color(0.7882353, 0.7607843, 0.6901961, 1)
@@ -53,3 +55,19 @@ Color = Color(0.55, 0.42, 0.3, 1)
 position = Vector2(1300, 0)
 SizeInTiles = Vector2i(2, 1)
 Color = Color(0.55, 0.42, 0.3, 1)
+
+[node name="Kiste1" type="Node2D" parent="."]
+position = Vector2(-1500, 1500)
+script = ExtResource("90_chest")
+
+[node name="ItemPunkt1" type="Node2D" parent="."]
+position = Vector2(-1300, -1300)
+script = ExtResource("91_items")
+
+[node name="ItemPunkt2" type="Node2D" parent="."]
+position = Vector2(1300, 1300)
+script = ExtResource("91_items")
+
+[node name="ItemPunkt3" type="Node2D" parent="."]
+position = Vector2(1350, -950)
+script = ExtResource("91_items")

@@ -975,6 +975,8 @@ alle 14 Prüfungen bestanden:
 
 ## 25. Übersicht: Orte und ihre Elemente
 
+> **Hinweis (30.11.2026):** Seit Abschnitt 33 haben alle Orte Kisten (füllen sich jede Woche neu) und Item-Punkte. Die aktuelle Übersicht steht in Abschnitt 33.
+
 | Ort (Wochen) | Hindernisse | Interaktive Elemente | Stand |
 |---|---|---|---|
 | Gänge (1–2) | Spindreihen, Schwarzes Brett, Mülleimer | Seminarraum mit automatischer Tür und Kiste, Energy-Drink-Automat, aufspringende Spinde mit Loot | fertig (20.11.2026) |
@@ -1362,3 +1364,66 @@ Hausaufgaben-Stapel ab 5 und nochmal ab 9, Trittbrettfahrer ab 6.
   gelesen wurde. Die Woche hätte danach weiter gespawnt, statt zu enden. → Eigene Methode `StopQuota()`, die
   Gesamtzahl bleibt für die Anzeige stehen.
 - Der erste Nachzügler-Test erzeugte 6 Gegner, die Regel greift aber erst ab ≤ 5. → Test auf 4 Gegner umgestellt.
+
+## 33. Kisten und Item-Punkte auf allen Orten
+
+**Datum:** 30.11.2026
+**Dateien:** `scripts/level/ItemSpawnPoint.cs` (neu), `scripts/level/LootChest.cs`,
+`scenes/level/arena_campus.tscn`, `arena_bibliothek.tscn`, `arena_mensa.tscn`, `arena_hoersaal.tscn`,
+`tests/headless/level_test.gd`, `tests/headless/run_tests.sh`
+
+### Ursache: warum es Kisten und Items nur in den Gängen gab
+- Kisten (`LootChest`), Loot (`Pickup`) und Spinde (`LockerRow`) sind **eigene Leveldesign-Elemente**
+  in `scripts/level/`. Es gibt kein System von Philipp dafür.
+- Sie waren nur in `arena_gaenge.tscn` **platziert** (Kiste im Seminarraum, Loot aus den Spinden).
+  Es ging also nur um die Platzierung.
+- Dass Items im Moment **keine Wirkung** haben, ist ein anderes Thema: Es fehlen weiterhin
+  `AddXp`, `Heal` und `RestoreShield` bei Philipp (Abschnitt 22). Bis dahin öffnen und animieren
+  Kisten und Loot, und es kommt je eine Warnung „Schnittstelle fehlt“.
+
+### Umsetzung und Verhalten
+- **Kisten füllen sich jede Woche neu** (`LootChest.RefillEachWeek`, Standard an): Bei
+  `WaveManager.WeekChanged` schließt sich eine geöffnete Kiste wieder, pulsiert und kann erneut
+  geöffnet werden (`Triggered("kiste_voll")`). Das gilt auch für die Kiste im Seminarraum.
+  Grund: Wochen enden jetzt durch Besiegen, ein Ort dauert 2–3 Wochen.
+- **Neu: `ItemSpawnPoint`** (Item-Punkt):
+  - Ein dezenter weißer Kreis am Boden zeigt die Stelle.
+  - Das erste Loot kommt nach zufällig 0–20 s, danach alle 40–70 s, aber nur, wenn das letzte
+    eingesammelt oder verschwunden ist. Es liegen also nie mehrere Loots am selben Punkt.
+  - Das Loot springt an die nächste freie Stelle (`SpawnPlacement`), nie in Hindernisse.
+  - Art nach Gewichten: XP 5, Schild 3, Leben 2. Menge je 10. Alles per `[Export]` einstellbar.
+  - `Triggered("item_erscheint")` für Sound.
+
+| Ort | Kisten | Item-Punkte | Besonderheit |
+|---|---|---|---|
+| Gänge | 1 (Seminarraum) | – | dazu Loot aus den Spinden (Abschnitt 23) |
+| Outdoor-Campus | 2, in entfernten Ecken (2250, −2250) und (−2250, 2250) | 4 | ein Punkt im nassen Gras des Sprengers, alle abseits der Radwege |
+| Bibliothek | 1, Ecke oben rechts zwischen den Regalen | 3 | ein Punkt mitten in der Ruhezone |
+| Mensa | 1, unten links | 3 | abseits der Tische |
+| Hörsaal | 1, seitlich links (−1550, 0) | 2 | vor den Sitzreihen, die Mitte bleibt frei für Bosse |
+
+### Designentscheidungen
+- **Kisten in entfernten Ecken, Items verteilt:** Erkunden lohnt sich, besonders auf dem großen Campus.
+- **Item-Punkte an taktischen Orten** (Sprenger, Ruhezone): Dort ist man ohnehin sicherer, so entsteht
+  ein Grund, diese Orte aufzusuchen.
+- **Hörsaal dezent:** nur eine Kiste und zwei Punkte am Rand, damit die Bosskämpfe unverändert bleiben.
+- **Ein Loot pro Punkt:** Loot kann sich nicht stapeln. Die Zahl der Pickups bleibt begrenzt
+  (Performance), im Dauerlauf waren es höchstens 4 gleichzeitig.
+
+### Test
+- Neuer Test `items <ort>` für alle 5 Orte, alle bestanden (32 Prüfungen):
+  - richtige Anzahl Kisten und Item-Punkte,
+  - alle stehen frei von Hindernissen und Wänden (Radius 40). Sperrzonen gelten nur für Gegner, die
+    Seminarraum-Kiste steht absichtlich im Raum,
+  - jeder Punkt erzeugt Loot an einer freien Stelle, kein zweites, solange das erste liegt,
+  - Loot wird eingesammelt, Kiste öffnet, nach `WeekChanged` ist die Kiste wieder voll.
+- Komplette Suite grün: 118 Prüfungen, 8 Dauerläufe ohne `ERROR`.
+
+### Probleme & Lösungen
+- Der erste Items-Test meldete die Seminarraum-Kiste als „in Sperrzone“. Das ist kein Fehler: Die
+  Sperrzone verhindert nur Gegner-Spawns im Raum. → Test prüft für Kisten und Items nur Hindernisse und Wände.
+
+### Offene Punkte
+- **Philipp:** Ohne `AddXp`, `Heal` und `RestoreShield` haben Kisten und Loot keine Wirkung.
+- **Tim:** neue Ereignisse `kiste_voll` und `item_erscheint`.
+- **Fabian:** Grafik für Item-Punkte (heute ein weißer Kreis), Kisten und Loot.

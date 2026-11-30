@@ -2,14 +2,16 @@ using Godot;
 
 // Kiste (z. B. im Seminarraum): pulsiert leicht, solange sie zu ist, und öffnet sich bei
 // Berührung durch den Spieler. Inhalt: XP, Leben und/oder Schild (über PlayerBridge).
-// Öffnet einmal pro Ortsbesuch (die Arena wird beim Ortswechsel neu geladen).
-// Mit RespawnCooldown > 0 schließt sie sich nach dieser Zeit wieder und kann erneut geöffnet werden.
+// Mit RefillEachWeek (Standard) füllt sie sich zu jeder neuen Semesterwoche wieder (WaveManager.WeekChanged).
+// Sonst öffnet sie einmal pro Ortsbesuch (die Arena wird beim Ortswechsel neu geladen).
+// Mit RespawnCooldown > 0 schließt sie sich zusätzlich nach dieser Zeit wieder.
 public partial class LootChest : LevelElement
 {
 	[Export] public int XpReward = 50;
 	[Export] public int HealAmount = 15;
 	[Export] public int ShieldAmount = 0;
-	[Export] public double RespawnCooldown = 0;   // 0 = nur einmal
+	[Export] public double RespawnCooldown = 0;   // 0 = kein Zeit-Cooldown
+	[Export] public bool RefillEachWeek = true;   // zu jeder neuen Woche wieder voll
 	[Export] public Vector2 Size = new(56, 40);
 	[Export] public Color ColorClosed = new(0.75f, 0.55f, 0.2f);
 	[Export] public Color ColorOpen = new(0.45f, 0.35f, 0.2f);
@@ -29,7 +31,18 @@ public partial class LootChest : LevelElement
 		area.BodyEntered += OnBodyEntered;
 		AddChild(area);
 
+		AddToGroup("chests");
+		if (RefillEachWeek && GetTree().CurrentScene?.GetNodeOrNull<WaveManager>("WaveManager") is WaveManager waves)
+			waves.WeekChanged += OnWeekChanged;
+
 		StartPulse();
+	}
+
+	private void OnWeekChanged(int week)
+	{
+		if (!IsOpen) return;
+		CloseAgain();
+		Trigger("kiste_voll");
 	}
 
 	private void StartPulse()

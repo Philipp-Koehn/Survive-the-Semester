@@ -8,6 +8,7 @@ extends SceneTree
 #   ... -- ortswechsel        Boss und Spieler beim Wechsel Bibliothek -> Mensa
 #   ... -- kurve              Spawner-Werte jeder Woche = data/Enemies/semester_balance.tres
 #   ... -- gruppe             Gruppen-Spawn (3 pro Spawn in Woche 12) und Obergrenze
+#   ... -- items <ort>        Kisten und Item-Punkte: Anzahl, frei, Loot, Kiste füllt sich pro Woche
 #   ... -- wochenende <fall>  Woche endet durch Besiegen: kills | trittbrett | boss | nachzuegler | notbremse
 # Achtung: Läufe können über MetaProgress Credits in den lokalen Spielstand schreiben.
 # run_tests.sh sichert den Spielstand vorher und stellt ihn danach wieder her.
@@ -61,6 +62,9 @@ func _initialize():
 	elif LOCATION_WEEKS.has(mode):
 		wm.set("TestStartWeek", LOCATION_WEEKS[mode])
 		wm.set("MaxWeekDuration", 0.0)
+	elif mode == "items":
+		wm.set("TestStartWeek", LOCATION_WEEKS[args[1]])
+		wm.set("MaxWeekDuration", 0.0)
 	elif mode == "wochenende":
 		var test_case: String = args[1]
 		wm.set("MaxWeekDuration", 0.0)
@@ -85,7 +89,7 @@ func _initialize():
 		var w = main.get_node("WaveManager")
 		w.connect("WeekChanged", func(wk): curve_rows.append(spawner_snapshot(wk)))
 		w.connect("ExamPhaseStarted", func(): curve_exam = spawner_snapshot(15))
-	if LOCATION_WEEKS.has(mode) or mode == "spawn" or mode == "ortswechsel":
+	if LOCATION_WEEKS.has(mode) or mode == "spawn" or mode == "ortswechsel" or mode == "items":
 		main.get_node("EnemySpawner").process_mode = Node.PROCESS_MODE_DISABLED
 		player.get_node("WeaponInventory").process_mode = Node.PROCESS_MODE_DISABLED
 	print("[TEST] Modus ", mode, " Woche ", week, " Dauer ", duration)
@@ -136,6 +140,7 @@ func _process(delta):
 		"kurve": return curve_test()
 		"gruppe": return group_test()
 		"wochenende": return week_end_test()
+		"items": return items_test()
 	return soak_test()
 
 func soak_test() -> bool:
@@ -819,5 +824,60 @@ func week_end_test() -> bool:
 		"notbremse":
 			if t < 7.5: return false
 			check(cleared == [3] and last_remaining == [0, 5] and sp.get("QuotaReached"), "Notbremse: Woche 3 nach 6 s beendet, obwohl Gegner leben (%s, %s, %d leben)" % [str(cleared), str(last_remaining), week_enemies().size()])
+			return finish()
+	return false
+
+# ---------------------------------------------------------------- Kisten und Item-Punkte
+
+const ITEM_EXPECT = {"gaenge": [1, 0], "campus": [2, 4], "bibliothek": [1, 3], "mensa": [1, 3], "hoersaal": [1, 2]}
+var chests := []
+var points := []
+var loot := []
+
+func items_test() -> bool:
+	var ort: String = OS.get_cmdline_user_args()[1]
+	match step:
+		0:
+			if t < 0.6: return false
+			chests = get_nodes_in_group("chests")
+			points = get_nodes_in_group("item_spawn_points")
+			check(chests.size() == ITEM_EXPECT[ort][0] and points.size() == ITEM_EXPECT[ort][1],
+				"%s: %d Kisten, %d Item-Punkte (erwartet %s)" % [ort, chests.size(), points.size(), str(ITEM_EXPECT[ort])])
+			var bad := []
+			for n in chests + points:
+				var p := body_problem(n.global_position, 40.0)
+				if p != "" and p != "in Sperrzone": bad.append("%s %s" % [n.name, p]) # Sperrzonen gelten nur für Gegner
+			check(bad.is_empty(), "Kisten und Item-Punkte stehen frei von Hindernissen und Wänden (Radius 40) %s" % str(bad))
+			for pt in points: loot.append(pt.call("SpawnNow"))
+			step = 1
+		1:
+			if t < 1.2: return false
+			if points.is_empty():
+				step = 3
+				return false
+			var bad := 0
+			for l in loot:
+				if not is_instance_valid(l) or body_problem(l.global_position, 20.0) != "": bad += 1
+			check(bad == 0, "Jeder Item-Punkt erzeugt Loot an einer freien Stelle (%d von %d nicht ok)" % [bad, loot.size()])
+			check(points[0].call("SpawnNow") == loot[0], "Kein zweites Loot, solange das erste liegt")
+			player.global_position = loot[0].global_position
+			step = 2
+		2:
+			if t < 1.8: return false
+			check(triggers.get("pickup", 0) >= 1 and points[0].get("Current") == null, "Loot wird eingesammelt, Punkt ist wieder frei")
+			step = 3
+		3:
+			if t < 2.0: return false
+			player.global_position = chests[0].global_position
+			step = 4
+		4:
+			if t < 2.8: return false
+			check(chests[0].get("IsOpen") == true, "Kiste öffnet bei Berührung")
+			player.global_position = Vector2.ZERO
+			main.get_node("WaveManager").emit_signal("WeekChanged", LOCATION_WEEKS[ort] + 1)
+			step = 5
+		5:
+			if t < 3.2: return false
+			check(chests[0].get("IsOpen") == false and triggers.get("kiste_voll", 0) == 1, "Neue Woche: Kiste ist wieder voll")
 			return finish()
 	return false

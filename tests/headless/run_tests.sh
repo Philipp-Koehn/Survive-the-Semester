@@ -25,6 +25,8 @@ run gruppe &
 wait
 for c in kills trittbrett boss nachzuegler notbremse; do run wochenende "$c" & done
 wait
+for l in gaenge campus bibliothek mensa hoersaal; do run items "$l" & done
+wait
 for w in $SPAWN_WEEKS; do run spawn "$w" & done
 wait
 n=0

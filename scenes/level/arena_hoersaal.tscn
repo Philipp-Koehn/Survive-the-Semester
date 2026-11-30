@@ -4,6 +4,8 @@
 [ext_resource type="PackedScene" uid="uid://cmor6jsjgquji" path="res://scenes/level/obstacle.tscn" id="2_obst"]
 [ext_resource type="Script" path="res://scripts/level/Blackboard.cs" id="3_board"]
 
+[ext_resource type="Script" path="res://scripts/level/LootChest.cs" id="90_chest"]
+[ext_resource type="Script" path="res://scripts/level/ItemSpawnPoint.cs" id="91_items"]
 [node name="ArenaHoersaal" unique_id=1636446072 instance=ExtResource("1_80srh")]
 ArenaSize = Vector2i(3500, 2500)
 ColorA = Color(0.17254902, 0.20784314, 0.3137255, 1)
@@ -38,3 +40,15 @@ Color = Color(0.32, 0.26, 0.36, 1)
 [node name="Tafel" type="Node2D" parent="."]
 position = Vector2(0, -1222)
 script = ExtResource("3_board")
+
+[node name="Kiste1" type="Node2D" parent="."]
+position = Vector2(-1550, 0)
+script = ExtResource("90_chest")
+
+[node name="ItemPunkt1" type="Node2D" parent="."]
+position = Vector2(-1200, 1000)
+script = ExtResource("91_items")
+
+[node name="ItemPunkt2" type="Node2D" parent="."]
+position = Vector2(1200, -1000)
+script = ExtResource("91_items")
