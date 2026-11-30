@@ -8,11 +8,19 @@ using Godot;
 // Intervall, Gruppengröße, Obergrenze und Leben-Faktor setzt der WaveManager aus SemesterBalance.
 public partial class EnemySpawner : Node2D
 {
+	// Jeder Gegner aus dem normalen Spawn (nicht Bosse, nicht Boss-Helfer), z. B. zum Zählen der Woche
+	[Signal] public delegate void EnemySpawnedEventHandler(Node2D enemy);
+
 	[Export] public PackedScene[] EnemyScenes = new PackedScene[0]; // mögliche Gegnertypen
 	[Export] public double SpawnInterval = 1.5;   // Sekunden zwischen zwei Spawns
 	[Export] public float SpawnDistance = 700f;   // Abstand zum Spieler (außerhalb des Bildschirms)
 	[Export] public int MaxEnemies = 50;          // Obergrenze gleichzeitig lebender Gegner
 	[Export] public int EnemiesPerSpawn = 1;      // so viele Gegner pro Spawn
+
+	// Kontingent der laufenden Woche: so viele Gegner werden insgesamt gespawnt. -1 = ohne Ende (Prüfungsphase).
+	public int SpawnQuota { get; private set; } = -1;
+	public int SpawnedCount { get; private set; }
+	public bool QuotaReached => SpawnQuota >= 0 && SpawnedCount >= SpawnQuota;
 
 	// Faktor auf die Leben normaler Gegner, wird vom WaveManager pro Woche gesetzt (Bosse ausgenommen)
 	public float HealthMultiplier { get; set; } = 1f;
@@ -36,8 +44,9 @@ public partial class EnemySpawner : Node2D
 		if (_timeLeft > 0) return;
 		_timeLeft = SpawnInterval;
 
+		if (QuotaReached) return;
 		int room = MaxEnemies - GetTree().GetNodesInGroup("enemies").Count;
-		if (room <= 0) return;
+		if (room <= 0) return;   // Obergrenze erreicht: später nachholen, nichts geht verloren
 
 		if (EnemyScenes.Length == 0)
 		{
@@ -47,8 +56,35 @@ public partial class EnemySpawner : Node2D
 
 		// Gruppe: jeder Gegner mit eigenem Typ und eigener Position, nie über die Obergrenze
 		int count = Mathf.Min(EnemiesPerSpawn, room);
+		if (SpawnQuota >= 0)
+			count = Mathf.Min(count, SpawnQuota - SpawnedCount);
 		for (int i = 0; i < count; i++)
-			SpawnScene(EnemyScenes[_rng.RandiRange(0, EnemyScenes.Length - 1)]);
+		{
+			Node2D enemy = SpawnScene(EnemyScenes[_rng.RandiRange(0, EnemyScenes.Length - 1)]);
+			if (enemy == null) continue; // nicht gezählt, wird beim nächsten Spawn nachgeholt
+			SpawnedCount++;
+			EmitSignal(SignalName.EnemySpawned, enemy);
+		}
+	}
+
+	// Startet ein neues Kontingent (Woche): count Gegner, -1 = ohne Ende
+	public void StartQuota(int count)
+	{
+		SpawnQuota = count;
+		SpawnedCount = 0;
+	}
+
+	// Beendet das laufende Kontingent: Es wird nichts mehr nachgespawnt, der Zähler bleibt erhalten
+	public void StopQuota()
+	{
+		SpawnQuota = SpawnedCount;
+	}
+
+	// Freie Stelle im Spawn-Abstand um den Spieler für einen vorhandenen Körper (z. B. Nachzügler holen)
+	public Vector2 FindPositionNearPlayer(Node2D body)
+	{
+		if (!EnsurePlayer()) return body.GlobalPosition;
+		return FindSpawnPosition(SpawnPlacement.BodyRadius(body));
 	}
 
 	// Erzeugt einen Gegner der angegebenen Szene außerhalb des Bildschirms, an einer Stelle,

@@ -5,6 +5,8 @@ using Godot;
 [GlobalClass]
 public partial class WeekBalance : Resource
 {
+	[Export] public int EnemyCount = 30;          // Gegner dieser Woche; sind alle erledigt, ist die Woche geschafft
+	                                              // (in der Prüfungsphase ohne Bedeutung: dort spawnen Gegner bis zum Endboss)
 	[Export] public double SpawnInterval = 1.5;   // Sekunden zwischen zwei Spawns
 	[Export] public int EnemiesPerSpawn = 1;      // so viele Gegner pro Spawn (als Gruppe)
 	[Export] public int MaxEnemies = 50;          // Obergrenze gleichzeitig lebender Gegner (inkl. Bosse und Helfer)

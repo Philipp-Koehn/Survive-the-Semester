@@ -8,6 +8,7 @@ extends SceneTree
 #   ... -- ortswechsel        Boss und Spieler beim Wechsel Bibliothek -> Mensa
 #   ... -- kurve              Spawner-Werte jeder Woche = data/Enemies/semester_balance.tres
 #   ... -- gruppe             Gruppen-Spawn (3 pro Spawn in Woche 12) und Obergrenze
+#   ... -- wochenende <fall>  Woche endet durch Besiegen: kills | trittbrett | boss | nachzuegler | notbremse
 # Achtung: Läufe können über MetaProgress Credits in den lokalen Spielstand schreiben.
 # run_tests.sh sichert den Spielstand vorher und stellt ihn danach wieder her.
 
@@ -45,24 +46,40 @@ func _initialize():
 	var wm = main.get_node("WaveManager")
 	if mode == "spawn":
 		wm.set("TestStartWeek", week)
-		wm.set("WeekDuration", 100000.0)
+		wm.set("MaxWeekDuration", 0.0)
 	elif mode == "kurve":
-		wm.set("WeekDuration", 0.4)
+		wm.set("TestEnemyCountFactor", 0.0) # Wochen sofort geschafft
+		wm.set("WeekBreak", 0.05)
+		wm.set("BossWarningTime", 0.05)
 	elif mode == "gruppe":
 		wm.set("TestStartWeek", 12)
-		wm.set("WeekDuration", 100000.0)
+		wm.set("MaxWeekDuration", 0.0)
 	elif mode == "ortswechsel":
 		wm.set("TestStartWeek", 8)
-		wm.set("WeekDuration", 2.0)
+		wm.set("TestEnemyCountFactor", 0.0) # Woche 8 sofort geschafft, nach der Pause Woche 9 (Mensa)
+		wm.set("WeekBreak", 1.0)
 	elif LOCATION_WEEKS.has(mode):
 		wm.set("TestStartWeek", LOCATION_WEEKS[mode])
-		wm.set("WeekDuration", 100000.0)
+		wm.set("MaxWeekDuration", 0.0)
+	elif mode == "wochenende":
+		var test_case: String = args[1]
+		wm.set("MaxWeekDuration", 0.0)
+		match test_case:
+			"kills": wm.set("TestStartWeek", 1); wm.set("TestEnemyCountFactor", 0.25)        # 5 Gegner
+			"trittbrett": wm.set("TestStartWeek", 1); wm.set("TestEnemyCountFactor", 0.1)   # 2 Gegner
+			"boss": wm.set("TestStartWeek", 5); wm.set("TestEnemyCountFactor", 0.1)         # 3 Gegner + Zwischenprüfung
+			"nachzuegler": wm.set("TestStartWeek", 2); wm.set("TestEnemyCountFactor", 0.2); wm.set("StragglerTime", 2.0) # 4 Gegner (Regel ab <= 5)
+			"notbremse": wm.set("TestStartWeek", 3); wm.set("TestEnemyCountFactor", 0.2); wm.set("MaxWeekDuration", 6.0)  # 5 Gegner
+		wm.connect("EnemiesRemainingChanged", func(r, tot): last_remaining = [r, tot])
+		wm.connect("WeekCleared", func(w): cleared.append(w))
+		wm.connect("WeekChanged", func(w): started.append(w))
+		wm.connect("StragglersRelocated", func(n): relocated += n)
 	else:
 		wm.set("TestStartWeek", week)
 	root.add_child(main)
 	current_scene = main
 	player = main.get_node("PlayerController")
-	if mode == "gruppe" or mode == "kurve":
+	if mode == "gruppe" or mode == "kurve" or mode == "wochenende":
 		player.get_node("WeaponInventory").process_mode = Node.PROCESS_MODE_DISABLED
 	if mode == "kurve":
 		var w = main.get_node("WaveManager")
@@ -118,6 +135,7 @@ func _process(delta):
 		"ortswechsel": return location_change_test()
 		"kurve": return curve_test()
 		"gruppe": return group_test()
+		"wochenende": return week_end_test()
 	return soak_test()
 
 func soak_test() -> bool:
@@ -657,6 +675,7 @@ func expected_mix(balance, wk: int) -> Dictionary:
 	return names
 
 func curve_test() -> bool:
+	for b in get_nodes_in_group("bosses"): b.call("TakeDamage", 100000000) # Bosswochen nicht aufhalten
 	if curve_exam == null and t < 30.0: return false
 	var balance = load("res://data/Enemies/semester_balance.tres")
 	var weeks = balance.get("Weeks")
@@ -677,6 +696,12 @@ func curve_test() -> bool:
 				bad.append("Woche %d wird leichter als Woche %d" % [r["woche"], prev["woche"]])
 		prev = r
 	check(bad.is_empty(), "Spawner-Werte jeder Woche stimmen mit den Daten überein und steigen an %s" % str(bad))
+	var counts := []
+	for w in weeks: counts.append(int(w.get("EnemyCount")))
+	var rising := true
+	for i in range(1, counts.size()):
+		if counts[i] < counts[i - 1] or counts[i] <= 0: rising = false
+	check(rising, "Gegnerzahl pro Woche steigt (%s)" % str(counts))
 	var ex = balance.get("ExamPhase")
 	check(curve_exam != null and is_equal_approx(curve_exam["intervall"], ex.get("SpawnInterval")) and curve_exam["gruppe"] == ex.get("EnemiesPerSpawn") \
 		and curve_exam["max"] == ex.get("MaxEnemies"), "Prüfungsphase nutzt ihre eigenen Werte %s" % str(curve_exam))
@@ -694,5 +719,105 @@ func group_test() -> bool:
 		1:
 			if t < 3.0: return false # zweiter Spawn nach weiteren 1,2 s
 			check(count("enemies") == 4, "Gruppe wird an der Obergrenze gekürzt (4 statt 6: %d)" % count("enemies"))
+			return finish()
+	return false
+
+# ---------------------------------------------------------------- Wochenende durch Besiegen
+
+var last_remaining := [-1, -1]
+var cleared := []
+var started := []
+var relocated := 0
+
+func week_enemies() -> Array:
+	var out := []
+	for e in get_nodes_in_group("enemies"):
+		if not e.is_in_group("bosses"): out.append(e)
+	return out
+
+func timed_out(limit: float, what: String) -> bool:
+	if t < limit: return false
+	check(false, "Zeitüberschreitung: %s" % what)
+	return finish()
+
+func week_end_test() -> bool:
+	var wm = main.get_node("WaveManager")
+	var sp = main.get_node("EnemySpawner")
+	var test_case: String = OS.get_cmdline_user_args()[1]
+	match test_case:
+		"kills":
+			match step:
+				0:
+					if not sp.get("QuotaReached"): return timed_out(20.0, "Gegner der Woche gespawnt")
+					check(last_remaining == [5, 5] and cleared.is_empty(), "Alle 5 Gegner der Woche da, Woche läuft noch (%s)" % str(last_remaining))
+					var es := week_enemies()
+					for i in range(es.size() - 1): es[i].call("TakeDamage", 100000)
+					probe = es[es.size() - 1]
+					step = 1; probe_hp = int(t * 10)
+				1:
+					if t * 10 < probe_hp + 3: return false
+					check(last_remaining == [1, 5] and cleared.is_empty(), "Nach 4 Kills: noch 1 von 5, Woche nicht geschafft (%s)" % str(last_remaining))
+					probe.queue_free() # verschwindet ohne Died (wie ein entkommener Trittbrettfahrer)
+					step = 2; probe_hp = int(t * 10)
+				2:
+					if t * 10 < probe_hp + 3: return false
+					check(cleared == [1] and last_remaining == [0, 5], "Letzter Gegner weg: Woche 1 geschafft (%s, %s)" % [str(cleared), str(last_remaining)])
+					check(not started.has(2), "Pause nach der Woche (Woche 2 noch nicht gestartet)")
+					step = 3; probe_hp = int(t * 10)
+				3:
+					if t * 10 < probe_hp + 35: return false
+					check(started.has(2) and wm.get("WeekTotal") == 6 and last_remaining == [6, 6], "Nach 3 s Pause beginnt Woche 2 mit 6 Gegnern (%s)" % str(last_remaining))
+					return finish()
+		"trittbrett":
+			match step:
+				0:
+					if t < 0.2: return false
+					sp.set("EnemyScenes", [load("res://scenes/enemies/free_rider.tscn")])
+					step = 1
+				1:
+					for e in week_enemies(): e.set("FleeDuration", 1.5)
+					if cleared.is_empty() and t < 30.0: return false
+					check(cleared == [1], "Woche geschafft, nachdem die Trittbrettfahrer entkommen sind (%s)" % str(cleared))
+					return finish()
+		"boss":
+			match step:
+				0:
+					if not sp.get("QuotaReached") or week_enemies().size() < 3: return timed_out(20.0, "Gegner der Woche gespawnt")
+					for e in week_enemies(): e.call("TakeDamage", 100000)
+					step = 1; probe_hp = int(t * 10)
+				1:
+					if t * 10 < probe_hp + 5: return false
+					check(last_remaining == [0, 3] and cleared.is_empty() and get_nodes_in_group("bosses").size() == 1, "Bosswoche: alle Gegner besiegt, aber Boss lebt, Woche läuft weiter")
+					get_nodes_in_group("bosses")[0].call("TakeDamage", 100000000)
+					step = 2; probe_hp = int(t * 10)
+				2:
+					if t * 10 < probe_hp + 5: return false
+					check(cleared == [5], "Boss besiegt: Woche 5 geschafft (%s)" % str(cleared))
+					return finish()
+		"nachzuegler":
+			match step:
+				0:
+					if not sp.get("QuotaReached") or week_enemies().size() < 4: return timed_out(20.0, "Gegner der Woche gespawnt")
+					player.global_position = Vector2.ZERO
+					var corners := [Vector2(-1850, -550), Vector2(1850, -550), Vector2(-1850, 550), Vector2(1850, 550), Vector2(1700, 0), Vector2(-1700, 0)]
+					var i := 0
+					for e in week_enemies():
+						e.set("Speed", 0.0) # festgefahren
+						e.global_position = corners[i % corners.size()]
+						i += 1
+					step = 1; probe_hp = int(t * 10)
+				1:
+					if t * 10 < probe_hp + 30: return false
+					var far := 0
+					var bad := 0
+					for e in week_enemies():
+						if e.global_position.distance_to(player.global_position) > 760: far += 1
+						if body_problem(e.global_position, body_radius(e)) != "": bad += 1
+					check(relocated >= 4 and far == 0, "Festsitzende Nachzügler zum Spieler geholt (%d verschoben, %d noch weit weg)" % [relocated, far])
+					check(bad == 0, "Geholte Nachzügler stehen frei (%d in Hindernissen)" % bad)
+					return finish()
+		"notbremse":
+			if t < 7.5: return false
+			check(cleared == [3] and last_remaining == [0, 5] and sp.get("QuotaReached"), "Notbremse: Woche 3 nach 6 s beendet, obwohl Gegner leben (%s, %s, %d leben)" % [str(cleared), str(last_remaining), week_enemies().size()])
 			return finish()
 	return false

@@ -160,6 +160,8 @@
 
 ## 5. Wellensystem (Semester-Wochen)
 
+> **Hinweis (30.11.2026):** Veraltet. Wochen dauern nicht mehr `WeekDuration` (30 s), sondern enden, wenn alle Gegner der Woche erledigt sind, siehe Abschnitt 32.
+
 **Datum:** 28.10.2026
 **Dateien:** `scripts/enemies/WaveManager.cs`, `main.tscn`
 
@@ -922,6 +924,8 @@ alle 14 Prüfungen bestanden:
 
 ## 24. Test-Option `TestStartWeek` und Headless-Tests
 
+> **Hinweis (30.11.2026):** `WeekDuration` gibt es nicht mehr. Für schnelle Testläufe gibt es `TestEnemyCountFactor`, siehe Abschnitt 32. Die Tests sind darauf umgestellt.
+
 **Datum:** 20.11.2026
 **Dateien:** `scripts/enemies/WaveManager.cs`, `tests/headless/level_test.gd`, `tests/headless/run_tests.sh`
 
@@ -1279,3 +1283,82 @@ Hausaufgaben-Stapel ab 5 und nochmal ab 9, Trittbrettfahrer ab 6.
 
 ### Offene Punkte
 - Die Startwerte sind ein Vorschlag. Zusammen mit Philipp im Spiel abstimmen (`design/balance-waffen.md`, Abschnitt 8).
+
+## 32. Wochen enden durch Besiegen statt nach Zeit
+
+**Datum:** 30.11.2026
+**Dateien:** `scripts/enemies/WaveManager.cs`, `scripts/enemies/EnemySpawner.cs`, `scripts/enemies/WeekBalance.cs`,
+`data/Enemies/semester_balance.tres`, `tests/headless/level_test.gd`, `tests/headless/run_tests.sh`
+
+### Umsetzung und Verhalten
+- **Gegner pro Woche** stehen in den Balance-Daten (`WeekBalance.EnemyCount`):
+
+| Woche | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Gegner | 20 | 22 | 24 | 26 | 28 | 30 | 34 | 38 | 44 | 50 | 60 | 75 | 90 | 100 |
+
+  Das entspricht etwa 30 s im bisherigen Spawn-Tempo (Abschnitt 31).
+- **Spawner:** spawnt pro Woche genau diese Zahl (`StartQuota`), weiterhin mit Intervall, Gruppen und
+  Obergrenze. Er meldet jeden dieser Gegner mit `EnemySpawned(enemy)`. Kann ein Gegner gerade nicht
+  entstehen (Obergrenze erreicht), wird er später nachgeholt. Boss-Helfer gehören nicht zur Woche.
+- **Zählen:** Ein Gegner der Woche gilt als erledigt, sobald er die Szene verlässt (`TreeExiting`).
+  Das gilt für besiegt (`Died`, danach `QueueFree`) und für entkommen (Trittbrettfahrer).
+- **Woche geschafft**, wenn alle Gegner gespawnt und erledigt sind und, in Bosswochen (5 und 10),
+  die Zwischenprüfung besiegt ist. Dann:
+  1. Signal `WeekCleared(week)`, Konsole „Woche X geschafft!“,
+  2. Pause `WeekBreak` (3 s). Folgt eine Bosswoche, dauert sie mindestens `BossWarningTime` (5 s), und in
+     dieser Pause kommt die `BossWarning`. Vorher hing die Warnung am Wochen-Timer.
+  3. Nächste Woche (`WeekChanged`) bzw. nach Woche 14 die Prüfungsphase.
+- **Prüfungsphase unverändert:** Gegner spawnen ohne Kontingent weiter, das Ende bestimmen die Klausur-Bosse.
+- **Fortschritt für die UI:** `EnemiesRemainingChanged(remaining, total)` kommt beim Wochenstart und bei
+  jedem erledigten Gegner. Der Boss zählt dabei nicht mit, er hat eigene Signale (`BossSpawned`, `HealthChanged`).
+  Dazu kommen die Eigenschaften `WeekTotal`, `WeekResolved`, `WeekRemaining` und `InWeekBreak`.
+
+### Absicherung, damit eine Woche nie hängen bleibt
+1. **Nachzügler holen:** Sind nur noch ≤ `StragglerCount` (5) Gegner übrig, den Boss mitgezählt, und
+   wurde seit `StragglerTime` (15 s) keiner erledigt, kommen alle übrigen Gegner der Woche, die weiter als
+   `StragglerMinDistance` (600 px) entfernt sind, an freie Stellen im Spawn-Abstand um den Spieler
+   (`SpawnPlacement`). Das gilt auch für den Boss. Wiederholt sich alle 15 s. Signal `StragglersRelocated(count)`.
+   So kommen festgefahrene, eingeklemmte und weit entfernte Gegner wieder ins Spiel.
+2. **Spawn-Garantie:** Fehlende Spawns werden nachgeholt, nicht vergessen.
+3. **Notbremse:** Nach `MaxWeekDuration` (240 s, 0 = aus) gilt die Woche als geschafft. Es kommt eine
+   Warnung im Log, es wird nichts mehr nachgespawnt, übrige Gegner bleiben als normale Gegner.
+   Ein Boss wird davon nicht beendet: Eine Bosswoche endet immer mit seinem Sieg (dafür greifen die Nachzügler).
+
+### Designentscheidungen
+- **„Verlässt die Szene“ statt „Died“ zählen:** deckt besiegt und entkommen mit einer Regel ab und
+  funktioniert auch mit dem geplanten Object Pooling (dann verlässt ein Gegner die Szene beim Zurücklegen).
+- **Gegnerzahlen als Daten:** Balancing ohne Code. `TestEnemyCountFactor` (Standard 1) skaliert sie für Tests.
+- **Boss nicht im Zähler:** „noch 3 von 28 Gegnern“ bleibt verständlich, auch wenn ein Boss dabei ist.
+- **Nachzügler ab 600 px:** Gegner im Spawn-Abstand (700 px) können dabei ebenfalls versetzt werden, aber nur
+  nach 15 s ohne einen einzigen Kill und nur an eine andere Stelle im gleichen Abstand. Das ist harmlos.
+
+### Was andere betrifft (nicht geändert)
+- **Philipp:** `ExperienceSystem` (`WeekChanged`, `CurrentWeek`) und `RunManager` (`CurrentWeek`,
+  `SemesterFinished`) funktionieren unverändert. Das Balancing in `design/balance-waffen.md` und Story 009
+  rechnet aber mit 30-s-Wochen (XP pro Woche, Spieldauer) und muss auf „feste Gegnerzahl pro Woche“ umgerechnet werden.
+- **Tim:** `SoundManager` (`WeekChanged`, `SemesterFinished`) funktioniert unverändert. Optional ein Sound für `WeekCleared`.
+- **Fabian:** Es gibt noch keinen UI-Code. Die Präsentation plant „Semesterwoche mit Timer“ im HUD.
+  Statt eines Timers: „noch X von Y“ über `EnemiesRemainingChanged`, eventuell „Woche geschafft“ über `WeekCleared`.
+- **Alle:** „1 Woche = 1 min“ aus der Präsentation gilt nicht mehr, Wochen haben keine feste Länge.
+
+### Testwerte (Standard)
+`TestStartWeek` 1, `TestEnemyCountFactor` 1, `MaxWeekDuration` 240, `WeekBreak` 3. `WeekDuration` gibt es nicht mehr.
+
+### Test
+- Neuer Test `wochenende` mit fünf Fällen, alle bestanden:
+  - `kills`: 5 Gegner. Nach 4 Kills „noch 1 von 5“, Woche läuft. Letzter Gegner verschwindet ohne `Died`:
+    Woche geschafft, 3 s Pause, dann Woche 2 mit 6 Gegnern.
+  - `trittbrett`: Woche nur aus Trittbrettfahrern. Woche geschafft, nachdem sie entkommen sind.
+  - `boss`: Woche 5, alle Gegner besiegt, Boss lebt: Woche läuft weiter. Boss besiegt: Woche geschafft.
+  - `nachzuegler`: 4 Gegner in Ecken festgesetzt (Tempo 0). Nach 2 s (Testwert) alle zum Spieler geholt, alle stehen frei.
+  - `notbremse`: Notbremse 6 s (Testwert): Woche 3 endet mit Warnung, obwohl Gegner leben, nichts wird nachgespawnt.
+- `kurve` und `ortswechsel` laufen jetzt mit `TestEnemyCountFactor = 0` (Wochen sofort geschafft).
+  `kurve` prüft zusätzlich, dass die Gegnerzahl pro Woche steigt.
+- Komplette Suite grün: 86 Prüfungen, 8 Dauerläufe ohne `ERROR`.
+
+### Probleme & Lösungen
+- Der Notbremse-Test fand einen echten Fehler: `StartQuota(SpawnedCount)` setzte den Zähler zurück, bevor er
+  gelesen wurde. Die Woche hätte danach weiter gespawnt, statt zu enden. → Eigene Methode `StopQuota()`, die
+  Gesamtzahl bleibt für die Anzeige stehen.
+- Der erste Nachzügler-Test erzeugte 6 Gegner, die Regel greift aber erst ab ≤ 5. → Test auf 4 Gegner umgestellt.
