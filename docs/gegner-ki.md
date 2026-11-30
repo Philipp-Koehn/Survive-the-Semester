@@ -1610,3 +1610,23 @@ Weil eine Woche erst endet, wenn alle Gegner erledigt sind, war das wichtig.
 ### Offene Punkte
 - **Fabian:** Grafik für die Zone im An- und Aus-Zustand und für das Blinken.
 - **Tim:** Sounds für Ankündigung, an und aus.
+
+## 37. Loot-Übersicht (Stand 30.11.2026)
+
+Alles, was der Spieler im Level bekommen kann, mit den Standardwerten aus dem Code. Alle Werte sind per `[Export]` einstellbar.
+
+| Quelle | Wo | Was | Menge | Wie oft / Wahrscheinlichkeit | Besonderheit |
+|---|---|---|---|---|---|
+| **Kiste** (`LootChest`) | Gänge 1 (Seminarraum), Campus 2, Bibliothek 1, Mensa 1, Hörsaal 1 | XP **und** Leben | 50 XP + 15 Leben | einmal pro Woche (füllt sich bei `WeekChanged` neu) | öffnet bei Berührung |
+| **Spinde** (`LockerRow`) | Gänge, 8 Reihen | XP **oder** Schild | 10 | jede Reihe alle 60–120 s (erste Öffnung früher), insgesamt etwa alle 10 s irgendwo; 60 % XP, 40 % Schild | Loot springt vor den Spind |
+| **Item-Punkt** (`ItemSpawnPoint`) | Campus 4, Bibliothek 3, Mensa 3, Hörsaal 2 | XP / Schild / Leben | 10 | erstes nach 0–20 s, dann alle 40–70 s, nur wenn das letzte weg ist; 50 % XP, 30 % Schild, 20 % Leben | höchstens ein Loot pro Punkt |
+| **Energy-Drink-Automat** | Gänge, Mensa | Schild | +25 | danach 45 s Cooldown (Ring) | wird bei vollem Schild nicht verbraucht („Schild voll“) |
+| **Essensausgabe** (`FoodCounter`) | Mensa | Leben | +20 | einmal pro Woche | wird bei vollem Leben nicht verbraucht („Satt“) |
+| **Trittbrettfahrer** (besiegt) | ab Woche 6 | XP zurück | was er geklaut hat (bis 25) | wenn er vor der Flucht besiegt wird | entkommt er, ist die XP weg |
+
+- **Loot am Boden** (`Pickup`): schwebt leicht, wird bei Berührung eingesammelt, blinkt ab 17 s und verschwindet nach 20 s.
+  XP = blauer Kristall, Schild = türkiser Kreis, Leben = rotes Kreuz.
+- **Wirkung:** Alles läuft über `PlayerBridge` (Abschnitt 22). Im Moment fehlen bei Philipp `AddXp`, `Heal`,
+  `RestoreShield` und `StealXp`. Bis er sie einbaut, öffnen und animieren alle Quellen, es kommt je eine Warnung
+  „Schnittstelle fehlt“, und es gibt **keine Wirkung**. Der „+…“-Text erscheint nur, wenn der Effekt wirklich angewendet wurde.
+- Abschnitt 38 ergänzt Loot-Spender auf allen Orten (Paketstation, Bücherwagen, Tablettwagen, Fundkisten).
