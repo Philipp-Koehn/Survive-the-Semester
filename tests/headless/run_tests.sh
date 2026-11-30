@@ -8,6 +8,10 @@ OUT="${1:-/tmp/sts-tests}"
 SAVE="$HOME/Library/Application Support/Godot/app_userdata/Survive The Semester/meta_progress.json"
 mkdir -p "$OUT"
 [ -f "$SAVE" ] && cp "$SAVE" "$OUT/meta_progress.backup.json"
+# Tests laufen mit einem neutralen Spielstand (keine Upgrades), damit die Ergebnisse
+# nicht vom eigenen Fortschritt abhängen. Der echte Spielstand wird am Ende wiederhergestellt.
+mkdir -p "$(dirname "$SAVE")"
+echo '{"Credits":0,"UnlockedStarters":[],"SelectedStarter":"","PassiveLevels":[0,0,0]}' > "$SAVE"
 
 dotnet build > "$OUT/build.log" 2>&1 || { echo "Build fehlgeschlagen, siehe $OUT/build.log"; exit 1; }
 
@@ -27,6 +31,8 @@ for c in kills trittbrett boss nachzuegler notbremse; do run wochenende "$c" & d
 wait
 for l in gaenge campus bibliothek mensa hoersaal; do run items "$l" & done
 wait
+for l in gaenge campus bibliothek mensa hoersaal; do run flaeche "$l" & done
+wait
 for w in $SPAWN_WEEKS; do run spawn "$w" & done
 wait
 n=0
@@ -37,5 +43,5 @@ for w in $WEEKS; do
 done
 wait
 
-[ -f "$OUT/meta_progress.backup.json" ] && cp "$OUT/meta_progress.backup.json" "$SAVE"
+if [ -f "$OUT/meta_progress.backup.json" ]; then cp "$OUT/meta_progress.backup.json" "$SAVE"; else rm -f "$SAVE"; fi
 echo "Fertig. Logs in $OUT"

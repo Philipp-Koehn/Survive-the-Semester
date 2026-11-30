@@ -71,7 +71,7 @@ position = Vector2(1000, 150)
 Color = Color(0.23529412, 0.23529412, 0.23529412, 1)
 
 [node name="Muelleimer3" parent="." index="11" unique_id=778626113 instance=ExtResource("2_xt43v")]
-position = Vector2(300, -300)
+position = Vector2(300, -450)
 Color = Color(0.23529412, 0.23529412, 0.23529412, 1)
 
 [node name="Seminarraum" type="Node2D" parent="."]
@@ -87,3 +87,39 @@ script = ExtResource("5_chest")
 [node name="EnergyDrinkAutomat" type="Node2D" parent="."]
 position = Vector2(100, -636)
 script = ExtResource("6_energy")
+
+[node name="Bank1" parent="." instance=ExtResource("2_xt43v")]
+position = Vector2(-650, 300)
+SizeInTiles = Vector2i(2, 1)
+Color = Color(0.55, 0.4, 0.25, 1)
+
+[node name="Bank2" parent="." instance=ExtResource("2_xt43v")]
+position = Vector2(650, -300)
+SizeInTiles = Vector2i(2, 1)
+Color = Color(0.55, 0.4, 0.25, 1)
+
+[node name="Pflanze1" parent="." instance=ExtResource("2_xt43v")]
+position = Vector2(-1350, -250)
+SizeInTiles = Vector2i(1, 1)
+Round = true
+Color = Color(0.25, 0.55, 0.3, 1)
+
+[node name="Pflanze2" parent="." instance=ExtResource("2_xt43v")]
+position = Vector2(1350, 250)
+SizeInTiles = Vector2i(1, 1)
+Round = true
+Color = Color(0.25, 0.55, 0.3, 1)
+
+[node name="Infosaeule1" parent="." instance=ExtResource("2_xt43v")]
+position = Vector2(-1000, 330)
+SizeInTiles = Vector2i(1, 1)
+TileSize = 48
+Round = true
+Color = Color(0.35, 0.45, 0.6, 1)
+
+[node name="Infosaeule2" parent="." instance=ExtResource("2_xt43v")]
+position = Vector2(1000, -330)
+SizeInTiles = Vector2i(1, 1)
+TileSize = 48
+Round = true
+Color = Color(0.35, 0.45, 0.6, 1)

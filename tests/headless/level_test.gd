@@ -8,6 +8,7 @@ extends SceneTree
 #   ... -- ortswechsel        Boss und Spieler beim Wechsel Bibliothek -> Mensa
 #   ... -- kurve              Spawner-Werte jeder Woche = data/Enemies/semester_balance.tres
 #   ... -- gruppe             Gruppen-Spawn (3 pro Spawn in Woche 12) und Obergrenze
+#   ... -- flaeche <ort>      Flood-Fill (keine Sackgassen/abgeschlossenen Flächen), freie Mitte/Radwege/Sprenger/Kisten/Items
 #   ... -- items <ort>        Kisten und Item-Punkte: Anzahl, frei, Loot, Kiste füllt sich pro Woche
 #   ... -- wochenende <fall>  Woche endet durch Besiegen: kills | trittbrett | boss | nachzuegler | notbremse
 # Achtung: Läufe können über MetaProgress Credits in den lokalen Spielstand schreiben.
@@ -62,6 +63,9 @@ func _initialize():
 	elif LOCATION_WEEKS.has(mode):
 		wm.set("TestStartWeek", LOCATION_WEEKS[mode])
 		wm.set("MaxWeekDuration", 0.0)
+	elif mode == "flaeche":
+		wm.set("TestStartWeek", LOCATION_WEEKS[args[1]])
+		wm.set("MaxWeekDuration", 0.0)
 	elif mode == "items":
 		wm.set("TestStartWeek", LOCATION_WEEKS[args[1]])
 		wm.set("MaxWeekDuration", 0.0)
@@ -89,7 +93,7 @@ func _initialize():
 		var w = main.get_node("WaveManager")
 		w.connect("WeekChanged", func(wk): curve_rows.append(spawner_snapshot(wk)))
 		w.connect("ExamPhaseStarted", func(): curve_exam = spawner_snapshot(15))
-	if LOCATION_WEEKS.has(mode) or mode == "spawn" or mode == "ortswechsel" or mode == "items":
+	if LOCATION_WEEKS.has(mode) or mode == "spawn" or mode == "ortswechsel" or mode == "items" or mode == "flaeche":
 		main.get_node("EnemySpawner").process_mode = Node.PROCESS_MODE_DISABLED
 		player.get_node("WeaponInventory").process_mode = Node.PROCESS_MODE_DISABLED
 	print("[TEST] Modus ", mode, " Woche ", week, " Dauer ", duration)
@@ -124,6 +128,7 @@ func check(ok: bool, text: String):
 
 func _process(delta):
 	t += delta
+	if _exiting > 0: return clean_exit()
 	# Level-Up-Auswahl pausiert das Spiel: automatisch die erste Option wählen
 	var up = player.get_node("UpgradeManager")
 	if up.get("IsChoosing"):
@@ -141,6 +146,7 @@ func _process(delta):
 		"gruppe": return group_test()
 		"wochenende": return week_end_test()
 		"items": return items_test()
+		"flaeche": return area_test()
 	return soak_test()
 
 func soak_test() -> bool:
@@ -166,7 +172,7 @@ func soak_test() -> bool:
 		for s in samples:
 			peak = max(peak, s["nodes"])
 		print("[RESULT] Nodes Mitte ", mid, " Ende ", last, " Maximum ", peak, " Trigger ", triggers)
-		return true
+		return clean_exit()
 	return false
 
 func in_room(pos: Vector2) -> bool:
@@ -307,7 +313,16 @@ func near(value: float, target: float, tolerance := 0.06) -> bool:
 
 func finish() -> bool:
 	print("[RESULT] Fehlgeschlagen: ", fails, " Trigger ", triggers)
-	return true
+	return clean_exit()
+
+var _exiting := 0
+
+# Szene abräumen und erst ein paar Frames später beenden, damit nichts mehr läuft
+func clean_exit() -> bool:
+	if _exiting == 0 and is_instance_valid(main):
+		main.queue_free()
+	_exiting += 1
+	return _exiting > 3
 
 var probe: Node
 var probe_hp := 0
@@ -384,7 +399,7 @@ func bibliothek_test() -> bool:
 			var shelves := 0
 			for n in get_nodes_in_group("obstacles"):
 				if n.name.begins_with("Regal"): shelves += 1
-			check(shelves == 12, "12 Bücherregale (%d)" % shelves)
+			check(shelves == 12, "12 Regale: 8 an der Wand, 4 freistehende Reihen (%d)" % shelves)
 			player.global_position = Vector2(700, 700) # weit weg von der Zone
 			spawn_enemy("res://scenes/enemies/enemy.tscn", zones[0].global_position)
 			spawn_enemy("res://scenes/enemies/deadline.tscn", zones[0].global_position + Vector2(100, 100))
@@ -429,7 +444,7 @@ func mensa_test() -> bool:
 			var tables := 0
 			for n in get_nodes_in_group("obstacles"):
 				if n.name.begins_with("Tisch"): tables += 1
-			check(tables == 7, "Mensa hat 7 Tische (%d)" % tables)
+			check(tables == 11, "Mensa hat 11 Tische (%d)" % tables)
 			player.global_position = counter.global_position + Vector2(0, 90) # vor der Theke, volles Leben
 			step = 1
 		1:
@@ -881,3 +896,104 @@ func items_test() -> bool:
 			check(chests[0].get("IsOpen") == false and triggers.get("kiste_voll", 0) == 1, "Neue Woche: Kiste ist wieder voll")
 			return finish()
 	return false
+
+# ---------------------------------------------------------------- Fläche: Flood-Fill und freie Bereiche
+
+const CENTER_FREE = {"gaenge": 400.0, "campus": 450.0, "bibliothek": 450.0, "mensa": 500.0, "hoersaal": 750.0}
+
+func is_door_body(c: Object) -> bool:
+	var p = c.get_parent() if c is Node else null
+	return p != null and p.get_script() != null and p.get_script().resource_path.ends_with("AutoDoor.cs")
+
+func blocked(pos: Vector2, r: float, obstacles_only: bool) -> Array:
+	var q := PhysicsShapeQueryParameters2D.new()
+	var shape := CircleShape2D.new(); shape.radius = r
+	q.shape = shape
+	q.transform = Transform2D(0, pos)
+	var out := []
+	for h in root.get_world_2d().direct_space_state.intersect_shape(q, 8):
+		var c = h["collider"]
+		if not (c is StaticBody2D) or is_door_body(c): continue
+		if obstacles_only and not c.is_in_group("obstacles"): continue
+		out.append(c)
+	return out
+
+func area_test() -> bool:
+	if t < 0.6: return false
+	var ort: String = OS.get_cmdline_user_args()[1]
+	var arena = get_first_node_in_group("arena")
+	var bounds: Rect2 = arena.get("Bounds")
+	var center := bounds.get_center()
+
+	# 1. Hindernisse in der Arena (Seminarraum-Wände liegen absichtlich auf der Arenawand)
+	var outside := []
+	var ring := 0
+	var total := 0
+	for o in get_nodes_in_group("obstacles"):
+		if o.name == "Walls": continue
+		total += 1
+		for c in o.get_children():
+			if not (c is CollisionShape2D) or c.shape == null: continue
+			var half: Vector2 = c.shape.size / 2 if c.shape is RectangleShape2D else Vector2.ONE * c.shape.radius
+			if not bounds.grow(0.5).encloses(Rect2(c.global_position - half, half * 2)): outside.append(o.name)
+		var d: float = o.global_position.distance_to(center)
+		var wall_dist: float = min(min(o.global_position.x - bounds.position.x, bounds.end.x - o.global_position.x), min(o.global_position.y - bounds.position.y, bounds.end.y - o.global_position.y))
+		if d > CENTER_FREE[ort] and wall_dist > 250: ring += 1
+	check(outside.is_empty(), "%s: alle %d Hindernisse liegen in der Arena %s" % [ort, total, str(outside)])
+	print("[FLAECHE] %s: %d von %d Hindernissen im Mittelring (nicht in der Mitte, > 250 px vom Rand)" % [ort, ring, total])
+
+	# 2. freie Bereiche
+	check(blocked(center, CENTER_FREE[ort], true).is_empty(), "Mitte frei (Radius %.0f)" % CENTER_FREE[ort])
+	var bad := []
+	for lane in get_nodes_in_group("bike_lanes"):
+		var len: float = lane.get("Length"); var w: float = lane.get("Width") + 40.0
+		var vertical: bool = abs(sin(lane.rotation)) > 0.5
+		var step := 60.0
+		var n := int(len / step)
+		for i in n:
+			var off := -len / 2 + (i + 0.5) * step
+			var p: Vector2 = lane.global_position + (Vector2(0, off) if vertical else Vector2(off, 0))
+			if bounds.has_point(p) and not blocked(p, w / 2, true).is_empty():
+				bad.append("Radweg %s bei %s" % [lane.name, p.round()]); break
+	for z in get_nodes_in_group("slow_zones"):
+		if z.get_script().resource_path.ends_with("Sprinkler.cs"):
+			for c in blocked(z.global_position, z.get("Radius"), true):
+				if c.get_parent() != z: bad.append("Sprenger %s: %s" % [z.name, c.name])
+	for n in get_nodes_in_group("chests") + get_nodes_in_group("item_spawn_points"):
+		var hits := blocked(n.global_position, 80.0, true)
+		if not hits.is_empty(): bad.append("%s: %s" % [n.name, hits[0].name])
+	check(bad.is_empty(), "Radwege, Sprenger, Kisten und Item-Punkte frei %s" % str(bad))
+
+	# 3. Flood-Fill mit Spielerradius ab der Mitte
+	var cell := 40.0
+	var cols := int(bounds.size.x / cell)
+	var rows := int(bounds.size.y / cell)
+	var free := {}
+	for x in cols:
+		for y in rows:
+			var p := bounds.position + Vector2(x + 0.5, y + 0.5) * cell
+			if blocked(p, 28.0, false).is_empty(): free[Vector2i(x, y)] = true
+	var start := Vector2i(cols / 2, rows / 2)
+	var seen := {start: true}
+	var queue := [start]
+	while not queue.is_empty():
+		var c: Vector2i = queue.pop_back()
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			if free.has(c + d) and not seen.has(c + d):
+				seen[c + d] = true
+				queue.append(c + d)
+	var dead := 0
+	var dead_ex := []
+	for k in seen.keys():
+		var nb := 0
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			if free.has(k + d): nb += 1
+		if nb <= 1:
+			dead += 1
+			if dead_ex.size() < 3: dead_ex.append(str((bounds.position + (Vector2(k) + Vector2(0.5, 0.5)) * cell).round()))
+	var pct := 100.0 * free.size() / (cols * rows)
+	print("[FLAECHE] %s: begehbar %.0f %% (%d Felder), erreichbar %d" % [ort, pct, free.size(), seen.size()])
+	check(free.size() == seen.size(), "Keine abgeschlossenen Flächen (%d unerreichbar)" % (free.size() - seen.size()))
+	check(dead == 0, "Keine engen Sackgassen (%d Felder mit nur einem Ausgang) %s" % [dead, ", ".join(dead_ex)])
+	check(pct >= 75.0, "Genug Platz zum Ausweichen (%.0f %% begehbar, mindestens 75 %%)" % pct)
+	return finish()

@@ -47,12 +47,12 @@ SizeInTiles = Vector2i(2, 1)
 Color = Color(0.55, 0.42, 0.3, 1)
 
 [node name="Tisch6" parent="." instance=ExtResource("2_obst")]
-position = Vector2(-1300, 0)
+position = Vector2(-650, 0)
 SizeInTiles = Vector2i(2, 1)
 Color = Color(0.55, 0.42, 0.3, 1)
 
 [node name="Tisch7" parent="." instance=ExtResource("2_obst")]
-position = Vector2(1300, 0)
+position = Vector2(650, 0)
 SizeInTiles = Vector2i(2, 1)
 Color = Color(0.55, 0.42, 0.3, 1)
 
@@ -71,3 +71,52 @@ script = ExtResource("91_items")
 [node name="ItemPunkt3" type="Node2D" parent="."]
 position = Vector2(1350, -950)
 script = ExtResource("91_items")
+
+[node name="Tisch8" parent="." instance=ExtResource("2_obst")]
+position = Vector2(-450, -1100)
+SizeInTiles = Vector2i(2, 1)
+Color = Color(0.55, 0.42, 0.3, 1)
+
+[node name="Tisch9" parent="." instance=ExtResource("2_obst")]
+position = Vector2(450, -1100)
+SizeInTiles = Vector2i(2, 1)
+Color = Color(0.55, 0.42, 0.3, 1)
+
+[node name="Tisch10" parent="." instance=ExtResource("2_obst")]
+position = Vector2(-1250, -350)
+SizeInTiles = Vector2i(2, 1)
+Color = Color(0.55, 0.42, 0.3, 1)
+
+[node name="Tisch11" parent="." instance=ExtResource("2_obst")]
+position = Vector2(1250, 350)
+SizeInTiles = Vector2i(2, 1)
+Color = Color(0.55, 0.42, 0.3, 1)
+
+[node name="Salatbar" parent="." instance=ExtResource("2_obst")]
+position = Vector2(0, -650)
+SizeInTiles = Vector2i(3, 1)
+Color = Color(0.45, 0.7, 0.35, 1)
+
+[node name="Pflanze1" parent="." instance=ExtResource("2_obst")]
+position = Vector2(-600, -400)
+SizeInTiles = Vector2i(1, 1)
+Round = true
+Color = Color(0.25, 0.55, 0.3, 1)
+
+[node name="Pflanze2" parent="." instance=ExtResource("2_obst")]
+position = Vector2(600, 400)
+SizeInTiles = Vector2i(1, 1)
+Round = true
+Color = Color(0.25, 0.55, 0.3, 1)
+
+[node name="Pflanze3" parent="." instance=ExtResource("2_obst")]
+position = Vector2(-1300, 950)
+SizeInTiles = Vector2i(1, 1)
+Round = true
+Color = Color(0.25, 0.55, 0.3, 1)
+
+[node name="Pflanze4" parent="." instance=ExtResource("2_obst")]
+position = Vector2(1300, -500)
+SizeInTiles = Vector2i(1, 1)
+Round = true
+Color = Color(0.25, 0.55, 0.3, 1)

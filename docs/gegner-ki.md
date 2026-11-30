@@ -1427,3 +1427,63 @@ Hausaufgaben-Stapel ab 5 und nochmal ab 9, Trittbrettfahrer ab 6.
 - **Philipp:** Ohne `AddXp`, `Heal` und `RestoreShield` haben Kisten und Loot keine Wirkung.
 - **Tim:** neue Ereignisse `kiste_voll` und `item_erscheint`.
 - **Fabian:** Grafik für Item-Punkte (heute ein weißer Kreis), Kisten und Loot.
+
+## 34. Hindernisse im mittleren Bereich und Flächen-Test
+
+**Datum:** 30.11.2026
+**Dateien:** `scripts/level/Obstacle.cs`, alle fünf `scenes/level/arena_*.tscn`,
+`tests/headless/level_test.gd`, `tests/headless/run_tests.sh`
+
+### Umsetzung
+- **Prinzip:** Jede Map hat eine **freie Mitte** (Startpunkt, Bosse, Sturmangriff), einen **Mittelring**,
+  in dem man sich tatsächlich bewegt, und den **Rand**. Die neuen Hindernisse stehen im Mittelring.
+- `Obstacle` hat die neue Option **`Round`**: Kreis mit Kreis-Kollision, Durchmesser = kleinere Seite.
+  Kleine Hindernisse entstehen über `TileSize` (Laternen 32 px, Mülleimer 40 px, Infosäulen 48 px).
+- Alle Positionen wurden vorab mit einem Planungsskript gegen feste Regeln geprüft:
+  - mindestens **170 px** Lücke zwischen Hindernissen (größte normale Gegner plus Rand),
+    im Hörsaal **240 px** (Professor, Durchmesser 224),
+  - zur Wand **bündig oder mindestens 170 px** (keine Schlitze),
+  - freie Mitte, Radwege (+60 px), Sprengerkreise (+40 px), Kisten und Item-Punkte (80 px), vor Theke und Automat.
+
+| Ort | Neu (Mittelring) | Verschoben | freie Mitte |
+|---|---|---|---|
+| Gänge | 2 Bänke, 2 Pflanzen, 2 Infosäulen | Mülleimer 3 von (300, −300) nach (300, −450) | 400 |
+| Outdoor-Campus | Brunnen (Ø 256) mit 3 Bänken bei (0, −750), 2 Pavillons (4 × 3), 4 Hecken (5 × 1), 12 Bäume (Ø 128, in 2er-Gruppen), 3 Fahrradständer neben den Radwegen, 5 Laternen, 4 Mülleimer (34) | – | 450 |
+| Bibliothek | 4 freistehende Regalreihen (1 × 3), 2 Lesetische in der Ruhezone, 2 Lerninseln (2 × 2), Kopierer, Globus (10) | 4 Wandregale (links 3, rechts 2 und 3, oben 2) entfernt, dafür die freistehenden Reihen | 450 |
+| Mensa | 4 Tische, Salatbar (3 × 1), 4 Pflanzen (9) | Tisch 6 und 7 von (±1300, 0) nach (±650, 0) | 500 |
+| Hörsaal | 4 Säulen (Ø 128) bei (±1200, ±550), Rednerpult vor der Tafel (5) | – | 750 |
+
+### Designentscheidungen
+- **Einzelne Hindernisse und lockere Gruppen statt Wänden:** Die Gegner haben keine Wegfindung. An einzelnen,
+  konvexen Hindernissen rutschen sie entlang. U-Formen oder enge Spalten würden sie festhalten.
+- **Campus:** Brunnen-Platz nördlich des Starts als Treffpunkt, Pavillons als große Deckungsinseln,
+  versetzte Hecken und Baumgruppen brechen das Im-Kreis-Laufen auf. Fahrradständer stehen neben den Radwegen.
+- **Bibliothek:** Regalreihen gehören in die Mitte des Raums, nicht nur an die Wand. Die Lesetische geben der Ruhezone einen Sinn.
+- **Mensa und Hörsaal:** Die Mitte bleibt für den Sturmangriff (Woche 10) und die Bosse frei.
+  Die Säulen im Hörsaal sind Deckung gegen Geschosse, weit weg von der Mitte.
+- **Farben als Platzhalter** je Art (Baum dunkelgrün, Hecke grün, Brunnen hellblau, Pavillon beige, Bank und Tisch braun …).
+  Fabian kann sie später durch Grafik ersetzen.
+
+### Test
+- Neuer Test **`flaeche <ort>`** für alle 5 Orte, alle bestanden:
+  - alle Hindernisse in der Arena,
+  - Mitte frei,
+  - Radwege, Sprengerkreise, Kisten und Item-Punkte frei,
+  - **Flood-Fill** mit Spielerradius (28) im 40-px-Raster ab der Mitte: 0 unerreichbare Felder, 0 Sackgassen-Felder,
+  - mindestens 75 % begehbar. Ergebnis: Gänge 83 %, Campus 93 %, Bibliothek 91 %, Mensa 95 %, Hörsaal 94 %.
+- Spawn-Stresstest, Items-Test und komplette Suite grün (28 Prüf-Läufe, 148 Prüfungen, 8 Dauerläufe ohne `ERROR`).
+- **Test-Infrastruktur:**
+  - `run_tests.sh` nutzt während der Tests einen neutralen Spielstand (keine Upgrades), damit die Ergebnisse nicht
+    vom eigenen Fortschritt abhängen. Der echte Spielstand wird danach wiederhergestellt.
+  - Das Testskript räumt die Szene vor dem Beenden ab. Seitdem treten die Leck- und Abbruch-Meldungen beim
+    Beenden (Abschnitt 24 und 30) nicht mehr auf.
+
+### Probleme & Lösungen
+- Das Planungsskript fand 4 zu kleine Abstände auf dem Campus (Hecke 4 zu Fahrradständer und Laterne,
+  Mülleimer zu Bank und Baum). → Positionen vor dem Einbauen verschoben.
+- Der Flächen-Test fand, dass der alte Mülleimer 3 in den Gängen (Abschnitt 12) 8 px in die freie Mitte ragte. → Nach außen verschoben.
+- Die alten Tests erwarteten 7 Tische in der Mensa. → Auf 11 angepasst.
+
+### Offene Punkte
+- Ob Gegner hinter den neuen Hindernissen hängen bleiben, prüft Abschnitt 35.
+- **Fabian:** Grafiken für alle neuen Hindernisse (Platzhalterfarben siehe oben).

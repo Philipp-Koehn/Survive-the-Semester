@@ -6,6 +6,7 @@
 
 [ext_resource type="Script" path="res://scripts/level/LootChest.cs" id="90_chest"]
 [ext_resource type="Script" path="res://scripts/level/ItemSpawnPoint.cs" id="91_items"]
+[ext_resource type="PackedScene" uid="uid://cmor6jsjgquji" path="res://scenes/level/obstacle.tscn" id="2_obst"]
 [node name="ArenaCampus" unique_id=1636446072 instance=ExtResource("1_40mdb")]
 ArenaSize = Vector2i(5000, 5000)
 ColorA = Color(0.24705882, 0.41960785, 0.22745098, 1)
@@ -63,3 +64,200 @@ script = ExtResource("91_items")
 [node name="ItemPunkt4" type="Node2D" parent="."]
 position = Vector2(600, 2050)
 script = ExtResource("91_items")
+
+[node name="Brunnen" parent="." instance=ExtResource("2_obst")]
+position = Vector2(0, -750)
+SizeInTiles = Vector2i(4, 4)
+Round = true
+Color = Color(0.55, 0.7, 0.85, 1)
+
+[node name="BankBrunnenL" parent="." instance=ExtResource("2_obst")]
+position = Vector2(-330, -750)
+SizeInTiles = Vector2i(1, 2)
+Color = Color(0.55, 0.4, 0.25, 1)
+
+[node name="BankBrunnenR" parent="." instance=ExtResource("2_obst")]
+position = Vector2(330, -750)
+SizeInTiles = Vector2i(1, 2)
+Color = Color(0.55, 0.4, 0.25, 1)
+
+[node name="BankBrunnenO" parent="." instance=ExtResource("2_obst")]
+position = Vector2(0, -1080)
+SizeInTiles = Vector2i(2, 1)
+Color = Color(0.55, 0.4, 0.25, 1)
+
+[node name="Pavillon1" parent="." instance=ExtResource("2_obst")]
+position = Vector2(-1700, 100)
+SizeInTiles = Vector2i(4, 3)
+Color = Color(0.7, 0.65, 0.55, 1)
+
+[node name="Pavillon2" parent="." instance=ExtResource("2_obst")]
+position = Vector2(900, 1350)
+SizeInTiles = Vector2i(4, 3)
+Color = Color(0.7, 0.65, 0.55, 1)
+
+[node name="Hecke1" parent="." instance=ExtResource("2_obst")]
+position = Vector2(-900, 700)
+SizeInTiles = Vector2i(5, 1)
+Color = Color(0.18, 0.38, 0.18, 1)
+
+[node name="Hecke2" parent="." instance=ExtResource("2_obst")]
+position = Vector2(-1500, 1100)
+SizeInTiles = Vector2i(5, 1)
+Color = Color(0.18, 0.38, 0.18, 1)
+
+[node name="Hecke3" parent="." instance=ExtResource("2_obst")]
+position = Vector2(1200, -700)
+SizeInTiles = Vector2i(5, 1)
+Color = Color(0.18, 0.38, 0.18, 1)
+
+[node name="Hecke4" parent="." instance=ExtResource("2_obst")]
+position = Vector2(650, -1050)
+SizeInTiles = Vector2i(1, 5)
+Color = Color(0.18, 0.38, 0.18, 1)
+
+[node name="Baum1" parent="." instance=ExtResource("2_obst")]
+position = Vector2(-1950, -1150)
+SizeInTiles = Vector2i(2, 2)
+Round = true
+Color = Color(0.2, 0.45, 0.2, 1)
+
+[node name="Baum2" parent="." instance=ExtResource("2_obst")]
+position = Vector2(-1650, -1150)
+SizeInTiles = Vector2i(2, 2)
+Round = true
+Color = Color(0.2, 0.45, 0.2, 1)
+
+[node name="Baum3" parent="." instance=ExtResource("2_obst")]
+position = Vector2(1650, -1150)
+SizeInTiles = Vector2i(2, 2)
+Round = true
+Color = Color(0.2, 0.45, 0.2, 1)
+
+[node name="Baum4" parent="." instance=ExtResource("2_obst")]
+position = Vector2(1350, -1250)
+SizeInTiles = Vector2i(2, 2)
+Round = true
+Color = Color(0.2, 0.45, 0.2, 1)
+
+[node name="Baum5" parent="." instance=ExtResource("2_obst")]
+position = Vector2(-1900, 1500)
+SizeInTiles = Vector2i(2, 2)
+Round = true
+Color = Color(0.2, 0.45, 0.2, 1)
+
+[node name="Baum6" parent="." instance=ExtResource("2_obst")]
+position = Vector2(-1600, 1700)
+SizeInTiles = Vector2i(2, 2)
+Round = true
+Color = Color(0.2, 0.45, 0.2, 1)
+
+[node name="Baum7" parent="." instance=ExtResource("2_obst")]
+position = Vector2(1500, 1900)
+SizeInTiles = Vector2i(2, 2)
+Round = true
+Color = Color(0.2, 0.45, 0.2, 1)
+
+[node name="Baum8" parent="." instance=ExtResource("2_obst")]
+position = Vector2(1200, 2150)
+SizeInTiles = Vector2i(2, 2)
+Round = true
+Color = Color(0.2, 0.45, 0.2, 1)
+
+[node name="Baum9" parent="." instance=ExtResource("2_obst")]
+position = Vector2(-1100, -300)
+SizeInTiles = Vector2i(2, 2)
+Round = true
+Color = Color(0.2, 0.45, 0.2, 1)
+
+[node name="Baum10" parent="." instance=ExtResource("2_obst")]
+position = Vector2(-800, -150)
+SizeInTiles = Vector2i(2, 2)
+Round = true
+Color = Color(0.2, 0.45, 0.2, 1)
+
+[node name="Baum11" parent="." instance=ExtResource("2_obst")]
+position = Vector2(1600, 300)
+SizeInTiles = Vector2i(2, 2)
+Round = true
+Color = Color(0.2, 0.45, 0.2, 1)
+
+[node name="Baum12" parent="." instance=ExtResource("2_obst")]
+position = Vector2(2200, 900)
+SizeInTiles = Vector2i(2, 2)
+Round = true
+Color = Color(0.2, 0.45, 0.2, 1)
+
+[node name="Fahrradstaender1" parent="." instance=ExtResource("2_obst")]
+position = Vector2(-300, -1500)
+SizeInTiles = Vector2i(3, 1)
+Color = Color(0.5, 0.5, 0.55, 1)
+
+[node name="Fahrradstaender2" parent="." instance=ExtResource("2_obst")]
+position = Vector2(800, -1500)
+SizeInTiles = Vector2i(3, 1)
+Color = Color(0.5, 0.5, 0.55, 1)
+
+[node name="Fahrradstaender3" parent="." instance=ExtResource("2_obst")]
+position = Vector2(1700, 1250)
+SizeInTiles = Vector2i(1, 3)
+Color = Color(0.5, 0.5, 0.55, 1)
+
+[node name="Laterne1" parent="." instance=ExtResource("2_obst")]
+position = Vector2(-450, -1150)
+SizeInTiles = Vector2i(1, 1)
+TileSize = 32
+Round = true
+Color = Color(0.25, 0.25, 0.3, 1)
+
+[node name="Laterne2" parent="." instance=ExtResource("2_obst")]
+position = Vector2(380, -1200)
+SizeInTiles = Vector2i(1, 1)
+TileSize = 32
+Round = true
+Color = Color(0.25, 0.25, 0.3, 1)
+
+[node name="Laterne3" parent="." instance=ExtResource("2_obst")]
+position = Vector2(-1300, 450)
+SizeInTiles = Vector2i(1, 1)
+TileSize = 32
+Round = true
+Color = Color(0.25, 0.25, 0.3, 1)
+
+[node name="Laterne4" parent="." instance=ExtResource("2_obst")]
+position = Vector2(950, 420)
+SizeInTiles = Vector2i(1, 1)
+TileSize = 32
+Round = true
+Color = Color(0.25, 0.25, 0.3, 1)
+
+[node name="Laterne5" parent="." instance=ExtResource("2_obst")]
+position = Vector2(300, 1650)
+SizeInTiles = Vector2i(1, 1)
+TileSize = 32
+Round = true
+Color = Color(0.25, 0.25, 0.3, 1)
+
+[node name="Muell1" parent="." instance=ExtResource("2_obst")]
+position = Vector2(200, -1380)
+SizeInTiles = Vector2i(1, 1)
+TileSize = 40
+Color = Color(0.23, 0.23, 0.23, 1)
+
+[node name="Muell2" parent="." instance=ExtResource("2_obst")]
+position = Vector2(-1500, -450)
+SizeInTiles = Vector2i(1, 1)
+TileSize = 40
+Color = Color(0.23, 0.23, 0.23, 1)
+
+[node name="Muell3" parent="." instance=ExtResource("2_obst")]
+position = Vector2(1250, -950)
+SizeInTiles = Vector2i(1, 1)
+TileSize = 40
+Color = Color(0.23, 0.23, 0.23, 1)
+
+[node name="Muell4" parent="." instance=ExtResource("2_obst")]
+position = Vector2(-250, 1800)
+SizeInTiles = Vector2i(1, 1)
+TileSize = 40
+Color = Color(0.23, 0.23, 0.23, 1)
