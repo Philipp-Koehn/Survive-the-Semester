@@ -1,15 +1,8 @@
 using Godot;
 using System.Collections.Generic;
 
-// SoundManager (Tim) – als Autoload mit dem Namen "SoundManager" eingetragen.
-//
-// Läuft automatisch, ohne Code von anderen:
-//   - Hover- und Klick-Sound bei jedem Button im Spiel
-//   - Musik je nach Szene (siehe "WELCHE MUSIK IN WELCHER SZENE")
-//   - Spiel-Ereignisse (siehe "AUTOMATISCHE SPIEL-SOUNDS")
-//
-// Von überall im Code benutzbar (kein Import nötig):
-//   SoundManager.Play("kaffee");
+
+
 public partial class SoundManager : Node
 {
 	// ===== LAUTSTÄRKE (in dB) =====
@@ -21,13 +14,13 @@ public partial class SoundManager : Node
 	// ==============================
 
 	// ===== AUTOMATISCHE SPIEL-SOUNDS =====
-	// Diese Namen spielen von allein, sobald du sie unten bei "Eintragen" einträgst:
+	// Hier sind die Sounds die immer automatisch abgespielt wwerden 
 	//   "gegner_tot"          – ein normaler Gegner stirbt
 	//   "boss_kommt"          – ein Prüfungs-Boss erscheint (auch die Endklausur)
 	//   "boss_tot"            – ein Boss wird besiegt (Prüfung bestanden)
 	//   "woche_neu"           – eine neue Semesterwoche beginnt
 	//   "semester_geschafft"  – alle Wochen überlebt
-	// Solange ein Name nicht eingetragen ist, passiert dort einfach nichts.
+	// Sobald die hier nicht stehen , wird es nicht abgespielt werden automatisch
 	// ======================================
 
 	// Gleicher Sound höchstens alle so viele Millisekunden
@@ -52,31 +45,39 @@ public partial class SoundManager : Node
 		// ===== HIER TRÄGST DU ALLE SOUNDS EIN =====
 		// Links der Name (frei wählbar), rechts der Pfad zur Datei.
 		// Pfad bekommst du in Godot: Rechtsklick auf die Datei → "Pfad kopieren"
+
+		//-------------------Hauptmenu Sounds-------------------
 		Eintragen("hover", "res://assets/sounds/ui/hover.ogg");
 		Eintragen("klick", "res://assets/sounds/ui/click.ogg");
+		
+		//-------------------Arena Sounds-------------------
 		Eintragen("menu_musik", "res://assets/sounds/music/menu.mp3");
-		// Eintragen("kaffee", "res://assets/sounds/weapons/kaffee.ogg");
-		// Eintragen("gegner_tot", "res://assets/sounds/enemies/gegner_tot.ogg");
-		// Eintragen("spiel_musik", "res://assets/sounds/music/spiel.ogg");
 
+		//-------------------Spieler und Waffen Sounds-------------------
+		// Eintragen("kaffee", "res://assets/sounds/weapons/kaffee.ogg");
+		// Eintragen("schaden", "res://assets/sounds/player/schaden.ogg");
+		
+		//-----------------Gegner Sounds-----------------
 		// Gegner (spielen automatisch)
+		Eintragen("gegner_tot", "res://assets/sounds/enemies/gegner_tot.wav");
 		// Eintragen("boss_kommt", "res://assets/sounds/enemies/boss_kommt.ogg");
 		// Eintragen("boss_tot", "res://assets/sounds/enemies/boss_tot.ogg");
 
+		//-----------------Semester und Neu Runde Sounds-----------------
 		// Semester (spielen automatisch)
 		// Eintragen("woche_neu", "res://assets/sounds/music/woche_neu.ogg");
 		// Eintragen("semester_geschafft", "res://assets/sounds/music/semester_geschafft.ogg");
 
+		//-----------------Neben bei Sounds-----------------
 		// Spieler (Philipp ruft sie in seinem Code mit SoundManager.Play("...") auf)
-		// Eintragen("schaden", "res://assets/sounds/player/schaden.ogg");
 		// Eintragen("xp", "res://assets/sounds/player/xp.ogg");
 		// Eintragen("level_up", "res://assets/sounds/player/level_up.ogg");
 		// ==========================================
 
+
 		// ===== WELCHE MUSIK IN WELCHER SZENE =====
-		// Links der Name der Szene (Dateiname ohne .tscn, egal in welchem Ordner),
-		// rechts der Name der Musik von oben.
-		// Szenen, die hier nicht stehen, haben keine Musik (Musik stoppt automatisch).
+		// Hier kommt alles wo Musik laufen soll im Hintergrund wenn man spielt
+				// Szenen, die hier nicht stehen, haben keine Musik (Musik stoppt automatisch).
 		MusikFuerSzene("sound_test", "menu_musik");
 		// MusikFuerSzene("hauptmenue", "menu_musik");   // Fabians Menü
 		// MusikFuerSzene("main", "spiel_musik");        // das eigentliche Spiel
