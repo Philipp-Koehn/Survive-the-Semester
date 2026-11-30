@@ -53,19 +53,19 @@ public partial class Boss : Enemy
 		int count = Mathf.Min(MinionsPerSummon, MaxMinionsAlive - _minions.Count);
 		if (count <= 0) return;
 
-		var arena = GetTree().GetFirstNodeInGroup("arena") as ArenaFloor;
-
 		for (int i = 0; i < count; i++)
 		{
 			var minion = MinionScene.Instantiate<Node2D>();
-			GetParent().AddChild(minion);
-			_minions.Add(minion);
 
-			// gleichmäßig im Kreis um den Boss verteilen
+			// gleichmäßig im Kreis um den Boss verteilen, aber nur dort, wo der ganze Helfer frei steht
+			// (nicht hinter der Wand, nicht in Hindernissen oder Nebenräumen)
 			float angle = Mathf.Tau * i / MinionsPerSummon;
 			Vector2 pos = GlobalPosition + Vector2.FromAngle(angle) * SummonRadius;
-			// nicht hinter der Wand entstehen lassen
-			minion.GlobalPosition = arena == null ? pos : arena.ClampInside(pos, 60f);
+			pos = SpawnPlacement.FindFreeNear(GetTree(), pos, SpawnPlacement.BodyRadius(minion));
+
+			GetParent().AddChild(minion);
+			_minions.Add(minion);
+			minion.GlobalPosition = pos;
 		}
 	}
 

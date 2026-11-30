@@ -2,6 +2,8 @@
 
 ## 1. Basis-Gegner und Verfolgungs-KI
 
+> **Hinweis (30.11.2026):** Teilweise veraltet. Der Test-Spieler (`test_player.tscn`, `TestPlayer.cs`) wurde entfernt, siehe Abschnitt 10. Die Bewegung der Gegner ist inzwischen erweiterbar, siehe Abschnitt 13.
+
 **Datum:** 28.10.2026
 **Dateien:** `scenes/enemies/enemy.tscn`, `scripts/enemies/Enemy.cs`,
 `scenes/test/test_player.tscn`, `scripts/test/TestPlayer.cs`
@@ -41,6 +43,8 @@
   Das ist gewollt: Tod und Game Over gehören zum echten Spieler (Philipp).
 
 ## 2. Gegner-Spawner
+
+> **Hinweis (30.11.2026):** Teilweise veraltet. Den Test-Spieler gibt es nicht mehr (Abschnitt 10). Die Spawn-Position wird heute anders gesucht, siehe Abschnitt 30.
 
 **Datum:** 28.10.2026
 **Dateien:** `scripts/enemies/EnemySpawner.cs`, `main.tscn`,
@@ -82,6 +86,8 @@
   Steuerung funktioniert. Wird durch den Arena-Boden (Leveldesign) gelöst.
 
 ## 3. Platzhalter-Boden der Arena (Leveldesign)
+
+> **Hinweis (30.11.2026):** Der offene Punkt „Rand nur optisch“ ist erledigt, siehe Abschnitt 9 (Wände). Die Arena ist eine eigene Szene je Ort, siehe Abschnitt 11.
 
 **Datum:** 28.10.2026
 **Dateien:** `scripts/level/ArenaFloor.cs`, `main.tscn`
@@ -203,6 +209,8 @@
 
 ## 6. Gegner besiegen: Died-Signal und Test-Angriff
 
+> **Hinweis (30.11.2026):** Der Test-Angriff auf der Leertaste ist mit dem Test-Spieler entfernt, siehe Abschnitt 10. Das `Died`-Signal gilt weiterhin.
+
 **Datum:** 28.10.2026
 **Dateien:** `scripts/enemies/Enemy.cs`, `scripts/test/TestPlayer.cs`
 
@@ -226,6 +234,8 @@
 - Deadline stirbt nach 1 Treffer, Standard-Gegner nach 2, Hausaufgaben-Stapel nach 8.
 
 ## 7. Prüfungs-Boss „Zwischenprüfung“
+
+> **Hinweis (30.11.2026):** Teilweise veraltet. Die Zwischenprüfung heißt „Zwischenprüfung Mathe“, hat 500 HP und kommt in Woche 5, nicht in Woche 7. Die Endklausur gibt es nicht mehr. Siehe Abschnitte 17 und 20.
 
 **Datum:** 28.10.2026
 **Dateien:** `scripts/enemies/Boss.cs`, `scenes/enemies/midterm_exam.tscn`
@@ -267,6 +277,8 @@
   Siehe Abschnitte 17 und 20.
 
 ## 8. Bosse im Semesterablauf
+
+> **Hinweis (30.11.2026):** Veraltet. `MidtermWeek`, `MidtermBoss`, `FinalBoss` und die Endklausur (`final_exam.tscn`) gibt es nicht mehr. Der aktuelle Ablauf steht in Abschnitt 20: Zwischenprüfungen in Woche 5 und 10, nach Woche 14 die Prüfungsphase mit Klausur Mathe 1, Klausur Programmieren und dem Endboss (Abschnitte 18 und 19).
 
 **Datum:** 11.11.2026
 **Dateien:** `scripts/enemies/WaveManager.cs`, `scripts/enemies/EnemySpawner.cs`,
@@ -320,6 +332,8 @@
 
 ## 9. Arena-Begrenzung (Leveldesign)
 
+> **Hinweis (30.11.2026):** Die beschriebene Spawn-Suche (10 Punkte, sonst in die Arena schieben) ist veraltet, siehe Abschnitt 30. Wände und `IsInside`/`ClampInside` gelten weiterhin.
+
 **Datum:** 11.11.2026
 **Dateien:** `scripts/level/ArenaFloor.cs`, `scripts/enemies/EnemySpawner.cs`
 
@@ -367,6 +381,8 @@
 
 ## 11. Orte im Semester (Leveldesign)
 
+> **Hinweis (30.11.2026):** Im Test unten ist „Zwischenprüfung in Woche 7 in der Bibliothek“ veraltet. Heute: Woche 5 auf dem Campus und Woche 10 in der Mensa, siehe Abschnitt 20. Die Elemente der Orte stehen in den Abschnitten 23 und 25 bis 29.
+
 **Datum:** 16.11.2026
 **Dateien:** `scenes/level/arena.tscn`, `scenes/level/arena_gaenge.tscn`,
 `arena_campus.tscn`, `arena_bibliothek.tscn`, `arena_mensa.tscn`, `arena_hoersaal.tscn`,
@@ -408,6 +424,8 @@
   XP des Spielers laufen über den Wechsel weiter. Danach auf 30 s zurückgestellt.
 
 ## 12. Hindernisse (Leveldesign)
+
+> **Hinweis (30.11.2026):** Die Punktabfrage (`IntersectPoint`) des Spawners ist veraltet. Heute wird der ganze Körper geprüft, siehe Abschnitt 30.
 
 **Datum:** 16.11.2026
 **Dateien:** `scripts/level/Obstacle.cs`, `scenes/level/obstacle.tscn`,
@@ -946,7 +964,8 @@ alle 14 Prüfungen bestanden:
 - Nach einem fertigen 180-s-Lauf brach Godot einmal beim Beenden ab
   („mutex lock failed“, nach der Ergebnisausgabe). Der Test war da schon vollständig. Das ist ein
   Problem beim Herunterfahren im Headless-Skriptmodus, kein Spielfehler. Im vollständigen Testlauf
-  danach (8 Dauerläufe und der Gänge-Test, 20.11.2026) trat es nicht mehr auf. Weiter beobachten.
+  danach (8 Dauerläufe und der Gänge-Test, 20.11.2026) trat es nicht mehr auf. Am 30.11.2026 trat es
+  erneut einmal auf (Dauerlauf Woche 6, wieder erst nach der Ergebnisausgabe), siehe Abschnitt 30.
 
 ## 25. Übersicht: Orte und ihre Elemente
 
@@ -1121,3 +1140,79 @@ Headless (`level_test.gd -- hoersaal`, Woche 12), 10 von 10 bestanden:
 - Je 40 Spawns vor einer Sitzreihe und vor der Tafel: keiner in einem Hindernis.
 - Dauerläufe Woche 12 und Prüfungsphase (15), je 60 s: keine Fehler, höchstens 50 Gegner
   und 250 Nodes. In der Prüfungsphase zeigte die Tafel die Warnung vor der Klausur Mathe 1.
+
+## 30. Spawns prüfen den ganzen Körper (Fix)
+
+**Datum:** 30.11.2026
+**Dateien:** `scripts/enemies/SpawnPlacement.cs` (neu), `scripts/enemies/EnemySpawner.cs`,
+`scripts/enemies/Boss.cs`, `scripts/enemies/WaveManager.cs`, `tests/headless/level_test.gd`,
+`tests/headless/run_tests.sh`
+
+### Problem (aus der Prüfung vom 30.11.2026)
+- Der Spawner prüfte nur den **Mittelpunkt** eines Gegners. Der Körper konnte deshalb in einem
+  Hindernis stecken: an Spinden in den Gängen, am Tisch bei (0, 1000) in der Mensa, und der Professor
+  (Radius 112) an den Sitzreihen im Hörsaal.
+- Die **Notlösung** nach 20 erfolglosen Versuchen (Spieler in einer Ecke oder im Seminarraum) schob den
+  Punkt nur in die Arena und prüfte sonst nichts. Dabei landete einmal ein Gegner mit dem Mittelpunkt
+  in einem Hindernis und einmal einer im Seminarraum.
+- **Boss-Helfer** (`Boss.SummonMinions`) wurden nur an die Arenawand geklemmt. Neben einer Sitzreihe
+  im Hörsaal lagen im Test alle 60 Helfer im Hindernis.
+- **Bosse beim Ortswechsel** wurden nur in die neue Arena geschoben. Ein Boss bei (900, 700) in der
+  Bibliothek stand danach mitten in einem Mensa-Tisch.
+
+### Umsetzung
+- Neuer Baustein **`SpawnPlacement`** (statisch):
+  - `BodyRadius(node)`: Radius aus der Kollisionsform (Kreis: Radius, Rechteck: halbe Diagonale).
+  - `IsFree(tree, pos, radius, wallMargin)`: Der Kreis liegt ganz in der Arena (plus Abstand zur Wand),
+    berührt keine `NoSpawnZone` und überlappt kein Hindernis (Group `"obstacles"`).
+  - `FindFreeNear(tree, pos, radius)`: sucht ab `pos` in Ringen nach außen die nächste freie Stelle.
+- Die Prüfung ist **rein geometrisch** über die Kollisionsformen der Hindernisse, nicht über die Physik.
+  Grund: Beim Ortswechsel entstehen die neue Arena und z. B. ein Boss im selben Frame. Die Physik kennt
+  die neuen Hindernisse zu diesem Zeitpunkt noch nicht (das hat der Test gezeigt).
+- **`EnemySpawner.SpawnScene`** bestimmt zuerst den Radius des Gegners. `FindSpawnPosition` prüft bei
+  allen 20 Versuchen den ganzen Körper (Mittelpunkt weiterhin mindestens 100 px von der Wand).
+  Die Notlösung schiebt den Punkt in die Arena und sucht von dort mit `FindFreeNear` die nächste freie
+  Stelle. Sie landet also nie in Hindernissen oder Sperrzonen. Die alte Punktabfrage `IsBlocked` ist entfernt.
+- **`Boss.SummonMinions`**: Jeder Helfer kommt an die nächste freie Stelle zu seinem Platz im Kreis.
+- **`WaveManager.ChangeLocation`**:
+  - Die alte Arena wird sofort aus dem Baum genommen (nicht nur zum Löschen vorgemerkt), damit ihre
+    Hindernisse die Platzierung in der neuen Arena nicht verfälschen.
+  - Bosse werden in die Arena geschoben und dann an die nächste freie Stelle gesetzt.
+  - Der Spieler kommt in die Mitte bzw. an die nächste freie Stelle.
+- Die Seminarraum-Wand, die 32 px in die Arenawand ragt, bleibt wie besprochen. Sie stört nicht:
+  Die Prüfung arbeitet mit der Arena-Begrenzung, und dort ist die Wand ohnehin.
+
+### Designentscheidungen
+- **Ein gemeinsamer Baustein** für Spawner, Helfer und Ortswechsel. Die Regeln für „frei“ stehen nur an einer Stelle.
+- **Nächste freie Stelle statt Abbruch:** Ein Spawn fällt nie aus. Bei Bossen wäre ein ausgefallener
+  Spawn ein übersprungener Boss.
+- **Kosten:** Die Prüfung läuft nur beim Spawnen, nicht jeden Frame. Pro Ort gibt es höchstens etwa
+  20 Hindernisse.
+
+### Test
+- Neue dauerhafte Tests in `level_test.gd`:
+  - `spawn <woche>` (Wochen 1, 5, 6, 9, 12): Spieler in der Mitte, in allen Ecken, an allen Kanten und
+    im Seminarraum. Je Ort 360–400 Standard-Gegner, 135–150 Stapel und 90 Spawns des größten Bosses dort.
+    Dazu ein Boss direkt neben einem Hindernis, der in 3,5 s 60 Helfer ruft (geprüft im Moment des Erscheinens).
+  - `ortswechsel`: Boss in der Bibliothek auf die spätere Tisch-Position (900, 700), Wechsel in die Mensa.
+  - Geprüft wird doppelt: geometrisch und über die Physik, ob der Körper ein Hindernis, eine Wand oder eine Sperrzone berührt.
+- **Gegenprobe mit dem alten Code:** Die Tests schlagen an.
+  - Gänge: 9 von 400 bzw. 7 von 150 Spawns überlappen, darunter Spawns im Seminarraum, dazu 13 von 60 Helfern.
+  - Mensa: 4, 3 und 3 Spawns, dazu 15 von 60 Helfern.
+  - Hörsaal: Professor 5 von 90, Helfer 60 von 60.
+  - Ortswechsel: Boss im Tisch.
+- **Mit dem Fix: 0 Überlappungen** in allen Fällen. Der Ortswechsel setzt den Boss frei.
+- Komplette Suite grün:
+  - Orte: Gänge 14/14, Campus 8/8, Bibliothek 9/9, Mensa 8/8, Hörsaal 10/10.
+  - 8 Dauerläufe ohne `ERROR`, höchstens 52 Gegner und 250 Nodes.
+
+### Probleme & Lösungen
+- Der erste Ortswechsel-Test fand den alten Fehler nicht. Er prüfte nur über die Physik, und die kannte
+  die gerade geladene Mensa noch nicht. → Geometrische Prüfung ergänzt, danach schlug die Gegenprobe an.
+- Der bekannte Abbruch beim Beenden („mutex lock failed“, Abschnitt 24) trat einmal wieder auf
+  (Dauerlauf Woche 6), erst nach der Ergebnisausgabe. Der Test war vollständig. Das ist kein Spielfehler,
+  sondern ein Problem beim Herunterfahren im Headless-Skriptmodus.
+
+### Offene Punkte
+- Liegt der Spieler direkt an einer Wand, kann die Notlösung einen Gegner näher als `SpawnDistance`
+  (700 px) setzen, weil sie die nächste freie Stelle nimmt. Das ist selten und war vorher genauso.

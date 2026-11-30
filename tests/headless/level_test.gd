@@ -4,12 +4,15 @@ extends SceneTree
 #   Godot --headless --path . -s res://tests/headless/level_test.gd -- soak <woche> <sekunden>
 #   Godot --headless --path . -s res://tests/headless/level_test.gd -- gaenge
 #   ... -- campus | bibliothek | mensa | hoersaal
+#   ... -- spawn <woche>      Spawn-Stresstest (ganzer Körper, Notlösung, Boss-Helfer)
+#   ... -- ortswechsel        Boss und Spieler beim Wechsel Bibliothek -> Mensa
 # Achtung: Läufe können über MetaProgress Credits in den lokalen Spielstand schreiben.
 # run_tests.sh sichert den Spielstand vorher und stellt ihn danach wieder her.
 
 var main: Node
 var player: Node2D
 var mode := ""
+var week := 1
 var t := 0.0
 var duration := 60.0
 var next_log := 0.0
@@ -30,7 +33,7 @@ var spawned := []
 func _initialize():
 	var args := OS.get_cmdline_user_args()
 	mode = args[0] if args.size() > 0 else "soak"
-	var week := int(args[1]) if args.size() > 1 else 1
+	week = int(args[1]) if args.size() > 1 else 1
 	if args.size() > 2:
 		duration = float(args[2])
 
@@ -38,7 +41,13 @@ func _initialize():
 	main = load("res://main.tscn").instantiate()
 	main.get_node("PlayerController/PlayerStats").set("MaxHealth", 1000000) # Test-Spieler stirbt nicht
 	var wm = main.get_node("WaveManager")
-	if LOCATION_WEEKS.has(mode):
+	if mode == "spawn":
+		wm.set("TestStartWeek", week)
+		wm.set("WeekDuration", 100000.0)
+	elif mode == "ortswechsel":
+		wm.set("TestStartWeek", 8)
+		wm.set("WeekDuration", 2.0)
+	elif LOCATION_WEEKS.has(mode):
 		wm.set("TestStartWeek", LOCATION_WEEKS[mode])
 		wm.set("WeekDuration", 100000.0)
 	else:
@@ -46,12 +55,14 @@ func _initialize():
 	root.add_child(main)
 	current_scene = main
 	player = main.get_node("PlayerController")
-	if LOCATION_WEEKS.has(mode):
+	if LOCATION_WEEKS.has(mode) or mode == "spawn" or mode == "ortswechsel":
 		main.get_node("EnemySpawner").process_mode = Node.PROCESS_MODE_DISABLED
 		player.get_node("WeaponInventory").process_mode = Node.PROCESS_MODE_DISABLED
 	print("[TEST] Modus ", mode, " Woche ", week, " Dauer ", duration)
 
 func _on_node_added(node: Node):
+	if watch_minions and node is CharacterBody2D and node.is_in_group("enemies") == false and not node.is_in_group("player"):
+		check_body_later.call_deferred(node, "Boss-Helfer")
 	if node.has_signal("Triggered") and not node.is_connected("Triggered", _on_triggered):
 		node.connect("Triggered", _on_triggered)
 	if mode == "gaenge" and node.get_class() == "StaticBody2D" and node.get("MinInterval") != null:
@@ -90,6 +101,8 @@ func _process(delta):
 		"bibliothek": return bibliothek_test()
 		"mensa": return mensa_test()
 		"hoersaal": return hoersaal_test()
+		"spawn": return spawn_test()
+		"ortswechsel": return location_change_test()
 	return soak_test()
 
 func soak_test() -> bool:
@@ -471,5 +484,135 @@ func hoersaal_test() -> bool:
 			if t < 22.5: return false
 			spawn_check(Vector2(-1200, 900), "Spieler vor einer Sitzreihe")
 			spawn_check(Vector2(0, -900), "Spieler vor der Tafel")
+			return finish()
+	return false
+
+# ---------------------------------------------------------------- Spawn-Stresstest
+
+var watch_minions := false
+var body_checks := 0
+var body_bad := 0
+var body_examples := []
+
+func body_radius(n: Node) -> float:
+	for c in n.get_children():
+		if c is CollisionShape2D and c.shape is CircleShape2D: return c.shape.radius
+	return 25.0
+
+# Unabhängige Prüfung über die Physik: berührt der Körper ein Hindernis, eine Wand, eine Sperrzone?
+func body_problem(pos: Vector2, r: float) -> String:
+	var arena = get_first_node_in_group("arena")
+	if not arena.call("IsInside", pos, r): return "an/hinter der Wand"
+	for z in get_nodes_in_group("no_spawn"):
+		var rect: Rect2 = z.get("GlobalRect")
+		if rect.grow(r).has_point(pos): return "in Sperrzone"
+	# 1. geometrisch über die Kollisionsformen (gilt auch im Frame, in dem eine Arena geladen wurde)
+	for o in get_nodes_in_group("obstacles"):
+		for c in o.get_children():
+			if not (c is CollisionShape2D) or c.disabled or c.shape == null: continue
+			if c.shape is RectangleShape2D:
+				var half: Vector2 = c.shape.size / 2
+				var closest := pos.clamp(c.global_position - half, c.global_position + half)
+				if closest.distance_to(pos) < r - 0.5: return "in Hindernis %s" % o.name
+			elif c.shape is CircleShape2D:
+				if c.global_position.distance_to(pos) < c.shape.radius + r - 0.5: return "in Hindernis %s" % o.name
+	# 2. zusätzlich über die Physik
+	var q := PhysicsShapeQueryParameters2D.new()
+	var shape := CircleShape2D.new(); shape.radius = r - 0.5
+	q.shape = shape
+	q.transform = Transform2D(0, pos)
+	for h in root.get_world_2d().direct_space_state.intersect_shape(q, 8):
+		if h["collider"].is_in_group("obstacles"): return "in Hindernis %s" % h["collider"].name
+	return ""
+
+func check_body_later(n: Node, label: String):
+	if not is_instance_valid(n) or not n.is_inside_tree(): return
+	body_checks += 1
+	var p := body_problem(n.global_position, body_radius(n))
+	if p != "":
+		body_bad += 1
+		if body_examples.size() < 3: body_examples.append("%s bei %s: %s" % [label, n.global_position.round(), p])
+
+func spawn_test() -> bool:
+	match step:
+		0:
+			if t < 0.6: return false
+			var arena = get_first_node_in_group("arena")
+			var bounds: Rect2 = arena.get("Bounds")
+			var c0 := bounds.get_center()
+			var hx := bounds.size.x / 2 - 90
+			var hy := bounds.size.y / 2 - 90
+			var spots := [c0, c0 + Vector2(-hx, -hy), c0 + Vector2(hx, -hy), c0 + Vector2(-hx, hy), c0 + Vector2(hx, hy),
+				c0 + Vector2(-hx, 0), c0 + Vector2(hx, 0), c0 + Vector2(0, -hy), c0 + Vector2(0, hy)]
+			if week == 1: spots.append(Vector2(-1850, 250)) # im Seminarraum
+			var tests := [["Standard-Gegner", "res://scenes/enemies/enemy.tscn", 40],
+				["Hausaufgaben-Stapel", "res://scenes/enemies/homework_stack.tscn", 15]]
+			match week:
+				5: tests.append(["Zwischenprüfung Mathe", "res://scenes/enemies/midterm_exam.tscn", 10])
+				9, 10: tests.append(["Zwischenprüfung Programmieren", "res://scenes/enemies/midterm_programming.tscn", 10])
+				12: tests.append(["Der Professor", "res://scenes/enemies/professor.tscn", 10])
+			var spawner = main.get_node("EnemySpawner")
+			for test in tests:
+				var scene = load(test[1])
+				var total := 0
+				var bad := 0
+				var ex := []
+				for sp in spots:
+					player.global_position = sp
+					for i in test[2]:
+						var e = spawner.call("SpawnScene", scene)
+						total += 1
+						var p := body_problem(e.global_position, body_radius(e))
+						if p != "":
+							bad += 1
+							if ex.size() < 3: ex.append("Spieler %s -> %s: %s" % [sp.round(), e.global_position.round(), p])
+						e.queue_free()
+				check(bad == 0, "%s: %d Spawns, Körper überlappt Hindernis/Wand/Sperrzone: %d %s" % [test[0], total, bad, ", ".join(ex)])
+			# Boss-Helfer: Boss direkt neben ein Hindernis stellen und schnell beschwören lassen
+			player.global_position = c0
+			var target: Node2D = null
+			for o in get_nodes_in_group("obstacles"):
+				if target == null or o.global_position.distance_to(c0) < target.global_position.distance_to(c0): target = o
+			var boss = load("res://scenes/enemies/midterm_programming.tscn").instantiate()
+			boss.set("SummonInterval", 0.3)
+			boss.set("MinionsPerSummon", 6)
+			boss.set("MaxMinionsAlive", 60)
+			boss.set("DashInterval", 0.0)
+			boss.set("Speed", 0.0)
+			main.add_child(boss)
+			boss.global_position = target.global_position + Vector2(0, 130) if target else c0
+			spawned.append(boss)
+			watch_minions = true
+			step = 1
+		1:
+			if t < 4.0: return false
+			watch_minions = false
+			check(body_checks >= 30 and body_bad == 0, "Boss-Helfer neben Hindernis: %d geprüft, im Hindernis/Wand/Sperrzone: %d %s" % [body_checks, body_bad, ", ".join(body_examples)])
+			return finish()
+	return false
+
+# ---------------------------------------------------------------- Ortswechsel
+
+var moved_boss: Node
+
+func location_change_test() -> bool:
+	match step:
+		0:
+			if t < 0.5: return false
+			# Boss in der Bibliothek genau dorthin stellen, wo in der Mensa ein Tisch steht (900, 700)
+			moved_boss = load("res://scenes/enemies/midterm_exam.tscn").instantiate()
+			moved_boss.set("Speed", 0.0)
+			moved_boss.set("MinionScene", null)
+			main.add_child(moved_boss)
+			moved_boss.global_position = Vector2(900, 700)
+			main.get_node("WaveManager").connect("LocationChanged", func(i, n):
+				check_body_later.call_deferred(moved_boss, "Boss nach Ortswechsel")
+				check_body_later.call_deferred(player, "Spieler nach Ortswechsel"))
+			step = 1
+		1:
+			if t < 3.5: return false
+			var loc = main.get_node("WaveManager").get("LocationNames")[main.get_node("WaveManager").get("CurrentLocation")]
+			check(loc == "Mensa", "Ortswechsel Bibliothek -> Mensa erfolgt (%s)" % loc)
+			check(body_checks == 2 and body_bad == 0, "Boss und Spieler nach dem Ortswechsel frei (%d geprüft, %d Probleme) %s" % [body_checks, body_bad, ", ".join(body_examples)])
 			return finish()
 	return false

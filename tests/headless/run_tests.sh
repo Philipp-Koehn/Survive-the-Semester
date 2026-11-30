@@ -2,7 +2,7 @@
 # Führt alle Headless-Tests aus. Sichert vorher den lokalen Spielstand (MetaProgress)
 # und stellt ihn danach wieder her, weil Testläufe Credits gutschreiben können.
 # Aufruf aus dem Projektordner: bash tests/headless/run_tests.sh [Ausgabeordner]
-# Nur einzelne Orte/Wochen: LOCATIONS="campus" WEEKS="3 5" bash tests/headless/run_tests.sh
+# Nur einzelne Orte/Wochen: LOCATIONS="campus" WEEKS="3 5" SPAWN_WEEKS="5" bash tests/headless/run_tests.sh
 GODOT="${GODOT:-/Applications/Godot_mono.app/Contents/MacOS/Godot}"
 OUT="${1:-/tmp/sts-tests}"
 SAVE="$HOME/Library/Application Support/Godot/app_userdata/Survive The Semester/meta_progress.json"
@@ -17,7 +17,11 @@ run() { "$GODOT" --headless --path . --quit-after 20000 -s res://tests/headless/
 # 10 Mensa + Zwischenprüfung, 12 Hörsaal, 15 Prüfungsphase
 LOCATIONS="${LOCATIONS:-gaenge campus bibliothek mensa hoersaal}"
 WEEKS="${WEEKS:-1 3 5 6 9 10 12 15}"
+SPAWN_WEEKS="${SPAWN_WEEKS:-1 5 6 9 12}"
 for l in $LOCATIONS; do run "$l" & done
+run ortswechsel &
+wait
+for w in $SPAWN_WEEKS; do run spawn "$w" & done
 wait
 n=0
 for w in $WEEKS; do

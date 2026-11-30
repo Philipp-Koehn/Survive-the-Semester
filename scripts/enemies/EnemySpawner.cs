@@ -2,7 +2,8 @@ using Godot;
 
 // Erzeugt in regelmäßigen Abständen Gegner auf einem Kreis um den Spieler,
 // außerhalb des sichtbaren Bereichs, aber immer innerhalb der Arena, nicht in Hindernissen
-// und nicht in Bereichen mit NoSpawnZone (z. B. Nebenräume).
+// und nicht in Bereichen mit NoSpawnZone (z. B. Nebenräume). Geprüft wird der ganze Körper
+// des Gegners (Radius seiner Kollisionsform), siehe SpawnPlacement.
 // Der Gegnertyp wird zufällig aus einer Liste gewählt.
 public partial class EnemySpawner : Node2D
 {
@@ -45,61 +46,44 @@ public partial class EnemySpawner : Node2D
 		SpawnScene(scene);
 	}
 
-	// Erzeugt einen Gegner der angegebenen Szene außerhalb des Bildschirms.
-	// Wird auch vom WaveManager für Bosse genutzt (ohne MaxEnemies-Grenze).
+	// Erzeugt einen Gegner der angegebenen Szene außerhalb des Bildschirms, an einer Stelle,
+	// an der sein ganzer Körper frei steht. Wird auch vom WaveManager für Bosse genutzt
+	// (ohne MaxEnemies-Grenze).
 	public Node2D SpawnScene(PackedScene scene)
 	{
 		if (scene == null || !EnsurePlayer()) return null;
 
 		var enemy = scene.Instantiate<Node2D>();
+		Vector2 pos = FindSpawnPosition(SpawnPlacement.BodyRadius(enemy));
 		GetParent().AddChild(enemy);
-		enemy.GlobalPosition = FindSpawnPosition();
+		enemy.GlobalPosition = pos;
 		return enemy;
 	}
 
-	// Sucht einen Punkt im Abstand SpawnDistance zum Spieler, der in der Arena liegt
-	// und nicht in einem Hindernis
-	private Vector2 FindSpawnPosition()
+	// Sucht einen Punkt im Abstand SpawnDistance zum Spieler, an dem der ganze Körper (radius)
+	// in der Arena liegt, mindestens WallMargin von der Wand, und kein Hindernis oder keine
+	// NoSpawnZone berührt. Findet sich so keiner (Spieler in einer Ecke oder im Nebenraum),
+	// wird ab einem in die Arena geschobenen Punkt die nächste freie Stelle gesucht.
+	private Vector2 FindSpawnPosition(float radius)
 	{
 		var arena = GetTree().GetFirstNodeInGroup("arena") as ArenaFloor;
-		const float margin = 100f; // Abstand zu den Wänden
+		const float wallDistance = 100f;                        // Mittelpunkt mindestens so weit von der Wand
+		float extraMargin = Mathf.Max(0f, wallDistance - radius); // zusätzlich zum Radius
 
 		for (int i = 0; i < 20; i++)
 		{
 			float angle = _rng.RandfRange(0f, Mathf.Tau);
 			Vector2 pos = _player.GlobalPosition + Vector2.FromAngle(angle) * SpawnDistance;
-			bool inArena = arena == null || arena.IsInside(pos, margin);
-			if (inArena && !IsBlocked(pos))
+			if (SpawnPlacement.IsFree(GetTree(), pos, radius, extraMargin))
 				return pos;
 		}
 
-		// Kein passender Punkt gefunden (Spieler steht in einer Ecke): in die Arena zurückschieben
+		// Notlösung: Punkt in die Arena schieben und von dort die nächste freie Stelle suchen
 		Vector2 fallback = _player.GlobalPosition
 						 + Vector2.FromAngle(_rng.RandfRange(0f, Mathf.Tau)) * SpawnDistance;
-		return arena == null ? fallback : arena.ClampInside(fallback, margin);
-	}
-
-	// Prüft, ob an dieser Stelle ein Hindernis steht oder Spawnen verboten ist (Nebenräume)
-	private bool IsBlocked(Vector2 pos)
-	{
-		foreach (Node node in GetTree().GetNodesInGroup("no_spawn"))
-		{
-			if (node is NoSpawnZone zone && zone.Contains(pos))
-				return true;
-		}
-
-		var query = new PhysicsPointQueryParameters2D
-		{
-			Position = pos,
-			CollideWithBodies = true,
-			CollideWithAreas = false
-		};
-		foreach (var hit in GetWorld2D().DirectSpaceState.IntersectPoint(query))
-		{
-			if (hit["collider"].As<Node>() is Node node && node.IsInGroup("obstacles"))
-				return true;
-		}
-		return false;
+		if (arena != null)
+			fallback = arena.ClampInside(fallback, radius + extraMargin);
+		return SpawnPlacement.FindFreeNear(GetTree(), fallback, radius, extraMargin);
 	}
 
 	// Sucht den Spieler, falls er noch nicht bekannt ist

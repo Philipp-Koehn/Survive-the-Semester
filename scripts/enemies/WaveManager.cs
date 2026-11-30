@@ -220,10 +220,11 @@ public partial class WaveManager : Node
 			return;
 		}
 
-		// Alte Arena entfernen (sofort aus der Group, damit der Spawner sie nicht mehr findet)
+		// Alte Arena sofort aus dem Baum nehmen: Ihre Hindernisse und Sperrzonen dürfen die
+		// Platzierung in der neuen Arena nicht mehr beeinflussen (QueueFree allein wirkt erst am Frame-Ende)
 		foreach (Node old in GetTree().GetNodesInGroup("arena"))
 		{
-			old.RemoveFromGroup("arena");
+			old.GetParent()?.RemoveChild(old);
 			old.QueueFree();
 		}
 
@@ -234,9 +235,9 @@ public partial class WaveManager : Node
 		parent.MoveChild(arena, 0);
 		arena.Position = Vector2.Zero;
 
-		// Spieler in die Mitte setzen
+		// Spieler in die Mitte setzen (bzw. die nächste freie Stelle, falls dort etwas steht)
 		if (GetTree().GetFirstNodeInGroup("player") is Node2D player)
-			player.GlobalPosition = arena.GlobalPosition;
+			player.GlobalPosition = SpawnPlacement.FindFreeNear(GetTree(), arena.GlobalPosition, SpawnPlacement.BodyRadius(player));
 
 		// Geschosse und Bodenangriffe der Bosse entfernen
 		foreach (Node attack in GetTree().GetNodesInGroup("enemy_attacks"))
@@ -246,7 +247,12 @@ public partial class WaveManager : Node
 		foreach (Node node in GetTree().GetNodesInGroup("enemies"))
 		{
 			if (node.IsInGroup("bosses") && node is Node2D boss)
-				boss.GlobalPosition = arena.ClampInside(boss.GlobalPosition, 150f);
+			{
+				// in die Arena schieben, dann eine Stelle suchen, an der der ganze Boss frei steht
+				float radius = SpawnPlacement.BodyRadius(boss);
+				Vector2 inside = arena.ClampInside(boss.GlobalPosition, Mathf.Max(150f, radius));
+				boss.GlobalPosition = SpawnPlacement.FindFreeNear(GetTree(), inside, radius);
+			}
 			else
 				node.QueueFree();
 		}
