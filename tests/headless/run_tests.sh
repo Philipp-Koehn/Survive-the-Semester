@@ -20,6 +20,8 @@ WEEKS="${WEEKS:-1 3 5 6 9 10 12 15}"
 SPAWN_WEEKS="${SPAWN_WEEKS:-1 5 6 9 12}"
 for l in $LOCATIONS; do run "$l" & done
 run ortswechsel &
+run kurve &
+run gruppe &
 wait
 for w in $SPAWN_WEEKS; do run spawn "$w" & done
 wait

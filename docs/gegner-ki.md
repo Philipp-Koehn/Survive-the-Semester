@@ -726,6 +726,8 @@ public void ApplySlow(float factor, double duration);
 
 ## 20. Semesterablauf mit allen Gegnern und Bossen
 
+> **Hinweis (30.11.2026):** Spawn-Intervall, Leben pro Woche und Gegnermix stehen nicht mehr im Code, sondern als Daten in `data/Enemies/semester_balance.tres`, siehe Abschnitt 31. Die Bosswochen und die Prüfungsphase sind unverändert.
+
 **Datum:** 19.11.2026
 **Dateien:** `scripts/enemies/WaveManager.cs`, `main.tscn`
 
@@ -1216,3 +1218,64 @@ Headless (`level_test.gd -- hoersaal`, Woche 12), 10 von 10 bestanden:
 ### Offene Punkte
 - Liegt der Spieler direkt an einer Wand, kann die Notlösung einen Gegner näher als `SpawnDistance`
   (700 px) setzen, weil sie die nächste freie Stelle nimmt. Das ist selten und war vorher genauso.
+
+## 31. Schwierigkeitskurve als Daten
+
+**Datum:** 30.11.2026
+**Dateien:** `scripts/enemies/WeekBalance.cs`, `scripts/enemies/EnemySpawnEntry.cs`,
+`scripts/enemies/SemesterBalance.cs` (neu), `data/Enemies/semester_balance.tres` (neu),
+`scripts/enemies/WaveManager.cs`, `scripts/enemies/EnemySpawner.cs`, `main.tscn`, `tests/headless/*`
+
+### Umsetzung
+- Die Kurve des Semesters liegt jetzt als **Ressource** in `data/Enemies/semester_balance.tres`.
+  Sie ist im Inspektor bearbeitbar, Balancing geht ohne Code.
+  - **`WeekBalance`** (je Woche und einmal für die Prüfungsphase): `SpawnInterval`, `EnemiesPerSpawn`
+    (Gruppengröße), `MaxEnemies` (Obergrenze gleichzeitig lebender Gegner) und `HealthMultiplier`.
+  - **`EnemySpawnEntry`** (je Gegnertyp): `Scene`, `FromWeek`, `UntilWeek` (0 = bis zum Ende) und `Weight`.
+    Mehrere Einträge für denselben Typ addieren sich.
+  - **`SemesterBalance`**: `Weeks` (Eintrag 0 = Woche 1), `ExamPhase` und `Enemies`.
+    Fehlen Wochen, gilt die letzte weiter. `Validate()` meldet Lücken als Warnung beim Start.
+- Der **WaveManager** hat statt der alten Einzelwerte (`StartInterval`, `IntervalStep`, `MinInterval`,
+  `HealthGrowthPerWeek`, `ExamPhaseSpawnInterval`, `BasicEnemy`, `Deadline`, …) nur noch `Balance`.
+  Zu Beginn jeder Woche überträgt er deren Werte auf den Spawner, in der Prüfungsphase die Werte von `ExamPhase`.
+  Ist `Balance` leer, lädt er die Standarddatei und warnt.
+- Der **Spawner** kann jetzt Gruppen: Pro Spawn kommen `EnemiesPerSpawn` Gegner, jeder mit eigenem Typ
+  und eigener freier Position (Abschnitt 30). Die Obergrenze wird nie überschritten, eine Gruppe wird notfalls gekürzt.
+
+### Startwerte
+
+| Woche | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | Prüfung |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Intervall (s) | 1,5 | 1,4 | 1,3 | 1,2 | 1,1 | 1,0 | 1,8 | 1,6 | 1,4 | 1,2 | 1,0 | 1,2 | 0,9 | 0,9 | 1,6 |
+| Gegner pro Spawn | 1 | 1 | 1 | 1 | 1 | 1 | 2 | 2 | 2 | 2 | 2 | 3 | 3 | 3 | 2 |
+| Gegner pro Sekunde | 0,67 | 0,71 | 0,77 | 0,83 | 0,91 | 1,0 | 1,11 | 1,25 | 1,43 | 1,67 | 2,0 | 2,5 | 3,33 | 3,33 | 1,25 |
+| Obergrenze | 30 | 32 | 34 | 36 | 38 | 42 | 44 | 46 | 48 | 50 | 52 | 55 | 58 | 60 | 50 |
+| Leben | ×1,00 | ×1,06 | ×1,12 | ×1,18 | ×1,24 | ×1,30 | ×1,36 | ×1,42 | ×1,48 | ×1,54 | ×1,60 | ×1,66 | ×1,72 | ×1,78 | ×1,78 |
+
+Gegnermix (unverändert): Standard ab Woche 1 (Gewicht 2), Deadline ab 3 und nochmal ab 9, Müdigkeit ab 4,
+Hausaufgaben-Stapel ab 5 und nochmal ab 9, Trittbrettfahrer ab 6.
+
+### Designentscheidungen
+- **Gleiche Gegner pro Sekunde wie vorher:** Die Rate (Gegner pro Spawn ÷ Intervall) entspricht in
+  jeder Woche genau der alten Formel. Philipps Waffen-Balancing (`design/balance-waffen.md`) bleibt damit gültig.
+- **Mehr Gegner zugleich und Gruppen:** Neu steigt die Obergrenze von 30 auf 60, statt durchgehend 50 zu sein.
+  Ab Woche 7 kommen Gegner zu zweit, ab Woche 12 zu dritt. So steigt die gefühlte Gegneranzahl, ohne
+  den Gegnerstrom zu verändern. Früh im Semester ist die Grenze niedriger als vorher, spät höher.
+- **Ressource statt JSON:** Godot-Ressourcen lassen sich im Inspektor bearbeiten, Szenen direkt
+  zuweisen (keine Pfade als Text) und werden vom Editor geprüft. `data/` nutzt Philipp schon für
+  `PassiveUpgrades.tres`, meine Daten liegen getrennt in `data/Enemies/`.
+- **Gegnertypen als Einträge „ab Woche“ statt als Liste je Woche:** Ein neuer Gegner ist ein einziger
+  Eintrag (wichtig für Mail-Spammer und Dasher in Punkt 3).
+- Die Datei wurde von Godot selbst gespeichert (über ein temporäres Skript), nicht von Hand geschrieben.
+
+### Test
+- Neuer Test `kurve`: alle 14 Wochen und die Prüfungsphase im Schnelldurchlauf.
+  - Intervall, Gruppe, Obergrenze, Leben und Gegnermix des Spawners stimmen in jeder Woche mit der Datei überein.
+  - Keine Woche wird leichter als die vorige: Obergrenze, Leben und Rate sinken nie.
+  - Die Prüfungsphase nutzt ihre eigenen Werte.
+- Neuer Test `gruppe` (Woche 12): Ein Spawn bringt 3 Gegner. Bei Obergrenze 4 wird die nächste Gruppe auf 1 gekürzt.
+- Komplette Suite grün: alle 13 Prüf-Läufe ohne Fehler, 8 Dauerläufe ohne `ERROR`.
+  Höchstens 58 Gegner (Woche 12, Grenze 55 plus Boss-Helfer aus Woche 10) und 248 Nodes.
+
+### Offene Punkte
+- Die Startwerte sind ein Vorschlag. Zusammen mit Philipp im Spiel abstimmen (`design/balance-waffen.md`, Abschnitt 8).

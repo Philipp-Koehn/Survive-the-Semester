@@ -2,7 +2,8 @@ using Godot;
 using System.Collections.Generic;
 
 // Steuert den Ablauf des Semesters: Alle WeekDuration Sekunden beginnt eine neue Woche.
-// Mit jeder Woche spawnen Gegner schneller und werden zäher, neue Gegnertypen kommen dazu,
+// Mit jeder Woche spawnen mehr Gegner, sie werden zäher, neue Gegnertypen kommen dazu
+// (alle Werte als Daten in Balance, siehe SemesterBalance / data/Enemies/semester_balance.tres),
 // in bestimmten Wochen erscheinen Zwischenprüfungen, und der Ort (Arena) wechselt nach Plan.
 // Nach der letzten Woche beginnt die Prüfungsphase: Die Klausur-Bosse kommen nacheinander,
 // der letzte ist der Endboss. Ist er besiegt, ist das Semester geschafft.
@@ -17,13 +18,10 @@ public partial class WaveManager : Node
 	[Signal] public delegate void SemesterFinishedEventHandler();
 
 	[Export] public EnemySpawner Spawner;
-	[Export] public PackedScene BasicEnemy;
-	[Export] public PackedScene Deadline;
-	[Export] public PackedScene HomeworkStack;
-	[Export] public PackedScene FreeRider;        // Trittbrettfahrer
-	[Export] public int FreeRiderWeek = 6;        // ab dieser Woche
-	[Export] public PackedScene Tiredness;        // Müdigkeit
-	[Export] public int TirednessWeek = 4;        // ab dieser Woche
+
+	// Schwierigkeitskurve: Spawn-Intervall, Gruppengröße, Obergrenze, Leben und Gegnermix pro Woche
+	[Export] public SemesterBalance Balance;
+	private const string DefaultBalancePath = "res://data/Enemies/semester_balance.tres";
 
 	// Zwischenprüfungen: gleicher Index = gleiche Prüfung, erscheint zu Beginn der Woche
 	[Export] public PackedScene[] MidtermBosses = new PackedScene[0];
@@ -32,7 +30,6 @@ public partial class WaveManager : Node
 	// Prüfungsphase nach der letzten Woche: Bosse nacheinander, der letzte ist der Endboss
 	[Export] public PackedScene[] ExamBosses = new PackedScene[0];
 	[Export] public double ExamBossDelay = 5.0;          // Pause (mit Warnung) vor jedem Klausur-Boss
-	[Export] public double ExamPhaseSpawnInterval = 0.8; // normale Gegner während der Prüfungsphase
 	[Export] public double BossWarningTime = 5.0;        // so viele Sekunden vor einer Zwischenprüfung warnen
 
 	// Test-Option: in dieser Woche starten (und damit am passenden Ort). 1 = normales Spiel.
@@ -41,10 +38,6 @@ public partial class WaveManager : Node
 
 	[Export] public double WeekDuration = 30.0;   // Sekunden pro Woche
 	[Export] public int TotalWeeks = 14;
-	[Export] public double StartInterval = 1.5;   // Spawn-Intervall in Woche 1
-	[Export] public double IntervalStep = 0.1;    // pro Woche so viel schneller
-	[Export] public double MinInterval = 0.3;     // schneller geht es nicht
-	[Export] public float HealthGrowthPerWeek = 0.06f; // normale Gegner: +6 % Leben pro Woche
 
 	// Orte im Semester: gleicher Index = gleicher Ort
 	[Export] public string[] LocationNames = { "Gänge", "Outdoor-Campus", "Bibliothek", "Mensa", "Hörsaal" };
@@ -76,6 +69,21 @@ public partial class WaveManager : Node
 			_finished = true;
 			return;
 		}
+		if (Balance == null)
+		{
+			Balance = GD.Load<SemesterBalance>(DefaultBalancePath);
+			GD.PushWarning($"WaveManager: Keine Balance im Inspektor zugewiesen, nutze {DefaultBalancePath}.");
+		}
+		if (Balance == null)
+		{
+			GD.PushWarning("WaveManager: Keine Schwierigkeitskurve gefunden, es spawnen keine Gegner!");
+		}
+		else
+		{
+			foreach (string problem in Balance.Validate(TotalWeeks))
+				GD.PushWarning($"WaveManager: Schwierigkeitskurve unvollständig: {problem}");
+		}
+
 		// Woche 1 startet im ersten Frame, wenn alle Nodes bereit sind
 		CurrentWeek = 0;
 		_timeLeft = 0;
@@ -121,11 +129,9 @@ public partial class WaveManager : Node
 		if (location != CurrentLocation)
 			ChangeLocation(location);
 
-		Spawner.SpawnInterval = Mathf.Max(MinInterval, StartInterval - (week - 1) * IntervalStep);
-		Spawner.EnemyScenes = BuildEnemyList(week);
-		Spawner.HealthMultiplier = 1f + (week - 1) * HealthGrowthPerWeek;
-
-		GD.Print($"Woche {week} beginnt (Spawn alle {Spawner.SpawnInterval:0.00} s, Gegner-Leben ×{Spawner.HealthMultiplier:0.00})");
+		ApplyBalance(Balance?.ForWeek(week), week);
+		GD.Print($"Woche {week} beginnt (Spawn alle {Spawner.SpawnInterval:0.00} s, je {Spawner.EnemiesPerSpawn} Gegner, " +
+				 $"max. {Spawner.MaxEnemies}, Gegner-Leben ×{Spawner.HealthMultiplier:0.00})");
 		EmitSignal(SignalName.WeekChanged, week);
 
 		PackedScene midterm = MidtermForWeek(week);
@@ -161,7 +167,8 @@ public partial class WaveManager : Node
 	private void StartExamPhase()
 	{
 		InExamPhase = true;
-		Spawner.SpawnInterval = ExamPhaseSpawnInterval; // etwas Luft für die Bosskämpfe
+		// eigene Werte für die Bosskämpfe (etwas mehr Luft), Gegnermix wie in der letzten Woche
+		ApplyBalance(Balance?.ExamPhase ?? Balance?.ForWeek(TotalWeeks), TotalWeeks + 1);
 		GD.Print("Prüfungsphase beginnt!");
 		EmitSignal(SignalName.ExamPhaseStarted);
 		QueueNextExam();
@@ -263,21 +270,15 @@ public partial class WaveManager : Node
 		EmitSignal(SignalName.LocationChanged, index, locationName);
 	}
 
-	// Welche Gegner in welcher Woche vorkommen. Mehrfach eingetragen = häufiger.
-	private PackedScene[] BuildEnemyList(int week)
+	// Überträgt die Werte einer Woche (oder der Prüfungsphase) auf den Spawner
+	private void ApplyBalance(WeekBalance values, int week)
 	{
-		var list = new List<PackedScene> { BasicEnemy, BasicEnemy };
-		if (week >= 3) list.Add(Deadline);
-		if (week >= TirednessWeek) list.Add(Tiredness);
-		if (week >= 5) list.Add(HomeworkStack);
-		if (week >= FreeRiderWeek) list.Add(FreeRider);
-		if (week >= 9)
-		{
-			list.Add(Deadline);
-			list.Add(HomeworkStack);
-		}
-		list.RemoveAll(scene => scene == null); // nicht zugewiesene Typen überspringen
-		return list.ToArray();
+		if (values == null) return;
+		Spawner.SpawnInterval = values.SpawnInterval;
+		Spawner.EnemiesPerSpawn = Mathf.Max(1, values.EnemiesPerSpawn);
+		Spawner.MaxEnemies = values.MaxEnemies;
+		Spawner.HealthMultiplier = values.HealthMultiplier;
+		Spawner.EnemyScenes = Balance.BuildEnemyList(week);
 	}
 
 	private Boss SpawnBoss(PackedScene scene)

@@ -4,13 +4,15 @@ using Godot;
 // außerhalb des sichtbaren Bereichs, aber immer innerhalb der Arena, nicht in Hindernissen
 // und nicht in Bereichen mit NoSpawnZone (z. B. Nebenräume). Geprüft wird der ganze Körper
 // des Gegners (Radius seiner Kollisionsform), siehe SpawnPlacement.
-// Der Gegnertyp wird zufällig aus einer Liste gewählt.
+// Der Gegnertyp wird zufällig aus einer Liste gewählt. Pro Spawn können mehrere Gegner als Gruppe kommen.
+// Intervall, Gruppengröße, Obergrenze und Leben-Faktor setzt der WaveManager aus SemesterBalance.
 public partial class EnemySpawner : Node2D
 {
 	[Export] public PackedScene[] EnemyScenes = new PackedScene[0]; // mögliche Gegnertypen
 	[Export] public double SpawnInterval = 1.5;   // Sekunden zwischen zwei Spawns
 	[Export] public float SpawnDistance = 700f;   // Abstand zum Spieler (außerhalb des Bildschirms)
 	[Export] public int MaxEnemies = 50;          // Obergrenze gleichzeitig lebender Gegner
+	[Export] public int EnemiesPerSpawn = 1;      // so viele Gegner pro Spawn
 
 	// Faktor auf die Leben normaler Gegner, wird vom WaveManager pro Woche gesetzt (Bosse ausgenommen)
 	public float HealthMultiplier { get; set; } = 1f;
@@ -34,7 +36,8 @@ public partial class EnemySpawner : Node2D
 		if (_timeLeft > 0) return;
 		_timeLeft = SpawnInterval;
 
-		if (GetTree().GetNodesInGroup("enemies").Count >= MaxEnemies) return;
+		int room = MaxEnemies - GetTree().GetNodesInGroup("enemies").Count;
+		if (room <= 0) return;
 
 		if (EnemyScenes.Length == 0)
 		{
@@ -42,8 +45,10 @@ public partial class EnemySpawner : Node2D
 			return;
 		}
 
-		PackedScene scene = EnemyScenes[_rng.RandiRange(0, EnemyScenes.Length - 1)];
-		SpawnScene(scene);
+		// Gruppe: jeder Gegner mit eigenem Typ und eigener Position, nie über die Obergrenze
+		int count = Mathf.Min(EnemiesPerSpawn, room);
+		for (int i = 0; i < count; i++)
+			SpawnScene(EnemyScenes[_rng.RandiRange(0, EnemyScenes.Length - 1)]);
 	}
 
 	// Erzeugt einen Gegner der angegebenen Szene außerhalb des Bildschirms, an einer Stelle,

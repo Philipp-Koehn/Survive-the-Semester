@@ -6,6 +6,8 @@ extends SceneTree
 #   ... -- campus | bibliothek | mensa | hoersaal
 #   ... -- spawn <woche>      Spawn-Stresstest (ganzer Körper, Notlösung, Boss-Helfer)
 #   ... -- ortswechsel        Boss und Spieler beim Wechsel Bibliothek -> Mensa
+#   ... -- kurve              Spawner-Werte jeder Woche = data/Enemies/semester_balance.tres
+#   ... -- gruppe             Gruppen-Spawn (3 pro Spawn in Woche 12) und Obergrenze
 # Achtung: Läufe können über MetaProgress Credits in den lokalen Spielstand schreiben.
 # run_tests.sh sichert den Spielstand vorher und stellt ihn danach wieder her.
 
@@ -44,6 +46,11 @@ func _initialize():
 	if mode == "spawn":
 		wm.set("TestStartWeek", week)
 		wm.set("WeekDuration", 100000.0)
+	elif mode == "kurve":
+		wm.set("WeekDuration", 0.4)
+	elif mode == "gruppe":
+		wm.set("TestStartWeek", 12)
+		wm.set("WeekDuration", 100000.0)
 	elif mode == "ortswechsel":
 		wm.set("TestStartWeek", 8)
 		wm.set("WeekDuration", 2.0)
@@ -55,6 +62,12 @@ func _initialize():
 	root.add_child(main)
 	current_scene = main
 	player = main.get_node("PlayerController")
+	if mode == "gruppe" or mode == "kurve":
+		player.get_node("WeaponInventory").process_mode = Node.PROCESS_MODE_DISABLED
+	if mode == "kurve":
+		var w = main.get_node("WaveManager")
+		w.connect("WeekChanged", func(wk): curve_rows.append(spawner_snapshot(wk)))
+		w.connect("ExamPhaseStarted", func(): curve_exam = spawner_snapshot(15))
 	if LOCATION_WEEKS.has(mode) or mode == "spawn" or mode == "ortswechsel":
 		main.get_node("EnemySpawner").process_mode = Node.PROCESS_MODE_DISABLED
 		player.get_node("WeaponInventory").process_mode = Node.PROCESS_MODE_DISABLED
@@ -103,6 +116,8 @@ func _process(delta):
 		"hoersaal": return hoersaal_test()
 		"spawn": return spawn_test()
 		"ortswechsel": return location_change_test()
+		"kurve": return curve_test()
+		"gruppe": return group_test()
 	return soak_test()
 
 func soak_test() -> bool:
@@ -614,5 +629,70 @@ func location_change_test() -> bool:
 			var loc = main.get_node("WaveManager").get("LocationNames")[main.get_node("WaveManager").get("CurrentLocation")]
 			check(loc == "Mensa", "Ortswechsel Bibliothek -> Mensa erfolgt (%s)" % loc)
 			check(body_checks == 2 and body_bad == 0, "Boss und Spieler nach dem Ortswechsel frei (%d geprüft, %d Probleme) %s" % [body_checks, body_bad, ", ".join(body_examples)])
+			return finish()
+	return false
+
+# ---------------------------------------------------------------- Schwierigkeitskurve
+
+var curve_rows := []
+var curve_exam = null
+
+func spawner_snapshot(wk: int) -> Dictionary:
+	var sp = main.get_node("EnemySpawner")
+	var names := {}
+	for sc in sp.get("EnemyScenes"):
+		var n: String = sc.resource_path.get_file().get_basename()
+		names[n] = names.get(n, 0) + 1
+	return {"woche": wk, "intervall": sp.get("SpawnInterval"), "gruppe": sp.get("EnemiesPerSpawn"),
+		"max": sp.get("MaxEnemies"), "leben": sp.get("HealthMultiplier"), "mix": names}
+
+func expected_mix(balance, wk: int) -> Dictionary:
+	var names := {}
+	for e in balance.get("Enemies"):
+		var from: int = e.get("FromWeek")
+		var until: int = e.get("UntilWeek")
+		if wk >= from and (until <= 0 or wk <= until):
+			var n: String = e.get("Scene").resource_path.get_file().get_basename()
+			names[n] = names.get(n, 0) + int(e.get("Weight"))
+	return names
+
+func curve_test() -> bool:
+	if curve_exam == null and t < 30.0: return false
+	var balance = load("res://data/Enemies/semester_balance.tres")
+	var weeks = balance.get("Weeks")
+	check(curve_rows.size() == 14, "Alle 14 Wochen durchlaufen (%d)" % curve_rows.size())
+	var bad := []
+	var prev = null
+	for r in curve_rows:
+		var w = weeks[r["woche"] - 1]
+		if not is_equal_approx(r["intervall"], w.get("SpawnInterval")) or r["gruppe"] != w.get("EnemiesPerSpawn") \
+			or r["max"] != w.get("MaxEnemies") or not is_equal_approx(r["leben"], w.get("HealthMultiplier")):
+			bad.append("Woche %d Werte" % r["woche"])
+		if r["mix"] != expected_mix(balance, r["woche"]):
+			bad.append("Woche %d Mix %s" % [r["woche"], r["mix"]])
+		if prev != null:
+			var rate_prev: float = prev["gruppe"] / prev["intervall"]
+			var rate: float = r["gruppe"] / r["intervall"]
+			if r["max"] < prev["max"] or r["leben"] <= prev["leben"] or rate < rate_prev - 0.001:
+				bad.append("Woche %d wird leichter als Woche %d" % [r["woche"], prev["woche"]])
+		prev = r
+	check(bad.is_empty(), "Spawner-Werte jeder Woche stimmen mit den Daten überein und steigen an %s" % str(bad))
+	var ex = balance.get("ExamPhase")
+	check(curve_exam != null and is_equal_approx(curve_exam["intervall"], ex.get("SpawnInterval")) and curve_exam["gruppe"] == ex.get("EnemiesPerSpawn") \
+		and curve_exam["max"] == ex.get("MaxEnemies"), "Prüfungsphase nutzt ihre eigenen Werte %s" % str(curve_exam))
+	for r in [curve_rows[0], curve_rows[6], curve_rows[13]]:
+		print("[KURVE] ", r)
+	return finish()
+
+func group_test() -> bool:
+	match step:
+		0:
+			if t < 2.0: return false # erster Spawn nach 1,5 s
+			check(count("enemies") == 3, "Woche 12: ein Spawn bringt eine Gruppe von 3 Gegnern (%d)" % count("enemies"))
+			main.get_node("EnemySpawner").set("MaxEnemies", 4)
+			step = 1
+		1:
+			if t < 3.0: return false # zweiter Spawn nach weiteren 1,2 s
+			check(count("enemies") == 4, "Gruppe wird an der Obergrenze gekürzt (4 statt 6: %d)" % count("enemies"))
 			return finish()
 	return false
