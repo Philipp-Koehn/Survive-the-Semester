@@ -12,6 +12,7 @@ extends SceneTree
 #   ... -- haengen <szenario> Spieler hinter Hindernis, 6 Gegner von der anderen Seite: kommen sie an?
 #   ... -- ruhezone           Takt der Ruhezone: aus/an, Ankündigung, Bremse, vorzeitig aus beim Verstecken
 #   ... -- spender <ort>      Loot-Spender: springen auf, Loot frei, Gewichte (Item-Punkte aus)
+#   ... -- bossort <fall>     nächster Boss am Ort des vorherigen, Marker: mitte | rand | hindernis | spieler | zwischenpruefung
 #   ... -- items <ort>        Kisten und Item-Punkte: Anzahl, frei, Loot, Kiste füllt sich pro Woche
 #   ... -- wochenende <fall>  Woche endet durch Besiegen: kills | trittbrett | boss | nachzuegler | notbremse
 # Achtung: Läufe können über MetaProgress Credits in den lokalen Spielstand schreiben.
@@ -78,6 +79,15 @@ func _initialize():
 	elif mode == "spender":
 		wm.set("TestStartWeek", LOCATION_WEEKS[args[1]])
 		wm.set("MaxWeekDuration", 0.0)
+	elif mode == "bossort":
+		wm.set("MaxWeekDuration", 0.0)
+		if args[1] == "zwischenpruefung":
+			wm.set("TestStartWeek", 4); wm.set("TestEnemyCountFactor", 0.0)
+			wm.set("WeekBreak", 0.2); wm.set("BossWarningTime", 1.5)
+		else:
+			wm.set("TestStartWeek", 15); wm.set("ExamBossDelay", 1.0)
+		wm.connect("BossSpawnMarked", func(n, pos, sec): marks.append([n, pos, sec]))
+		wm.connect("BossSpawned", func(b): spawn_positions.append(b.global_position))
 	elif mode == "items":
 		wm.set("TestStartWeek", LOCATION_WEEKS[args[1]])
 		wm.set("MaxWeekDuration", 0.0)
@@ -105,7 +115,7 @@ func _initialize():
 		var w = main.get_node("WaveManager")
 		w.connect("WeekChanged", func(wk): curve_rows.append(spawner_snapshot(wk)))
 		w.connect("ExamPhaseStarted", func(): curve_exam = spawner_snapshot(15))
-	if LOCATION_WEEKS.has(mode) or mode == "spawn" or mode == "ortswechsel" or mode == "items" or mode == "flaeche" or mode == "haengen" or mode == "ruhezone" or mode == "spender":
+	if LOCATION_WEEKS.has(mode) or mode == "spawn" or mode == "ortswechsel" or mode == "items" or mode == "flaeche" or mode == "haengen" or mode == "ruhezone" or mode == "spender" or mode == "bossort":
 		main.get_node("EnemySpawner").process_mode = Node.PROCESS_MODE_DISABLED
 		player.get_node("WeaponInventory").process_mode = Node.PROCESS_MODE_DISABLED
 	print("[TEST] Modus ", mode, " Woche ", week, " Dauer ", duration)
@@ -181,6 +191,7 @@ func _process(delta):
 		"haengen": return stuck_test()
 		"ruhezone": return quiet_zone_test()
 		"spender": return dispenser_test()
+		"bossort": return boss_place_test()
 	return soak_test()
 
 func soak_test() -> bool:
@@ -1260,3 +1271,63 @@ func dispenser_test() -> bool:
 	if ort == "mensa":
 		check(heal >= 1, "Gewichte: Tablettwagen gibt Leben (%d von %d)" % [heal, loot_kinds.size()])
 	return finish()
+
+# ---------------------------------------------------------------- Boss am Ort des vorherigen, Marker
+
+var marks := []
+var spawn_positions := []   # Boss-Position genau beim Erscheinen
+var death_pos := Vector2.ZERO
+var first_boss: Node
+var kill_t := 0.0
+
+func boss_place_test() -> bool:
+	var fall: String = OS.get_cmdline_user_args()[1]
+	var bosses := get_nodes_in_group("bosses")
+	if fall == "zwischenpruefung":
+		match step:
+			0:
+				if bosses.is_empty(): return timed_out(10.0, "Zwischenprüfung erscheint")
+				var b: Node2D = bosses[0]
+				check(marks.size() == 1 and marks[0][0] == "Zwischenprüfung Mathe", "Marker vor der Zwischenprüfung %s" % str(marks))
+				check(marks.size() == 1 and b.global_position.distance_to(marks[0][1]) <= 15.0, "Zwischenprüfung erscheint am Marker (%s / %s)" % [b.global_position.round(), str(marks)])
+				check(marks.size() == 1 and near(marks[0][2], 1.5, 0.01), "Marker steht so lange wie die Warnung (%.1f s)" % (marks[0][2] if marks.size() > 0 else -1.0))
+				return finish()
+		return false
+	match step:
+		0:
+			if bosses.is_empty(): return timed_out(10.0, "erster Klausur-Boss erscheint")
+			first_boss = bosses[0]
+			check(marks.size() == 1 and first_boss.global_position.distance_to(marks[0][1]) <= 15.0, "Erster Klausur-Boss erscheint an seinem Marker")
+			var player_pos := Vector2(-700, 300)
+			match fall:
+				"mitte": death_pos = Vector2(0, 0)
+				"rand": death_pos = Vector2(1500, 850); player_pos = Vector2.ZERO
+				"hindernis": death_pos = Vector2(1200, 420); player_pos = Vector2.ZERO # neben Säule bei (1200, 550)
+				"spieler": player_pos = Vector2(300, 0); death_pos = Vector2(360, 0)
+			player.global_position = player_pos
+			first_boss.global_position = death_pos
+			first_boss.call("TakeDamage", 100000000)
+			kill_t = t
+			step = 1
+		1:
+			if t < kill_t + 0.2: return false
+			var ms := get_nodes_in_group("spawn_markers")
+			check(ms.size() == 1 and marks.size() == 2, "Marker für den nächsten Boss steht (%d Marker)" % ms.size())
+			if ms.size() == 1:
+				var m: Vector2 = ms[0].global_position
+				check(m.distance_to(marks[1][1]) < 1.0, "Signal BossSpawnMarked nennt die Marker-Stelle")
+				check(body_problem(m, ms[0].get("Radius")) == "", "Marker-Stelle ist frei (Radius %.0f)" % ms[0].get("Radius"))
+				match fall:
+					"mitte", "rand":
+						check(m.distance_to(death_pos) < 1.0, "%s: Marker genau am Ort des besiegten Bosses (%s / %s)" % [fall, m.round(), death_pos])
+					"hindernis":
+						check(m.distance_to(death_pos) > 1.0 and m.distance_to(death_pos) <= 200.0, "Stelle blockiert: nächste freie Stelle daneben (%s, %.0f px vom Todesort)" % [m.round(), m.distance_to(death_pos)])
+					"spieler":
+						check(m.distance_to(player.global_position) >= 349.0, "Zu nah am Spieler: Marker mit Abstand %.0f px" % m.distance_to(player.global_position))
+			step = 2
+		2:
+			if t < kill_t + 1.4: return false
+			check(spawn_positions.size() == 2 and marks.size() == 2 and spawn_positions[1].distance_to(marks[1][1]) < 1.0,
+				"Nächster Boss (%s) erscheint genau am Marker (%s / %s)" % [marks[1][0] if marks.size() > 1 else "?", str(spawn_positions), str(marks)])
+			return finish()
+	return false

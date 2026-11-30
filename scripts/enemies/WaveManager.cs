@@ -23,6 +23,7 @@ public partial class WaveManager : Node
 	[Signal] public delegate void EnemiesRemainingChangedEventHandler(int remaining, int total); // Fortschritt der Woche (UI)
 	[Signal] public delegate void WeekClearedEventHandler(int week);                             // alle Gegner der Woche erledigt
 	[Signal] public delegate void StragglersRelocatedEventHandler(int count);                    // Nachzügler zum Spieler geholt
+	[Signal] public delegate void BossSpawnMarkedEventHandler(string bossName, Vector2 position, double seconds); // Marker, wo der Boss erscheint
 
 	[Export] public EnemySpawner Spawner;
 
@@ -38,6 +39,7 @@ public partial class WaveManager : Node
 	[Export] public PackedScene[] ExamBosses = new PackedScene[0];
 	[Export] public double ExamBossDelay = 5.0;          // Pause (mit Warnung) vor jedem Klausur-Boss
 	[Export] public double BossWarningTime = 5.0;        // so viele Sekunden vor einer Zwischenprüfung warnen
+	[Export] public float BossMinPlayerDistance = 350f;  // Boss erscheint nie näher am Spieler
 
 	// Wochenablauf
 	[Export] public double WeekBreak = 3.0;              // Pause nach einer geschafften Woche (vor Bosswochen mind. BossWarningTime)
@@ -82,6 +84,8 @@ public partial class WaveManager : Node
 	private double _weekTime;
 	private double _sinceProgress;
 	private bool _emergencyStopped;
+	private Vector2? _lastBossDeathPosition;   // wo der letzte Klausur-Boss besiegt wurde
+	private Vector2? _plannedBossPosition;     // vorab festgelegte (und markierte) Stelle für den nächsten Boss
 	private int _examIndex = -1;   // aktueller Klausur-Boss
 	private bool _waitingForExam;  // Pause vor dem nächsten Klausur-Boss läuft
 
@@ -271,6 +275,8 @@ public partial class WaveManager : Node
 			// Vor einer Bosswoche: Pause mindestens so lang wie die Warnung
 			_timeLeft = Mathf.Max(WeekBreak, BossWarningTime);
 			WarnBoss(midterm, _timeLeft);
+			float radius = RadiusOf(midterm);
+			MarkBoss(midterm, Spawner.FindSpawnPositionForRadius(radius), _timeLeft);
 		}
 	}
 
@@ -309,6 +315,11 @@ public partial class WaveManager : Node
 		_waitingForExam = true;
 		_timeLeft = ExamBossDelay;
 		WarnBoss(ExamBosses[_examIndex], ExamBossDelay);
+		// Der nächste Boss erscheint dort, wo der vorherige besiegt wurde (wie ein Phasenwechsel).
+		// Der erste Klausur-Boss hat keinen Vorgänger: normale Spawn-Stelle.
+		float radius = RadiusOf(ExamBosses[_examIndex]);
+		Vector2 desired = _lastBossDeathPosition ?? Spawner.FindSpawnPositionForRadius(radius);
+		MarkBoss(ExamBosses[_examIndex], desired, ExamBossDelay);
 	}
 
 	private void ProcessExamPhase(double delta)
@@ -323,7 +334,7 @@ public partial class WaveManager : Node
 		if (boss == null)
 			QueueNextExam(); // Szene fehlt: überspringen statt hängen zu bleiben
 		else
-			boss.Died += _ => QueueNextExam();
+			boss.Died += dead => { _lastBossDeathPosition = dead.GlobalPosition; QueueNextExam(); };
 	}
 
 	// Letzter Ort, dessen Startwoche erreicht ist
@@ -369,6 +380,10 @@ public partial class WaveManager : Node
 		if (GetTree().GetFirstNodeInGroup("player") is Node2D player)
 			player.GlobalPosition = SpawnPlacement.FindFreeNear(GetTree(), arena.GlobalPosition, SpawnPlacement.BodyRadius(player));
 
+		// Boss-Marker der alten Arena entfernen (die Stelle wird beim Spawn neu geprüft)
+		foreach (Node marker in GetTree().GetNodesInGroup("spawn_markers"))
+			marker.QueueFree();
+
 		// Geschosse und Bodenangriffe der Bosse entfernen
 		foreach (Node attack in GetTree().GetNodesInGroup("enemy_attacks"))
 			attack.QueueFree();
@@ -408,11 +423,47 @@ public partial class WaveManager : Node
 	{
 		if (scene == null) return null;
 
-		var boss = Spawner.SpawnScene(scene) as Boss;
+		Boss boss;
+		if (_plannedBossPosition is Vector2 planned)
+		{
+			// markierte Stelle nochmal prüfen: inzwischen blockiert oder Spieler zu nah? -> nächste freie Stelle
+			Vector2 pos = Spawner.FindBossPosition(planned, RadiusOf(scene), BossMinPlayerDistance);
+			if (pos.DistanceTo(planned) > 1f)
+				GD.Print($"Boss-Stelle angepasst: {planned.Round()} -> {pos.Round()}");
+			_plannedBossPosition = null;
+			boss = Spawner.SpawnSceneAt(scene, pos) as Boss;
+		}
+		else
+		{
+			boss = Spawner.SpawnScene(scene) as Boss;
+		}
 		if (boss == null) return null;
 
 		EmitSignal(SignalName.BossSpawned, boss);
 		return boss;
+	}
+
+	// Legt die Stelle für den nächsten Boss fest und zeigt sie mit einem Marker am Boden an
+	private void MarkBoss(PackedScene scene, Vector2 desired, double seconds)
+	{
+		float radius = RadiusOf(scene);
+		Vector2 pos = Spawner.FindBossPosition(desired, radius, BossMinPlayerDistance);
+		_plannedBossPosition = pos;
+		var marker = new SpawnMarker { Radius = radius, Duration = seconds, Label = BossNameOf(scene) };
+		GetParent().AddChild(marker);
+		marker.GlobalPosition = pos;
+		GD.Print($"Boss-Marker: {BossNameOf(scene)} bei {pos.Round()} in {seconds:0.#} s");
+		EmitSignal(SignalName.BossSpawnMarked, BossNameOf(scene), pos, seconds);
+	}
+
+	// Radius eines Bosses aus seiner Szene (Kollisionsform), ohne ihn ins Spiel zu setzen
+	private static float RadiusOf(PackedScene scene)
+	{
+		if (scene == null) return SpawnPlacement.DefaultRadius;
+		Node node = scene.Instantiate();
+		float radius = SpawnPlacement.BodyRadius(node);
+		node.Free();
+		return radius;
 	}
 
 	private void WarnBoss(PackedScene scene, double seconds)

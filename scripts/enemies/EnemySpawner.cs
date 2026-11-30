@@ -87,6 +87,41 @@ public partial class EnemySpawner : Node2D
 		return FindSpawnPosition(SpawnPlacement.BodyRadius(body));
 	}
 
+	// Stelle für einen Boss nahe "desired": ganzer Körper frei und mindestens minPlayerDistance vom Spieler.
+	// Ist die Stelle blockiert, die nächste freie; ist sie zu nah am Spieler, wird sie vom Spieler weg verschoben.
+	public Vector2 FindBossPosition(Vector2 desired, float radius, float minPlayerDistance)
+	{
+		var arena = GetTree().GetFirstNodeInGroup("arena") as ArenaFloor;
+		if (arena != null) desired = arena.ClampInside(desired, radius);
+		Vector2 pos = SpawnPlacement.FindFreeNear(GetTree(), desired, radius);
+		if (!EnsurePlayer() || pos.DistanceTo(_player.GlobalPosition) >= minPlayerDistance) return pos;
+
+		// zu nah: auf dem Kreis um den Spieler die freie Stelle suchen, die "desired" am nächsten liegt
+		Vector2 best = pos;
+		float bestDistance = float.MaxValue;
+		for (int i = 0; i < 36; i++)
+		{
+			Vector2 candidate = _player.GlobalPosition + Vector2.FromAngle(Mathf.Tau * i / 36) * minPlayerDistance;
+			if (!SpawnPlacement.IsFree(GetTree(), candidate, radius)) continue;
+			float d = candidate.DistanceTo(desired);
+			if (d < bestDistance) { bestDistance = d; best = candidate; }
+		}
+		return best;
+	}
+
+	// Erzeugt einen Gegner der Szene genau an einer Stelle (z. B. Boss am Ort des vorherigen)
+	public Node2D SpawnSceneAt(PackedScene scene, Vector2 position)
+	{
+		if (scene == null) return null;
+		var enemy = scene.Instantiate<Node2D>();
+		GetParent().AddChild(enemy);
+		enemy.GlobalPosition = position;
+		return enemy;
+	}
+
+	// Normale Spawn-Stelle (Abstand SpawnDistance um den Spieler) für einen Körper mit diesem Radius
+	public Vector2 FindSpawnPositionForRadius(float radius) => EnsurePlayer() ? FindSpawnPosition(radius) : Vector2.Zero;
+
 	// Erzeugt einen Gegner der angegebenen Szene außerhalb des Bildschirms, an einer Stelle,
 	// an der sein ganzer Körper frei steht. Wird auch vom WaveManager für Bosse genutzt
 	// (ohne MaxEnemies-Grenze).

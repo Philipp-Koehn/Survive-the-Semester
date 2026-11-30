@@ -36,6 +36,8 @@ for l in gaenge campus bibliothek mensa hoersaal; do run flaeche "$l" & done
 wait
 for l in gaenge campus bibliothek mensa hoersaal; do run spender "$l" & done
 wait
+for f in mitte rand hindernis spieler zwischenpruefung; do run bossort "$f" & done
+wait
 # Hängenbleiben hinter Hindernissen: isoliert (nur das Hindernis) und im Gedränge, je 8 gleichzeitig
 n=0
 for v in isoliert gedraenge; do

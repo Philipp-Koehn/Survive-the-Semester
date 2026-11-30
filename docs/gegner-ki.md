@@ -1683,3 +1683,55 @@ alle fünf `scenes/level/arena_*.tscn`, `tests/headless/level_test.gd`, `tests/h
   Rechtecke mit Klappe).
 - **Tim:** Sounds für `fundkiste_auf`, `paket_auf`, `buch_faellt`, `tablett`.
 - **Philipp:** Ohne `AddXp`, `Heal` und `RestoreShield` hat das Loot weiterhin keine Wirkung (Abschnitt 37).
+
+## 39. Nächster Boss am Ort des vorherigen, Boss-Marker
+
+**Datum:** 01.12.2026
+**Dateien:** `scripts/enemies/SpawnMarker.cs` (neu), `scripts/enemies/WaveManager.cs`, `scripts/enemies/EnemySpawner.cs`,
+`tests/headless/level_test.gd`, `tests/headless/run_tests.sh`
+
+### Problem
+In der Prüfungsphase (Klausur Mathe 1 → Klausur Programmieren → Der Professor) erschien der nächste Boss
+an einem zufälligen Punkt 700 px um den Spieler, wie normale Gegner, nicht in der Mitte, wie vermutet.
+Das wirkte zufällig und nicht wie ein Phasenwechsel.
+
+### Umsetzung und Verhalten
+- **Prüfungsphase:** Wird ein Klausur-Boss besiegt, merkt sich der WaveManager die Stelle. Der nächste Boss
+  erscheint **genau dort**.
+  - Ist die Stelle blockiert (Hindernis, Wand), kommt er an die nächste freie Stelle für seinen ganzen Körper.
+  - Liegt sie näher als `BossMinPlayerDistance` (350 px) am Spieler, kommt er auf dem 350-px-Kreis um den
+    Spieler an die freie Stelle, die dem Todesort am nächsten liegt (`EnemySpawner.FindBossPosition`).
+  - Der erste Klausur-Boss hat keinen Vorgänger. Er bekommt eine normale Spawn-Stelle.
+- **Marker** (`SpawnMarker`): Ab Beginn der Warnung (`ExamBossDelay`, 5 s) steht an genau dieser Stelle ein roter
+  Kreis in Bossgröße mit Kreuz. Er pulsiert, eine Füllung wächst wie ein Countdown, und er verschwindet, wenn der
+  Boss erscheint. Er macht keinen Schaden.
+- **Zwischenprüfungen** bekommen ihren Marker in der Pause vor der Bosswoche (5 s, mit der `BossWarning`),
+  an einer normalen Spawn-Stelle.
+- Zum Spawn wird die markierte Stelle noch einmal geprüft. Steht der Spieler inzwischen zu nah oder ist sie blockiert,
+  wird sie angepasst (Konsole: „Boss-Stelle angepasst“). Beim Ortswechsel werden Marker entfernt.
+- **Neues Signal** `BossSpawnMarked(string bossName, Vector2 position, double seconds)`, für Fabian
+  (z. B. Richtungspfeil am Bildschirmrand) und Tim.
+
+### Designentscheidungen
+- **Todesort statt Mitte:** Der Kampf geht dort weiter, wo der vorherige endete. Das fühlt sich wie eine
+  neue Phase desselben Kampfes an, und der Spieler weiß durch den Marker, wohin er schauen muss.
+- **350 px Mindestabstand:** Ein Boss soll nie direkt auf dem Spieler erscheinen. Der Spieler hat 5 s Zeit,
+  sich vom Marker zu entfernen.
+- **Ein Marker für alle Spawns:** `SpawnMarker` ist allgemein gehalten und wird für die geplante Spawn-Vorwarnung
+  normaler Gegner wiederverwendet.
+
+### Test
+- Neuer Test **`bossort <fall>`**, alle bestanden (Prüfungsphase mit `ExamBossDelay` 1 s):
+  - `mitte`: Boss bei (0, 0) besiegt: Marker und nächster Boss genau bei (0, 0).
+  - `rand`: Boss bei (1500, 850) besiegt: Marker und nächster Boss genau dort.
+  - `hindernis`: Boss an einer Säule besiegt (Stelle für einen Boss mit Radius 88 blockiert): Marker und nächster Boss
+    an der nächsten freien Stelle, 88 px daneben.
+  - `spieler`: Boss direkt neben dem Spieler besiegt: Marker und nächster Boss genau 350 px vom Spieler entfernt.
+  - `zwischenpruefung`: Marker in der Pause vor Woche 5, solange wie die Warnung, Zwischenprüfung erscheint am Marker.
+  - In allen Fällen: Marker-Stelle frei für den ganzen Körper, Signal `BossSpawnMarked` nennt die Stelle,
+    der Boss erscheint auf den Pixel genau am Marker.
+- Komplette Suite grün: 61 Prüf-Läufe, 261 Prüfungen.
+
+### Offene Punkte
+- **Fabian:** Grafik für den Marker, eventuell Richtungspfeil, wenn der Marker außerhalb des Bildes liegt (`BossSpawnMarked`).
+- **Tim:** Sound beim Erscheinen des Markers (`BossSpawnMarked`).
