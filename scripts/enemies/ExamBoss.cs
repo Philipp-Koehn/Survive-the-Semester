@@ -10,11 +10,15 @@ using Godot;
 // - Ring: RingCount Geschosse gleichmäßig in alle Richtungen, jede Salve leicht gedreht
 // - Bodenangriff: Warnmarkierungen unter dem Spieler, verstreut um ihn und in einer Linie vom Boss zu ihm
 // - Sturmangriff: Boss bleibt stehen und blinkt (Warnung), dann stürmt er geradeaus
-// - Phase 2: ab Phase2HealthFraction der Leben werden alle Angriffe schneller, mehr Bodenmarker
+// - Phasen (optional): Phases + PhaseThresholds. Unter jeder Schwelle (Anteil der Leben) beginnt die nächste
+//   Phase mit eigenen Angriffswerten (BossPhase). Beim Wechsel eine kurze Pause ohne Angriffe und ohne Schaden,
+//   laufende Geschosse und Bodenangriffe verschwinden, am Ende kommen Helfer. Schaden endet an der Schwelle.
 public partial class ExamBoss : Boss
 {
-	// z. B. für die UI (Fabian): 2 = zweite Phase hat begonnen
+	// Für Sound (Tim) und UI (Fabian): Nummer der Phase, die beginnt (1 beim Erscheinen)
 	[Signal] public delegate void PhaseChangedEventHandler(int phase);
+	// Wechselpause beginnt (true) bzw. endet (false)
+	[Signal] public delegate void PhaseTransitionEventHandler(bool active);
 
 	[ExportGroup("Bewegung")]
 	[Export] public float PreferredDistance = 0f; // 0 = direkt verfolgen, sonst Abstand halten und seitlich kreisen
@@ -51,13 +55,17 @@ public partial class ExamBoss : Boss
 	[Export] public double DashDuration = 0.6;
 	[Export] public Color DashWarningColor = new(1f, 1f, 1f);
 
-	[ExportGroup("Phase 2")]
-	[Export(PropertyHint.Range, "0,1,0.05")] public float Phase2HealthFraction = 0f; // 0 = keine Phase 2
-	[Export] public float Phase2IntervalFactor = 0.7f; // Intervalle werden damit multipliziert
-	[Export] public int Phase2ExtraScatter = 0;        // zusätzliche Bodenmarker
-	[Export] public bool SummonOnlyInPhase2 = false;   // Helfer erst in Phase 2
+	[ExportGroup("Phasen")]
+	[Export] public Godot.Collections.Array<BossPhase> Phases = new();  // leer = keine Phasen (Werte direkt am Boss)
+	[Export] public float[] PhaseThresholds = { 0.66f, 0.33f };          // Anteil der Leben, ab dem Phase 2, 3, … beginnt
+	[Export] public double PhaseTransitionTime = 1.75;                  // Pause beim Wechsel: keine Angriffe, kein Schaden
+	[Export] public PackedScene TransitionMinionScene;                  // Helfer am Ende der Pause (leer = keine)
+	[Export] public int TransitionMinionCount = 3;
 
-	public bool InPhase2 { get; private set; }
+	public int CurrentPhase { get; private set; } = 1;
+	public bool IsTransitioning { get; private set; }
+	private double _transitionLeft;
+	private Tween _transitionTween;
 
 	private enum DashState { None, Windup, Dashing }
 
@@ -71,10 +79,16 @@ public partial class ExamBoss : Boss
 	private Color _baseColor = Colors.White;
 	private readonly RandomNumberGenerator _rng = new();
 
-	protected override bool CanSummon => !SummonOnlyInPhase2 || InPhase2;
+	// In der Wechselpause keine Helfer, keine Umwege, kein Kontaktschaden
+	protected override bool CanSummon => !IsTransitioning;
 
 	// Im Sturmangriff kein Umweg: der Boss stürmt geradeaus
-	protected override bool UsesDetours => _dash == DashState.None;
+	protected override bool UsesDetours => _dash == DashState.None && !IsTransitioning;
+
+	protected override void OnPlayerContact(Node player)
+	{
+		if (!IsTransitioning) base.OnPlayerContact(player);
+	}
 
 	public override void _Ready()
 	{
@@ -85,6 +99,12 @@ public partial class ExamBoss : Boss
 
 		_sprite = GetNodeOrNull<Sprite2D>("Sprite2D");
 		if (_sprite != null) _baseColor = _sprite.Modulate;
+
+		if (Phases.Count > 0)
+		{
+			ApplyPhase(0);
+			EmitSignal(SignalName.PhaseChanged, 1);
+		}
 
 		// Erster Angriff nicht sofort, sondern nach einem vollen Intervall (versetzt)
 		_aimedLeft = AimedInterval;
@@ -98,6 +118,13 @@ public partial class ExamBoss : Boss
 	{
 		base._PhysicsProcess(delta); // Bewegung (über GetMoveDirection), Kontaktschaden, Beschwörung
 		if (Player == null || !IsInstanceValid(Player) || Health <= 0) return;
+
+		if (IsTransitioning)
+		{
+			_transitionLeft -= delta;
+			if (_transitionLeft <= 0) EndTransition();
+			return; // in der Pause keine Angriffe
+		}
 
 		UpdateDash(delta);
 
@@ -124,7 +151,7 @@ public partial class ExamBoss : Boss
 		if (interval <= 0) return false;
 		left -= delta;
 		if (left > 0) return false;
-		left = InPhase2 ? interval * Phase2IntervalFactor : interval;
+		left = interval;
 		return true;
 	}
 
@@ -132,6 +159,7 @@ public partial class ExamBoss : Boss
 
 	protected override Vector2 GetMoveDirection()
 	{
+		if (IsTransitioning) return Vector2.Zero;
 		switch (_dash)
 		{
 			case DashState.Windup: return Vector2.Zero;
@@ -229,7 +257,7 @@ public partial class ExamBoss : Boss
 		if (GroundAtPlayer)
 			SpawnGroundAttack(target, GroundWarningTime);
 
-		int scatter = GroundScatterCount + (InPhase2 ? Phase2ExtraScatter : 0);
+		int scatter = GroundScatterCount;
 		for (int i = 0; i < scatter; i++)
 		{
 			Vector2 offset = Vector2.FromAngle(_rng.RandfRange(0f, Mathf.Tau))
@@ -258,20 +286,113 @@ public partial class ExamBoss : Boss
 		attack.GlobalPosition = arena == null ? position : arena.ClampInside(position, GroundRadius * 0.5f);
 	}
 
-	// ---------- Phase 2 ----------
+	// ---------- Phasen ----------
 
 	public override void TakeDamage(int amount)
 	{
+		if (IsTransitioning || Health <= 0) return; // in der Wechselpause kein Schaden
+
+		// Schaden endet an der nächsten Schwelle: ein großer Treffer überspringt keine Phase
+		int threshold = NextThresholdHealth();
+		if (threshold > 0 && Health - amount < threshold)
+			amount = Health - threshold;
+		if (amount <= 0) return;
+
 		base.TakeDamage(amount);
 
-		if (!InPhase2 && Phase2HealthFraction > 0 && Health > 0
-			&& Health <= MaxHealth * Phase2HealthFraction)
+		if (threshold > 0 && Health > 0 && Health <= threshold)
+			StartTransition();
+	}
+
+	// Lebenswert, bei dem die nächste Phase beginnt (0 = keine weitere Phase)
+	private int NextThresholdHealth()
+	{
+		int index = CurrentPhase - 1; // Schwelle für Phase CurrentPhase + 1
+		if (Phases.Count <= CurrentPhase || index >= PhaseThresholds.Length) return 0;
+		return Mathf.RoundToInt(MaxHealth * PhaseThresholds[index]);
+	}
+
+	private void StartTransition()
+	{
+		IsTransitioning = true;
+		_transitionLeft = PhaseTransitionTime;
+		CurrentPhase++;
+		_dash = DashState.None;
+
+		// fair bleiben: laufende Geschosse und Bodenangriffe verschwinden
+		foreach (Node attack in GetTree().GetNodesInGroup("enemy_attacks"))
+			attack.QueueFree();
+
+		// sichtbarer Wechsel: weiß blinken, kurz größer werden, neue Farbe
+		if (_sprite != null)
 		{
-			InPhase2 = true;
-			_baseColor = _baseColor.Lerp(Colors.Red, 0.4f); // Platzhalter: rötlicher = wütend
-			if (_sprite != null && _dash == DashState.None) _sprite.Modulate = _baseColor;
-			GD.Print($"{BossName}: Phase 2!");
-			EmitSignal(SignalName.PhaseChanged, 2);
+			Vector2 scale = _sprite.Scale;
+			Color next = Phases[CurrentPhase - 1].Tint;
+			_transitionTween?.Kill();
+			_transitionTween = CreateTween();
+			_transitionTween.Parallel().TweenProperty(_sprite, "scale", scale * 1.2f, PhaseTransitionTime * 0.4);
+			for (int i = 0; i < 4; i++)
+			{
+				_transitionTween.Chain().TweenProperty(_sprite, "modulate", Colors.White * 1.6f, PhaseTransitionTime * 0.075);
+				_transitionTween.Chain().TweenProperty(_sprite, "modulate", next, PhaseTransitionTime * 0.075);
+			}
+			_transitionTween.Chain().TweenProperty(_sprite, "scale", scale, PhaseTransitionTime * 0.3);
 		}
+
+		GD.Print($"{BossName}: Phase {CurrentPhase}!");
+		EmitSignal(SignalName.PhaseChanged, CurrentPhase);
+		EmitSignal(SignalName.PhaseTransition, true);
+	}
+
+	private void EndTransition()
+	{
+		ApplyPhase(CurrentPhase - 1);
+		IsTransitioning = false;
+		SummonNow(TransitionMinionScene, TransitionMinionCount);
+		EmitSignal(SignalName.PhaseTransition, false);
+	}
+
+	// Übernimmt die Werte einer Phase; die Angriffslogik bleibt dieselbe
+	private void ApplyPhase(int index)
+	{
+		if (index < 0 || index >= Phases.Count || Phases[index] == null) return;
+		BossPhase p = Phases[index];
+		Speed = p.Speed;
+		PreferredDistance = p.PreferredDistance;
+		ProjectileSpeed = p.ProjectileSpeed;
+		ProjectileDamage = p.ProjectileDamage;
+		ProjectileColor = p.ProjectileColor;
+		AimedInterval = p.AimedInterval;
+		AimedShots = p.AimedShots;
+		AimedSpreadDegrees = p.AimedSpreadDegrees;
+		RingInterval = p.RingInterval;
+		RingCount = p.RingCount;
+		GroundInterval = p.GroundInterval;
+		GroundAtPlayer = p.GroundAtPlayer;
+		GroundScatterCount = p.GroundScatterCount;
+		GroundScatterRadius = p.GroundScatterRadius;
+		GroundLineCount = p.GroundLineCount;
+		GroundLineStagger = p.GroundLineStagger;
+		GroundRadius = p.GroundRadius;
+		GroundWarningTime = p.GroundWarningTime;
+		GroundDamage = p.GroundDamage;
+		GroundColor = p.GroundColor;
+		DashInterval = p.DashInterval;
+		DashWindup = p.DashWindup;
+		DashSpeed = p.DashSpeed;
+		DashDuration = p.DashDuration;
+		MinionScene = p.MinionScene;
+		SummonInterval = p.SummonInterval;
+		MinionsPerSummon = p.MinionsPerSummon;
+
+		_baseColor = p.Tint;
+		if (_sprite != null) _sprite.Modulate = _baseColor;
+
+		// Angriffe der neuen Phase nach einem vollen Intervall (versetzt), Helfer-Takt neu
+		_aimedLeft = AimedInterval;
+		_ringLeft = RingInterval * 1.3;
+		_groundLeft = GroundInterval * 0.8;
+		_dashLeft = DashInterval;
+		ResetSummonTimer();
 	}
 }

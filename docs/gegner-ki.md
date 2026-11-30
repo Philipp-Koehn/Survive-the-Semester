@@ -618,6 +618,8 @@ public void ApplySlow(float factor, double duration);
 
 ## 17. Zwischenprüfungen und gemeinsames Boss-Skript `ExamBoss`
 
+> **Hinweis (01.12.2026):** Das Phase-2-System (`Phase2HealthFraction`, `Phase2IntervalFactor`, `Phase2ExtraScatter`, `SummonOnlyInPhase2`) ist ersetzt durch Phasen mit eigenen Werten (`Phases`, `PhaseThresholds`), siehe Abschnitt 40. Die Zwischenprüfungen sind unverändert.
+
 **Datum:** 19.11.2026
 **Dateien:** `scripts/enemies/ExamBoss.cs`, `scripts/enemies/Boss.cs`,
 `scenes/enemies/midterm_exam.tscn`, `scenes/enemies/midterm_programming.tscn`
@@ -666,6 +668,8 @@ public void ApplySlow(float factor, double duration);
 
 ## 18. Klausur-Bosse (Prüfungsphase)
 
+> **Hinweis (01.12.2026):** Veraltet. Die Klausur-Bosse gibt es nicht mehr als eigene Bosse, `exam_math.tscn` und `exam_programming.tscn` sind gelöscht. Ihre Angriffe sind jetzt Phase 1 und 2 des Professors, siehe Abschnitt 40.
+
 **Datum:** 19.11.2026
 **Dateien:** `scenes/enemies/exam_math.tscn`, `scenes/enemies/exam_programming.tscn`
 
@@ -695,6 +699,8 @@ public void ApplySlow(float factor, double duration);
   Programmieren legt Bomben (20 Schaden) und ruft Deadlines. Bei 50 % erscheint „Phase 2!“.
 
 ## 19. Endboss „Der Professor“
+
+> **Hinweis (01.12.2026):** Veraltet. Der Professor ist jetzt der einzige Boss der Prüfungsphase, mit 3000 HP und drei Phasen. Seine bisherigen Angriffe sind Phase 3, siehe Abschnitt 40.
 
 **Datum:** 19.11.2026
 **Dateien:** `scenes/enemies/professor.tscn`
@@ -786,6 +792,8 @@ public void ApplySlow(float factor, double duration);
   → Spielstand danach auf den Wert vor den Tests zurückgesetzt. Bei künftigen Tests beachten.
 
 ## 21. Werteübersicht aller Gegner
+
+> **Hinweis (01.12.2026):** Die Zeilen „Klausur Mathe 1“ und „Klausur Programmieren“ sind veraltet, die Szenen sind gelöscht. „Der Professor“ hat jetzt 3000 HP und drei Phasen, Werte siehe Abschnitt 40.
 
 **Datum:** 19.11.2026
 
@@ -1686,6 +1694,8 @@ alle fünf `scenes/level/arena_*.tscn`, `tests/headless/level_test.gd`, `tests/h
 
 ## 39. Nächster Boss am Ort des vorherigen, Boss-Marker
 
+> **Hinweis (01.12.2026):** „Nächster Boss am Ort des vorherigen“ ist entfallen, weil es nur noch einen Boss in der Prüfungsphase gibt (Abschnitt 40). Der Marker vor dem Professor und vor den Zwischenprüfungen, die Prüfung auf eine freie Stelle und der Mindestabstand von 350 px zum Spieler bleiben.
+
 **Datum:** 01.12.2026
 **Dateien:** `scripts/enemies/SpawnMarker.cs` (neu), `scripts/enemies/WaveManager.cs`, `scripts/enemies/EnemySpawner.cs`,
 `tests/headless/level_test.gd`, `tests/headless/run_tests.sh`
@@ -1735,3 +1745,84 @@ Das wirkte zufällig und nicht wie ein Phasenwechsel.
 ### Offene Punkte
 - **Fabian:** Grafik für den Marker, eventuell Richtungspfeil, wenn der Marker außerhalb des Bildes liegt (`BossSpawnMarked`).
 - **Tim:** Sound beim Erscheinen des Markers (`BossSpawnMarked`).
+
+## 40. Endboss mit drei Phasen
+
+**Datum:** 01.12.2026
+**Dateien:** `scripts/enemies/BossPhase.cs` (neu), `scripts/enemies/ExamBoss.cs`, `scripts/enemies/Boss.cs`,
+`scripts/enemies/Enemy.cs`, `scripts/enemies/WaveManager.cs`, `scenes/enemies/professor.tscn`, `main.tscn`,
+gelöscht: `scenes/enemies/exam_math.tscn`, `scenes/enemies/exam_programming.tscn`; `tests/headless/*`
+
+### Umsetzung
+- Die Prüfungsphase hat nur noch **einen Boss: „Der Professor“** mit **3000 HP** (`MaxHealth`) und **einer Lebensleiste**.
+  Er stirbt zwischen den Phasen nicht. `SemesterFinished` kommt, wenn er in Phase 3 besiegt ist.
+- **Phasen als Daten:** Neue Ressource **`BossPhase`** mit denselben Angriffswerten wie `ExamBoss` (Tempo, Abstand,
+  Geschosse, Fächer, Ring, Boden, Sturmangriff, Helfer) plus Platzhalterfarbe. `ExamBoss` hat dafür `Phases`,
+  `PhaseThresholds` (0,66 und 0,33), `PhaseTransitionTime` (1,75 s), `TransitionMinionScene` und `TransitionMinionCount` (3).
+  Beim Phasenwechsel übernimmt er die Werte der Phase, die Angriffslogik ist dieselbe wie bisher.
+- **Schaden endet an der Schwelle:** Ein Treffer, der über 66 % bzw. 33 % hinausginge, endet genau dort (1980 bzw. 990 HP).
+  Keine Phase wird übersprungen. In Phase 3 gibt es keine Begrenzung mehr.
+- Das alte Phase-2-System von `ExamBoss` ist durch dieses System ersetzt. Die Zwischenprüfungen in Woche 5 und 10
+  sind unverändert. Neu in `Boss`: `SummonNow` und `ResetSummonTimer`. `Enemy.Health` ist für Unterklassen setzbar.
+
+### Was in welcher Phase passiert
+| | Phase 1 „Mathe-Klausur“ (3000–1980 HP) | Phase 2 „Programmier-Klausur“ (1980–990 HP) | Phase 3 „Der Professor“ (unter 990 HP) |
+|---|---|---|---|
+| Bewegung | hält 350 px Abstand, kreist, Tempo 60 | hält 300 px Abstand, Tempo 70 | hält 400 px Abstand, Tempo 75 |
+| Geschosse | Fächer 3 alle 2,2 s, Ring 14 alle 3,5 s (je 8 Schaden, Tempo 230) | keine | Fächer 5 alle 1,0 s, Ring 16 alle 2,7 s (je 10 Schaden, Tempo 320) |
+| Boden | – | Pop-Quiz-Bomben alle 3 s: 1 unter dem Spieler + 2 daneben, 2 s Warnung, Radius 110, 20 Schaden | Ausbrüche alle 2,1 s: 1 unter dem Spieler + 5 daneben + Linie aus 5, 1 s Warnung, Radius 80, 18 Schaden |
+| Sturmangriff | – | alle 6 s (0,8 s Blinken, dann 0,6 s mit 520 px/s) | – |
+| Helfer | – | 4 Deadlines alle 6 s | 3 Deadlines alle 6 s |
+| Farbe (Platzhalter) | hellblau | dunkelblau | dunkelrot |
+
+### Phasenwechsel
+- **Pause 1,75 s:** Der Boss steht still, greift nicht an, macht keinen Kontaktschaden und **nimmt keinen Schaden**
+  (in der Zeit auch kein `HealthChanged`).
+- **Sichtbar:** Er wird kurz 1,2-mal größer, blinkt viermal weiß und wechselt zur Farbe der neuen Phase.
+- **Fair:** Zu Beginn der Pause verschwinden alle laufenden Geschosse und Bodenangriffe (Group `"enemy_attacks"`).
+- **Am Ende der Pause:** 3 Deadlines, danach beginnen die Angriffe der neuen Phase nach einem vollen Intervall.
+
+### Signale
+- `PhaseChanged(int phase)`: 1 beim Erscheinen, 2 und 3 zu Beginn des jeweiligen Wechsels (Tim: Sound, Fabian: Anzeige).
+- `PhaseTransition(bool active)`: Wechselpause beginnt bzw. endet.
+- `HealthChanged(health, maxHealth)` wie bisher (Lebensleiste, Phasenmarken bei 66 % und 33 %).
+
+### Aufräumen
+- `exam_math.tscn` und `exam_programming.tscn` wurden nur noch in `main.tscn` (`ExamBosses`) und in der Doku erwähnt.
+  `ExamBosses` enthält jetzt nur den Professor, beide Szenen sind gelöscht.
+- „Nächster Boss am Ort des vorherigen“ (Abschnitt 39) ist entfallen. **Geblieben sind** der Marker vor dem
+  Professor und vor den Zwischenprüfungen, die Prüfung auf eine freie Stelle und 350 px Mindestabstand zum Spieler.
+- Der Radius für den Marker wird jetzt direkt aus der Szenen-Beschreibung gelesen. Vorher wurde der Boss dafür
+  kurz zur Probe erzeugt, das hinterließ beim Beenden der Tests Speicher-Meldungen („Leaked unsafe reference“).
+
+### Designentscheidungen
+- **3000 HP:** etwa 1000 pro Phase. Jede Phase dauert damit ungefähr so lange wie früher eine Klausur.
+  4000 (die drei Bosse zusammen) wäre ohne die Pausen zwischen den Bossen zu lang. 1500 (Philipps Richtwert für
+  einen Endboss mit einer Phase) wäre pro Phase zu kurz.
+- **Sturmangriff in Phase 2:** Die frühere Klausur Programmieren hatte keinen. Er kommt aus der Zwischenprüfung
+  Programmieren und macht Phase 2 deutlich anders als Phase 1.
+- **Phasen als Ressourcen:** Balancing jeder Phase im Inspektor, ohne Code. Neue Phasen oder Bosse mit Phasen sind
+  nur Daten (z. B. später für die Zwischenprüfungen).
+
+### Test
+- Neuer Test **`endboss`**, alle bestanden:
+  - nur ein Boss mit 3000 HP, startet in Phase 1,
+  - 1500 Schaden endet bei 1980 HP (66 %), Wechsel zu Phase 2,
+  - Geschosse und Bodenangriffe sind weg (vorher 22),
+  - in der Pause kein Schaden und kein `HealthChanged`, die Pause dauert 1,75 s, danach 3 Deadlines,
+  - 2000 Schaden endet bei 990 HP (33 %), Phase 3,
+  - gemessen je Phase: Phase 1 nur Geschosse (bis 22 gleichzeitig), Phase 2 Bomben und Sturmangriff ohne Geschosse,
+    Phase 3 Geschosse (bis 58) und Bodenausbrüche (bis 11),
+  - `SemesterFinished` erst nach dem Sieg in Phase 3, Signale in der Reihenfolge Phase 2, Pause, Phase 3, Pause, geschafft.
+- **`bossort`** neu: Der Professor erscheint genau am Marker (frei, 700 px vom Spieler). Stellt sich der Spieler auf den Marker,
+  erscheint der Professor daneben mit 350 px Abstand. Zwischenprüfung am Marker wie bisher.
+- **`hoersaal`** prüft Bodenangriffe in Phase 2, Phase 1 hat nur Geschosse.
+- Komplette Suite grün: 60 Prüf-Läufe, 261 Prüfungen, 0 `ERROR`.
+
+### Braucht Abstimmung mit dem Team
+- **Philipp:** Statt drei Klausur-Bossen gibt es nur noch einen. `ExperienceSystem` gibt den Boss-Bonus (100 XP) einmal
+  statt dreimal, `RunManager` zählt pro komplettem Run 3 statt 5 besiegte Bosse (−50 Credits bei 25 pro Boss).
+  Sein Code bleibt unverändert, das Balancing sollte er anpassen.
+- **Fabian:** Lebensleiste mit Phasenmarken bei 66 % und 33 % (`PhaseChanged`, `HealthChanged`), eventuell ein Hinweis
+  in der Wechselpause (`PhaseTransition`). Grafiken für die drei Phasen (heute nur Farbwechsel).
+- **Tim:** Sound für `PhaseChanged` bzw. `PhaseTransition`.

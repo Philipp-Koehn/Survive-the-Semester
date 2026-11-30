@@ -46,6 +46,21 @@ public partial class Boss : Enemy
 		}
 	}
 
+	// Ruft sofort count Helfer (z. B. am Ende eines Phasenwechsels), unabhängig vom Takt
+	protected void SummonNow(PackedScene scene, int count)
+	{
+		if (scene == null || count <= 0) return;
+		PackedScene saved = MinionScene;
+		int savedCount = MinionsPerSummon;
+		MinionScene = scene;
+		MinionsPerSummon = count;
+		SummonMinions();
+		MinionScene = saved;
+		MinionsPerSummon = savedCount;
+	}
+
+	protected void ResetSummonTimer() => _summonLeft = SummonInterval;
+
 	private void SummonMinions()
 	{
 		// Besiegte oder entfernte Helfer austragen, dann nur bis zur Obergrenze auffüllen

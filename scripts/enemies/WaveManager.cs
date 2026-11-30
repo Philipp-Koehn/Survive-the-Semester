@@ -9,8 +9,8 @@ using System.Collections.Generic;
 // Mit jeder Woche spawnen mehr Gegner, sie werden zäher, neue Gegnertypen kommen dazu
 // (alle Werte als Daten in Balance, siehe SemesterBalance / data/Enemies/semester_balance.tres),
 // in bestimmten Wochen erscheinen Zwischenprüfungen, und der Ort (Arena) wechselt nach Plan.
-// Nach der letzten Woche beginnt die Prüfungsphase: Die Klausur-Bosse kommen nacheinander,
-// der letzte ist der Endboss. Ist er besiegt, ist das Semester geschafft.
+// Nach der letzten Woche beginnt die Prüfungsphase mit dem Endboss (ExamBosses, heute nur "Der Professor"
+// mit drei Phasen). Ist der letzte Boss der Liste besiegt, ist das Semester geschafft.
 public partial class WaveManager : Node
 {
 	// Signale, z. B. für die UI (Fabian)
@@ -84,7 +84,6 @@ public partial class WaveManager : Node
 	private double _weekTime;
 	private double _sinceProgress;
 	private bool _emergencyStopped;
-	private Vector2? _lastBossDeathPosition;   // wo der letzte Klausur-Boss besiegt wurde
 	private Vector2? _plannedBossPosition;     // vorab festgelegte (und markierte) Stelle für den nächsten Boss
 	private int _examIndex = -1;   // aktueller Klausur-Boss
 	private bool _waitingForExam;  // Pause vor dem nächsten Klausur-Boss läuft
@@ -315,11 +314,9 @@ public partial class WaveManager : Node
 		_waitingForExam = true;
 		_timeLeft = ExamBossDelay;
 		WarnBoss(ExamBosses[_examIndex], ExamBossDelay);
-		// Der nächste Boss erscheint dort, wo der vorherige besiegt wurde (wie ein Phasenwechsel).
-		// Der erste Klausur-Boss hat keinen Vorgänger: normale Spawn-Stelle.
+		// Marker an der Stelle, an der der Boss erscheinen wird (normale Spawn-Stelle, frei, mit Abstand zum Spieler)
 		float radius = RadiusOf(ExamBosses[_examIndex]);
-		Vector2 desired = _lastBossDeathPosition ?? Spawner.FindSpawnPositionForRadius(radius);
-		MarkBoss(ExamBosses[_examIndex], desired, ExamBossDelay);
+		MarkBoss(ExamBosses[_examIndex], Spawner.FindSpawnPositionForRadius(radius), ExamBossDelay);
 	}
 
 	private void ProcessExamPhase(double delta)
@@ -334,7 +331,7 @@ public partial class WaveManager : Node
 		if (boss == null)
 			QueueNextExam(); // Szene fehlt: überspringen statt hängen zu bleiben
 		else
-			boss.Died += dead => { _lastBossDeathPosition = dead.GlobalPosition; QueueNextExam(); };
+			boss.Died += _ => QueueNextExam();
 	}
 
 	// Letzter Ort, dessen Startwoche erreicht ist
@@ -456,14 +453,29 @@ public partial class WaveManager : Node
 		EmitSignal(SignalName.BossSpawnMarked, BossNameOf(scene), pos, seconds);
 	}
 
-	// Radius eines Bosses aus seiner Szene (Kollisionsform), ohne ihn ins Spiel zu setzen
+	// Radius eines Bosses aus seiner Szene (Kollisionsform). Liest nur die Szenen-Beschreibung und erzeugt nichts
+	// (auch bei geerbten Szenen: erst die eigene, dann die Basisszene).
 	private static float RadiusOf(PackedScene scene)
 	{
-		if (scene == null) return SpawnPlacement.DefaultRadius;
-		Node node = scene.Instantiate();
-		float radius = SpawnPlacement.BodyRadius(node);
-		node.Free();
-		return radius;
+		while (scene != null)
+		{
+			SceneState state = scene.GetState();
+			for (int n = 0; n < state.GetNodeCount(); n++)
+			{
+				if (state.GetNodeName(n) != "CollisionShape2D") continue;
+				for (int p = 0; p < state.GetNodePropertyCount(n); p++)
+				{
+					if (state.GetNodePropertyName(n, p) != "shape") continue;
+					switch (state.GetNodePropertyValue(n, p).AsGodotObject())
+					{
+						case CircleShape2D circle: return circle.Radius;
+						case RectangleShape2D rect: return rect.Size.Length() / 2f;
+					}
+				}
+			}
+			scene = state.GetNodeInstance(0);
+		}
+		return SpawnPlacement.DefaultRadius;
 	}
 
 	private void WarnBoss(PackedScene scene, double seconds)

@@ -12,7 +12,8 @@ extends SceneTree
 #   ... -- haengen <szenario> Spieler hinter Hindernis, 6 Gegner von der anderen Seite: kommen sie an?
 #   ... -- ruhezone           Takt der Ruhezone: aus/an, Ankündigung, Bremse, vorzeitig aus beim Verstecken
 #   ... -- spender <ort>      Loot-Spender: springen auf, Loot frei, Gewichte (Item-Punkte aus)
-#   ... -- bossort <fall>     nächster Boss am Ort des vorherigen, Marker: mitte | rand | hindernis | spieler | zwischenpruefung
+#   ... -- bossort <fall>     Boss erscheint am Marker: professor | marker_betreten | zwischenpruefung
+#   ... -- endboss            Professor mit drei Phasen: Schwellen, Pause ohne Schaden, Angriffe weg, Signale, SemesterFinished
 #   ... -- items <ort>        Kisten und Item-Punkte: Anzahl, frei, Loot, Kiste füllt sich pro Woche
 #   ... -- wochenende <fall>  Woche endet durch Besiegen: kills | trittbrett | boss | nachzuegler | notbremse
 # Achtung: Läufe können über MetaProgress Credits in den lokalen Spielstand schreiben.
@@ -88,6 +89,14 @@ func _initialize():
 			wm.set("TestStartWeek", 15); wm.set("ExamBossDelay", 1.0)
 		wm.connect("BossSpawnMarked", func(n, pos, sec): marks.append([n, pos, sec]))
 		wm.connect("BossSpawned", func(b): spawn_positions.append(b.global_position))
+	elif mode == "endboss":
+		wm.set("TestStartWeek", 15); wm.set("ExamBossDelay", 0.5); wm.set("MaxWeekDuration", 0.0)
+		wm.connect("SemesterFinished", func(): eb_events.append(["semester_geschafft", snappedf(t, 0.01)]))
+		wm.connect("BossSpawned", func(b):
+			eb_boss = b
+			b.connect("PhaseChanged", func(ph): eb_events.append(["phase", ph]))
+			b.connect("PhaseTransition", func(on): eb_events.append(["pause_an" if on else "pause_aus", snappedf(t, 0.01)]))
+			b.connect("HealthChanged", func(hp, mx): eb_health.append(hp)))
 	elif mode == "items":
 		wm.set("TestStartWeek", LOCATION_WEEKS[args[1]])
 		wm.set("MaxWeekDuration", 0.0)
@@ -115,7 +124,7 @@ func _initialize():
 		var w = main.get_node("WaveManager")
 		w.connect("WeekChanged", func(wk): curve_rows.append(spawner_snapshot(wk)))
 		w.connect("ExamPhaseStarted", func(): curve_exam = spawner_snapshot(15))
-	if LOCATION_WEEKS.has(mode) or mode == "spawn" or mode == "ortswechsel" or mode == "items" or mode == "flaeche" or mode == "haengen" or mode == "ruhezone" or mode == "spender" or mode == "bossort":
+	if LOCATION_WEEKS.has(mode) or mode == "spawn" or mode == "ortswechsel" or mode == "items" or mode == "flaeche" or mode == "haengen" or mode == "ruhezone" or mode == "spender" or mode == "bossort" or mode == "endboss":
 		main.get_node("EnemySpawner").process_mode = Node.PROCESS_MODE_DISABLED
 		player.get_node("WeaponInventory").process_mode = Node.PROCESS_MODE_DISABLED
 	print("[TEST] Modus ", mode, " Woche ", week, " Dauer ", duration)
@@ -192,6 +201,7 @@ func _process(delta):
 		"ruhezone": return quiet_zone_test()
 		"spender": return dispenser_test()
 		"bossort": return boss_place_test()
+		"endboss": return endboss_test()
 	return soak_test()
 
 func soak_test() -> bool:
@@ -571,9 +581,11 @@ func hoersaal_test() -> bool:
 			step = 3
 		3:
 			player.global_position = Vector2(cos(t * 0.5), sin(t * 0.5)) * 500.0
+			if t > 8.0 and int(boss.get("CurrentPhase")) == 1:
+				boss.call("TakeDamage", 1100) # in Phase 2 (Bomben), Phase 1 hat nur Geschosse
 			if t < 21.5: return false
 			check(boss_path > 400.0, "Professor bewegt sich im Hörsaal (%.0f px in 20 s)" % boss_path)
-			check(max_ground > 0, "Bodenangriffe im Hörsaal (bis %d gleichzeitig)" % max_ground)
+			check(max_ground > 0, "Bodenangriffe im Hörsaal in Phase 2 (bis %d gleichzeitig)" % max_ground)
 			check(max_proj > 0, "Geschosse im Hörsaal (bis %d gleichzeitig)" % max_proj)
 			var arena = get_first_node_in_group("arena")
 			check(arena.call("IsInside", boss.global_position, 0.0), "Professor bleibt in der Arena")
@@ -1276,9 +1288,6 @@ func dispenser_test() -> bool:
 
 var marks := []
 var spawn_positions := []   # Boss-Position genau beim Erscheinen
-var death_pos := Vector2.ZERO
-var first_boss: Node
-var kill_t := 0.0
 
 func boss_place_test() -> bool:
 	var fall: String = OS.get_cmdline_user_args()[1]
@@ -1295,39 +1304,116 @@ func boss_place_test() -> bool:
 		return false
 	match step:
 		0:
-			if bosses.is_empty(): return timed_out(10.0, "erster Klausur-Boss erscheint")
-			first_boss = bosses[0]
-			check(marks.size() == 1 and first_boss.global_position.distance_to(marks[0][1]) <= 15.0, "Erster Klausur-Boss erscheint an seinem Marker")
-			var player_pos := Vector2(-700, 300)
-			match fall:
-				"mitte": death_pos = Vector2(0, 0)
-				"rand": death_pos = Vector2(1500, 850); player_pos = Vector2.ZERO
-				"hindernis": death_pos = Vector2(1200, 420); player_pos = Vector2.ZERO # neben Säule bei (1200, 550)
-				"spieler": player_pos = Vector2(300, 0); death_pos = Vector2(360, 0)
-			player.global_position = player_pos
-			first_boss.global_position = death_pos
-			first_boss.call("TakeDamage", 100000000)
-			kill_t = t
-			step = 1
-		1:
-			if t < kill_t + 0.2: return false
+			# Marker steht, Boss noch nicht da
+			if marks.is_empty(): return timed_out(10.0, "Marker für den Professor")
 			var ms := get_nodes_in_group("spawn_markers")
-			check(ms.size() == 1 and marks.size() == 2, "Marker für den nächsten Boss steht (%d Marker)" % ms.size())
+			check(ms.size() == 1 and marks[0][0] == "Der Professor", "Marker vor dem Professor %s" % str(marks))
 			if ms.size() == 1:
 				var m: Vector2 = ms[0].global_position
-				check(m.distance_to(marks[1][1]) < 1.0, "Signal BossSpawnMarked nennt die Marker-Stelle")
-				check(body_problem(m, ms[0].get("Radius")) == "", "Marker-Stelle ist frei (Radius %.0f)" % ms[0].get("Radius"))
-				match fall:
-					"mitte", "rand":
-						check(m.distance_to(death_pos) < 1.0, "%s: Marker genau am Ort des besiegten Bosses (%s / %s)" % [fall, m.round(), death_pos])
-					"hindernis":
-						check(m.distance_to(death_pos) > 1.0 and m.distance_to(death_pos) <= 200.0, "Stelle blockiert: nächste freie Stelle daneben (%s, %.0f px vom Todesort)" % [m.round(), m.distance_to(death_pos)])
-					"spieler":
-						check(m.distance_to(player.global_position) >= 349.0, "Zu nah am Spieler: Marker mit Abstand %.0f px" % m.distance_to(player.global_position))
+				check(body_problem(m, ms[0].get("Radius")) == "", "Marker-Stelle frei (Radius %.0f)" % ms[0].get("Radius"))
+				check(m.distance_to(player.global_position) >= 349.0, "Marker mit Abstand zum Spieler (%.0f px)" % m.distance_to(player.global_position))
+				if fall == "marker_betreten":
+					player.global_position = m # Spieler stellt sich auf den Marker
+			step = 1
+		1:
+			if spawn_positions.is_empty(): return timed_out(12.0, "Professor erscheint")
+			var p: Vector2 = spawn_positions[0]
+			if fall == "marker_betreten":
+				check(p.distance_to(player.global_position) >= 349.0 and p.distance_to(marks[0][1]) > 1.0,
+					"Spieler auf dem Marker: Professor erscheint daneben mit Abstand (%.0f px vom Spieler)" % p.distance_to(player.global_position))
+			else:
+				check(p.distance_to(marks[0][1]) < 1.0, "Professor erscheint genau am Marker (%s / %s)" % [p.round(), marks[0][1].round()])
+			return finish()
+	return false
+
+# ---------------------------------------------------------------- Endboss mit drei Phasen
+
+var eb_boss: Node
+var eb_events := []
+var eb_health := []
+var eb_seen := {}        # je Phase: maximale Anzahl Geschosse / Bodenangriffe, Sturmangriff gesehen
+var eb_mark := 0.0
+
+func eb_observe():
+	if not is_instance_valid(eb_boss) or eb_boss.get("IsTransitioning"): return
+	var ph := int(eb_boss.get("CurrentPhase"))
+	if not eb_seen.has(ph): eb_seen[ph] = {"geschosse": 0, "boden": 0, "sturm": false}
+	eb_seen[ph]["geschosse"] = max(eb_seen[ph]["geschosse"], count_class("enemy_attacks", "EnemyProjectile.cs"))
+	eb_seen[ph]["boden"] = max(eb_seen[ph]["boden"], count_class("enemy_attacks", "GroundAttack.cs"))
+	if eb_boss.velocity.length() > 400.0: eb_seen[ph]["sturm"] = true
+
+func eb_phases() -> Array:
+	var out := []
+	for e in eb_events: if e[0] == "phase": out.append(e[1])
+	return out
+
+func endboss_test() -> bool:
+	eb_observe()
+	if is_instance_valid(eb_boss):
+		player.global_position = eb_boss.global_position + Vector2(380, 0).rotated(t * 0.4) # in Reichweite bleiben
+	match step:
+		0:
+			if not is_instance_valid(eb_boss): return timed_out(5.0, "Professor erscheint")
+			check(get_nodes_in_group("bosses").size() == 1 and eb_boss.get("BossName") == "Der Professor", "Prüfungsphase: nur ein Boss, der Professor")
+			check(int(eb_boss.get("MaxHealth")) == 3000 and int(eb_boss.get("CurrentPhase")) == 1, "3000 HP, startet in Phase 1")
+			eb_mark = t
+			step = 1
+		1:
+			if t < eb_mark + 7.0: return false # Phase 1 beobachten
+			var ex_before := count("enemy_attacks")
+			eb_boss.call("TakeDamage", 1500) # 3000 -> wäre 1500, endet an der Schwelle 1980
+			check(int(eb_boss.get("Health")) == 1980, "Schaden endet an der Schwelle 66 %% (%d HP statt 1500)" % int(eb_boss.get("Health")))
+			check(eb_boss.get("IsTransitioning") == true and eb_phases() == [2], "Wechsel zu Phase 2 beginnt (%s)" % str(eb_phases()))
+			print("[ENDBOSS] Angriffe vor dem Wechsel: ", ex_before)
+			eb_mark = t
 			step = 2
 		2:
-			if t < kill_t + 1.4: return false
-			check(spawn_positions.size() == 2 and marks.size() == 2 and spawn_positions[1].distance_to(marks[1][1]) < 1.0,
-				"Nächster Boss (%s) erscheint genau am Marker (%s / %s)" % [marks[1][0] if marks.size() > 1 else "?", str(spawn_positions), str(marks)])
+			if t < eb_mark + 0.2: return false
+			check(count("enemy_attacks") == 0, "Laufende Geschosse und Bodenangriffe beim Wechsel entfernt")
+			var n_health := eb_health.size()
+			eb_boss.call("TakeDamage", 500)
+			check(int(eb_boss.get("Health")) == 1980 and eb_health.size() == n_health, "In der Wechselpause kein Schaden und kein HealthChanged")
+			step = 3
+		3:
+			if eb_boss.get("IsTransitioning"): return false
+			var pause := 0.0
+			for e in eb_events:
+				if e[0] == "pause_an": pause = -e[1]
+				if e[0] == "pause_aus": pause += e[1]; break
+			check(pause >= 1.6 and pause <= 1.9, "Wechselpause dauert %.2f s (1,75 s)" % pause)
+			var minions := 0
+			for e in get_nodes_in_group("enemies"): if not e.is_in_group("bosses"): minions += 1
+			check(minions >= 3, "Am Ende der Pause 3 Deadlines (%d Helfer)" % minions)
+			eb_mark = t
+			step = 4
+		4:
+			if t < eb_mark + 9.0: return false # Phase 2 beobachten
+			eb_boss.call("TakeDamage", 2000) # endet an der Schwelle 33 % = 990
+			check(int(eb_boss.get("Health")) == 990 and eb_phases() == [2, 3], "Schwelle 33 %%: Phase 3 (%d HP, %s)" % [int(eb_boss.get("Health")), str(eb_phases())])
+			step = 5
+		5:
+			if eb_boss.get("IsTransitioning"): return false
+			eb_mark = t
+			step = 6
+		6:
+			if t < eb_mark + 7.0: return false # Phase 3 beobachten
+			var s1: Dictionary = eb_seen.get(1, {}); var s2: Dictionary = eb_seen.get(2, {}); var s3: Dictionary = eb_seen.get(3, {})
+			print("[ENDBOSS] beobachtet: ", eb_seen)
+			check(s1.get("geschosse", 0) > 0 and s1.get("boden", 0) == 0 and not s1.get("sturm", true), "Phase 1 (Mathe): nur Geschosse")
+			check(s2.get("geschosse", 1) == 0 and s2.get("boden", 0) > 0 and s2.get("sturm", false), "Phase 2 (Programmieren): Bomben und Sturmangriff, keine Geschosse")
+			check(s3.get("geschosse", 0) > 0 and s3.get("boden", 0) > 0, "Phase 3 (Professor): Geschosse und Bodenausbrüche")
+			check(s3.get("geschosse", 0) > s1.get("geschosse", 0), "Phase 3 aggressiver als Phase 1 (%d statt %d Geschosse gleichzeitig)" % [s3.get("geschosse", 0), s1.get("geschosse", 0)])
+			var finished_early := false
+			for e in eb_events: if e[0] == "semester_geschafft": finished_early = true
+			check(not finished_early, "Semester noch nicht geschafft, solange der Professor lebt")
+			eb_boss.call("TakeDamage", 100000) # Phase 3 ist die letzte: kein Begrenzen mehr
+			eb_mark = t
+			step = 7
+		7:
+			if t < eb_mark + 0.3: return false
+			var done := false
+			for e in eb_events: if e[0] == "semester_geschafft": done = true
+			check(not is_instance_valid(eb_boss) or int(eb_boss.get("Health")) <= 0, "Professor in Phase 3 besiegt")
+			check(done and eb_phases() == [2, 3], "SemesterFinished nach dem Sieg in Phase 3 (%s)" % str(eb_events))
 			return finish()
 	return false

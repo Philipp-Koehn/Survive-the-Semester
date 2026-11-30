@@ -15,7 +15,7 @@ public partial class Enemy : CharacterBody2D
 	[Export] public int ContactDamage = 5;
 	[Export] public double DamageCooldown = 1.0;
 
-	public int Health { get; private set; }
+	public int Health { get; protected set; }
 
 	// Zwischenziel, z. B. eine Tür, wenn Spieler und Gegner in verschiedenen Räumen sind.
 	// Wird von SideRoom gesetzt und gelöscht. null = direkt zum Spieler.

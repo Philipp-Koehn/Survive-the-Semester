@@ -3,46 +3,91 @@
 [ext_resource type="PackedScene" uid="uid://5vwdpkhf26h8" path="res://scenes/enemies/enemy.tscn" id="1_base"]
 [ext_resource type="Script" path="res://scripts/enemies/ExamBoss.cs" id="2_script"]
 [ext_resource type="PackedScene" uid="uid://c43dijje2s2yf" path="res://scenes/enemies/deadline.tscn" id="3_minion"]
+[ext_resource type="Script" path="res://scripts/enemies/BossPhase.cs" id="4_phase"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_prof"]
 radius = 112.0
 
-[node name="Professor" unique_id=971391848 instance=ExtResource("1_base")]
-script = ExtResource("2_script")
-BossName = "Der Professor"
+[sub_resource type="Resource" id="Phase1_Mathe"]
+script = ExtResource("4_phase")
+PhaseName = "Mathe-Klausur"
+Tint = Color(0.55, 0.8, 1, 1)
+Speed = 60.0
+PreferredDistance = 350.0
+ProjectileSpeed = 230.0
+ProjectileDamage = 8
+ProjectileColor = Color(0.65, 0.9, 1, 1)
+AimedInterval = 2.2
+AimedShots = 3
+AimedSpreadDegrees = 24.0
+RingInterval = 3.5
+RingCount = 14
+
+[sub_resource type="Resource" id="Phase2_Programmieren"]
+script = ExtResource("4_phase")
+PhaseName = "Programmier-Klausur"
+Tint = Color(0.25, 0.35, 1, 1)
+Speed = 70.0
+PreferredDistance = 300.0
+GroundInterval = 3.0
+GroundAtPlayer = true
+GroundScatterCount = 2
+GroundScatterRadius = 260.0
+GroundRadius = 110.0
+GroundWarningTime = 2.0
+GroundDamage = 20
+GroundColor = Color(1, 0.55, 0.1, 1)
+DashInterval = 6.0
+DashWindup = 0.8
+DashSpeed = 520.0
+DashDuration = 0.6
 MinionScene = ExtResource("3_minion")
 SummonInterval = 6.0
-MinionsPerSummon = 3
-SummonRadius = 180.0
+MinionsPerSummon = 4
+
+[sub_resource type="Resource" id="Phase3_Professor"]
+script = ExtResource("4_phase")
+PhaseName = "Der Professor"
+Tint = Color(0.6, 0.15, 0.15, 1)
+Speed = 75.0
 PreferredDistance = 400.0
-AttackRange = 1000.0
 ProjectileSpeed = 320.0
 ProjectileDamage = 10
 ProjectileColor = Color(1, 0.3, 0.9, 1)
-AimedInterval = 1.6
+AimedInterval = 1.0
 AimedShots = 5
 AimedSpreadDegrees = 32.0
-RingInterval = 4.5
+RingInterval = 2.7
 RingCount = 16
-GroundInterval = 3.5
+GroundInterval = 2.1
 GroundAtPlayer = true
-GroundScatterCount = 2
+GroundScatterCount = 5
 GroundScatterRadius = 240.0
 GroundLineCount = 5
 GroundLineStagger = 0.15
 GroundRadius = 80.0
 GroundWarningTime = 1.0
 GroundDamage = 18
-Phase2HealthFraction = 0.5
-Phase2IntervalFactor = 0.6
-Phase2ExtraScatter = 3
-SummonOnlyInPhase2 = true
-Speed = 65.0
-MaxHealth = 1800
+MinionScene = ExtResource("3_minion")
+SummonInterval = 6.0
+MinionsPerSummon = 3
+
+[node name="Professor" unique_id=971391848 instance=ExtResource("1_base")]
+script = ExtResource("2_script")
+BossName = "Der Professor"
+SummonRadius = 180.0
+AttackRange = 1000.0
+Phases = Array[Resource]([SubResource("Phase1_Mathe"), SubResource("Phase2_Programmieren"), SubResource("Phase3_Professor")])
+PhaseThresholds = PackedFloat32Array(0.66, 0.33)
+PhaseTransitionTime = 1.75
+TransitionMinionScene = ExtResource("3_minion")
+TransitionMinionCount = 3
+Speed = 60.0
+MaxHealth = 3000
 ContactDamage = 25
 
 [node name="Sprite2D" parent="." index="0" unique_id=211322272]
-modulate = Color(0.3, 0.3, 0.3, 1)
+modulate = Color(0.55, 0.8, 1, 1)
 scale = Vector2(1.8, 1.8)
 
 [node name="CollisionShape2D" parent="." index="1" unique_id=1126489323]

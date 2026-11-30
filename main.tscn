@@ -9,8 +9,6 @@
 [ext_resource type="Script" uid="uid://byns0oyfd6bii" path="res://scripts/enemies/WaveManager.cs" id="7_272bh"]
 [ext_resource type="PackedScene" uid="uid://2ifqq2lfu5gv" path="res://scenes/enemies/midterm_exam.tscn" id="8_kek77"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/midterm_programming.tscn" id="12_midprog"]
-[ext_resource type="PackedScene" path="res://scenes/enemies/exam_math.tscn" id="13_exmath"]
-[ext_resource type="PackedScene" path="res://scenes/enemies/exam_programming.tscn" id="14_exprog"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/professor.tscn" id="15_prof"]
 
 [ext_resource type="Resource" path="res://data/Enemies/semester_balance.tres" id="16_balance"]
@@ -30,4 +28,4 @@ script = ExtResource("7_272bh")
 Spawner = NodePath("../EnemySpawner")
 Balance = ExtResource("16_balance")
 MidtermBosses = [ExtResource("8_kek77"), ExtResource("12_midprog")]
-ExamBosses = [ExtResource("13_exmath"), ExtResource("14_exprog"), ExtResource("15_prof")]
+ExamBosses = [ExtResource("15_prof")]
