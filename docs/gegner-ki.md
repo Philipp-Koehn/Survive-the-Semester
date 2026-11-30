@@ -1487,3 +1487,71 @@ Hausaufgaben-Stapel ab 5 und nochmal ab 9, Trittbrettfahrer ab 6.
 ### Offene Punkte
 - Ob Gegner hinter den neuen Hindernissen hängen bleiben, prüft Abschnitt 35.
 - **Fabian:** Grafiken für alle neuen Hindernisse (Platzhalterfarben siehe oben).
+
+## 35. Gegner bleiben nicht hängen: Umweg über die Ecke
+
+**Datum:** 30.11.2026
+**Dateien:** `scripts/enemies/Enemy.cs`, `scripts/enemies/SpawnPlacement.cs`, `scripts/enemies/FreeRider.cs`,
+`scripts/enemies/ExamBoss.cs`, `tests/headless/level_test.gd`, `tests/headless/run_tests.sh`
+
+### Problem
+Ohne Wegfindung laufen Gegner in gerader Linie auf den Spieler zu. Treffen sie frontal auf eine flache
+Seite, rutschen sie nicht entlang und bleiben stehen. Gemessen (Spieler hinter dem Hindernis, 6 Gegner von
+der anderen Seite, 12 s): Pavillon 1 von 6, Hecke 0, Regalreihe 0, Salatbar 0, Baumgruppe 3, Säule 3.
+Weil eine Woche erst endet, wenn alle Gegner erledigt sind, war das wichtig.
+
+### Umsetzung (alle Gegner und Bosse)
+1. **Feststecken erkennen:** Fortschritt wird über ein Zeitfenster von 0,3 s gemessen. Hat der Gegner in
+   dem Fenster ein Hindernis berührt und ist er weniger als 30 % des möglichen Wegs vorangekommen, steckt er fest.
+   Pro Bild zu messen reichte nicht: An Ecken rutscht die Physik ein Stück hin und her, das sah nach Fortschritt aus.
+2. **Umweg planen** (`PlanDetour`), Abstand jeweils eigener Radius + 16 px:
+   - Rechteck: die zwei Ecken der getroffenen Seite. Ist der Weg ab der ersten Ecke zum Spieler noch verdeckt,
+     kommt die zweite Ecke derselben Seite dazu.
+   - Kreis: ein Punkt seitlich und ein Punkt schräg Richtung Spieler.
+   - Gewählt wird die Seite mit dem kürzeren Weg. Punkte, an denen der Gegner nicht frei stehen kann, werden stark bestraft.
+3. **Umweg laufen**, bis der nächste Punkt erreicht ist oder der Weg zum Spieler **in voller Körperbreite** frei ist
+   (`SpawnPlacement.IsPathClear`, alle 0,1 s, frühestens nach 0,25 s). Spätestens nach (Weglänge ÷ Tempo) × 1,5 + 0,5 s,
+   mindestens 1,5 s: Langsame Gegner wie der Hausaufgaben-Stapel brauchen für denselben Umweg länger.
+4. **Gegen Zappeln:** Am selben Hindernis bleibt die gewählte Seite gemerkt (Umweg-Dauer + 1 s). Ein Umweg gilt mindestens 0,25 s.
+5. **Folge dem Vordermann:** Wer an einem Gegner hängen bleibt, der gerade einen Umweg läuft, übernimmt dessen Umweg.
+   Das löst die Fälle an der Wand, wo die hinteren Gegner nur den vorderen berühren.
+- **Vorrang:** Seminarraum-Wegpunkt > Umweg > eigene Bewegung des Gegnertyps.
+- **Ausnahmen:** fliehender Trittbrettfahrer (`FreeRider.UsesDetours`) und Sturmangriff (`ExamBoss.UsesDetours`).
+- **Kosten:** Gerechnet wird nur, wenn ein Gegner feststeckt. Die Wegprüfung läuft nur während eines Umwegs, alle 0,1 s.
+- Neu in `SpawnPlacement`: `OverlapsObstacle` und `IsPathClear`. Neu in `Enemy`: `HasDetour`, `DetourPoints`,
+  `GetDetourPoints()` (für Tests und eine spätere Debug-Anzeige).
+
+### Designentscheidungen
+- **Keine echte Wegfindung (Navmesh):** Alle Hindernisse sind konvex und stehen mindestens 170 px auseinander
+  (Abschnitt 34). Dafür reicht eine Ecke bzw. zwei. Navigation wäre mehr Aufwand, kostet bei 60 Gegnern mehr
+  Rechenzeit (Intel-Iris) und hätte alle Arena-Szenen betroffen.
+- **Weg mit Körperbreite statt dünnem Strahl:** Ein Strahl ist am Rand eines Hindernisses schon frei, obwohl der
+  Körper noch anstößt. Das führte zu Zappeln (bis zu 23 Richtungswechsel).
+
+### Test
+- Neuer Test **`haengen <szenario> [isoliert|gedraenge]`**, 11 Szenarien. Neue Hindernisse: Pavillon, Baumgruppe,
+  Hecke, Regalreihe, Säule, Salatbar. Alte Hindernisse: Mensa-Tisch, Mülleimer, Spinde, Sitzreihe und Wandregal
+  (Gegner an der Wand entlang).
+  - **isoliert** (Test-Gegner stoßen nicht aneinander): alle erreichen den Spieler (bis 130 px) innerhalb von 20 s,
+    keiner steht länger als 1 s fest am Hindernis.
+  - **gedraenge** (wie im Spiel): am Ende klebt kein Gegner am Hindernis, ohne vorbei zu sein.
+  - beide: höchstens 2 abrupte Richtungsumkehrungen pro Gegner, solange er weiter als 250 px weg ist (kein Zappeln).
+  - **Ergebnis: alle 11 Szenarien in beiden Varianten bestanden**, im Gedränge 6 von 6 bzw. 4 von 4.
+- Die Tests messen ihre Zeit jetzt in **Simulationszeit** (gezählte Physikschritte). Unter Last (viele Godot-Läufe
+  gleichzeitig) rechnet Godot nicht alle Physikschritte nach, mit Echtzeit kamen Gegner deshalb in derselben Testzeit
+  unterschiedlich weit.
+- Komplette Suite grün: 50 Prüf-Läufe, 203 Prüfungen, 8 Dauerläufe ohne `ERROR`, keine Abbrüche.
+
+### Probleme & Lösungen
+| Beobachtung | Ursache | Lösung |
+|---|---|---|
+| Zappeln an Hecke und Regalreihe | Sichtprüfung mit dünnem Strahl | Wegprüfung mit Körperbreite, zweite Ecke, Seitengedächtnis |
+| Gegner an der Wand bewegen sich nicht | Hintere Gegner berühren nur den vorderen | „Folge dem Vordermann“ |
+| Gegner an Hecken-Ecke ohne Umweg | Pro Bild gemessen sah Ecken-Rutschen nach Fortschritt aus | Messung über 0,3-s-Fenster |
+| Stapel kehrt kurz vor der Ecke um | Feste Höchstdauer 2,5 s zu kurz für 60 px/s | Höchstdauer aus Weglänge und Tempo |
+| „Alle 6 bis 130 px“ unerreichbar | Am Hindernis passen nur 3–4 Gegner um den Spieler | Test isoliert (streng) und im Gedränge (Endzustand) |
+| Ergebnisse schwankten | Echtzeit statt Simulationszeit unter Last | Testzeit = Physikschritte |
+
+### Offene Punkte
+- Bei sehr dichten Gruppen von Hindernissen (Abstand < 170 px) kann der Umweg an seine Grenzen kommen.
+  Die Regeln aus Abschnitt 34 verhindern solche Gruppen. Neue Hindernisse bitte mit `flaeche` und `haengen` testen.

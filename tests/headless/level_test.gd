@@ -9,6 +9,7 @@ extends SceneTree
 #   ... -- kurve              Spawner-Werte jeder Woche = data/Enemies/semester_balance.tres
 #   ... -- gruppe             Gruppen-Spawn (3 pro Spawn in Woche 12) und Obergrenze
 #   ... -- flaeche <ort>      Flood-Fill (keine Sackgassen/abgeschlossenen Flächen), freie Mitte/Radwege/Sprenger/Kisten/Items
+#   ... -- haengen <szenario> Spieler hinter Hindernis, 6 Gegner von der anderen Seite: kommen sie an?
 #   ... -- items <ort>        Kisten und Item-Punkte: Anzahl, frei, Loot, Kiste füllt sich pro Woche
 #   ... -- wochenende <fall>  Woche endet durch Besiegen: kills | trittbrett | boss | nachzuegler | notbremse
 # Achtung: Läufe können über MetaProgress Credits in den lokalen Spielstand schreiben.
@@ -66,6 +67,9 @@ func _initialize():
 	elif mode == "flaeche":
 		wm.set("TestStartWeek", LOCATION_WEEKS[args[1]])
 		wm.set("MaxWeekDuration", 0.0)
+	elif mode == "haengen":
+		wm.set("TestStartWeek", STUCK_CASES[args[1]][0])
+		wm.set("MaxWeekDuration", 0.0)
 	elif mode == "items":
 		wm.set("TestStartWeek", LOCATION_WEEKS[args[1]])
 		wm.set("MaxWeekDuration", 0.0)
@@ -93,7 +97,7 @@ func _initialize():
 		var w = main.get_node("WaveManager")
 		w.connect("WeekChanged", func(wk): curve_rows.append(spawner_snapshot(wk)))
 		w.connect("ExamPhaseStarted", func(): curve_exam = spawner_snapshot(15))
-	if LOCATION_WEEKS.has(mode) or mode == "spawn" or mode == "ortswechsel" or mode == "items" or mode == "flaeche":
+	if LOCATION_WEEKS.has(mode) or mode == "spawn" or mode == "ortswechsel" or mode == "items" or mode == "flaeche" or mode == "haengen":
 		main.get_node("EnemySpawner").process_mode = Node.PROCESS_MODE_DISABLED
 		player.get_node("WeaponInventory").process_mode = Node.PROCESS_MODE_DISABLED
 	print("[TEST] Modus ", mode, " Woche ", week, " Dauer ", duration)
@@ -127,7 +131,9 @@ func check(ok: bool, text: String):
 		fails += 1
 
 func _process(delta):
-	t += delta
+	# Testzeit = Simulationszeit (gezählte Physikschritte). Unter Last rechnet Godot nicht alle
+	# Physikschritte nach; mit Echtzeit würden Gegner in derselben Testzeit weniger weit kommen.
+	t = Engine.get_physics_frames() / float(Engine.physics_ticks_per_second)
 	if _exiting > 0: return clean_exit()
 	# Level-Up-Auswahl pausiert das Spiel: automatisch die erste Option wählen
 	var up = player.get_node("UpgradeManager")
@@ -147,6 +153,7 @@ func _process(delta):
 		"wochenende": return week_end_test()
 		"items": return items_test()
 		"flaeche": return area_test()
+		"haengen": return stuck_test()
 	return soak_test()
 
 func soak_test() -> bool:
@@ -997,3 +1004,139 @@ func area_test() -> bool:
 	check(dead == 0, "Keine engen Sackgassen (%d Felder mit nur einem Ausgang) %s" % [dead, ", ".join(dead_ex)])
 	check(pct >= 75.0, "Genug Platz zum Ausweichen (%.0f %% begehbar, mindestens 75 %%)" % pct)
 	return finish()
+
+# ---------------------------------------------------------------- Hängenbleiben hinter Hindernissen
+
+# Szenario: [Woche, Hindernis-Name, Richtung Gegner -> Spieler, Formation, Abstand]
+# "spread" = 6 Gegner (4 normal, 2 Stapel) quer verteilt, "queue" = 4 normale Gegner hintereinander an der Wand
+const STUCK_CASES = {
+	"pavillon": [3, "Pavillon1", Vector2.LEFT, "spread", 350.0],
+	"baumgruppe": [3, "Baum1", Vector2.UP, "spread", 350.0],
+	"hecke": [3, "Hecke1", Vector2.DOWN, "spread", 350.0],
+	"regalreihe": [6, "RegalReihe3", Vector2.RIGHT, "spread", 350.0],
+	"saeule": [12, "Saeule2", Vector2.UP, "spread", 350.0],
+	"tisch": [9, "Salatbar", Vector2.UP, "spread", 350.0],
+	# alte Hindernisse
+	"tisch_alt": [9, "Tisch1", Vector2.DOWN, "spread", 350.0],
+	"muelleimer": [1, "Muelleimer1", Vector2.RIGHT, "spread", 350.0],
+	"spinde": [1, "Spinde2", Vector2.RIGHT, "queue", 300.0],
+	"sitzreihe": [12, "SitzreiheOben1", Vector2.RIGHT, "queue", 170.0],
+	"regal_wand": [6, "RegalOben1", Vector2.RIGHT, "queue", 250.0],
+}
+var stuck_min := {}
+var stuck_dir := {}
+var stuck_flips := {}
+var stuck_sample := 0.0
+var stuck_pressed := {}   # wie lange ein Gegner am Hindernis steht, ohne voranzukommen
+var stuck_worst := {}
+var stuck_lastpos := {}
+
+func half_along(o: Node, d: Vector2) -> float:
+	for c in o.get_children():
+		if c is CollisionShape2D and c.shape != null:
+			if c.shape is CircleShape2D: return c.shape.radius
+			return abs(d.x) * c.shape.size.x / 2 + abs(d.y) * c.shape.size.y / 2
+	return 32.0
+
+func stuck_test() -> bool:
+	var case_name: String = OS.get_cmdline_user_args()[1]
+	var cfg = STUCK_CASES[case_name]
+	match step:
+		0:
+			if t < 0.6: return false
+			var arena = get_first_node_in_group("arena")
+			var o: Node2D = arena.get_node(cfg[1])
+			var d: Vector2 = cfg[2]
+			var h := half_along(o, d)
+			player.global_position = o.global_position + d * (h + 70.0)
+			var across := Vector2(-d.y, d.x)
+			var start: Vector2 = o.global_position - d * (h + cfg[4])
+			if cfg[3] == "spread":
+				var i := 0
+				for off in [-150, -90, -30, 30, 90, 150]:
+					var path := "res://scenes/enemies/homework_stack.tscn" if i >= 4 else "res://scenes/enemies/enemy.tscn"
+					stuck_min[spawn_enemy(path, start + across * off)] = 99999.0
+					i += 1
+			else: # an der Wand hintereinander
+				for k in 4:
+					stuck_min[spawn_enemy("res://scenes/enemies/enemy.tscn", start - d * k * 55.0)] = 99999.0
+			var crowd := OS.get_cmdline_user_args().size() > 2 and OS.get_cmdline_user_args()[2] == "gedraenge"
+			for e in stuck_min.keys():
+				stuck_dir[e] = Vector2.ZERO
+				stuck_flips[e] = 0
+				stuck_pressed[e] = 0.0
+				stuck_worst[e] = 0.0
+				stuck_lastpos[e] = e.global_position
+				if not crowd:
+					e.collision_layer = 2 # isoliert: Test-Gegner stoßen nicht aneinander, nur ans Hindernis
+					e.collision_mask = 1
+			step = 1
+		1:
+			var sample := t - stuck_sample >= 0.1
+			if sample: stuck_sample = t
+			for e in stuck_min.keys():
+				if not is_instance_valid(e): continue
+				var dist: float = e.global_position.distance_to(player.global_position)
+				stuck_min[e] = min(stuck_min[e], dist)
+				# Hängen: berührt ein Hindernis und kommt kaum voran (< 10 px pro 0,1 s), solange er noch nicht da ist
+				if sample:
+					var touching_obstacle := false
+					for i in e.get_slide_collision_count():
+						var col = e.get_slide_collision(i).get_collider()
+						if col is Node and col.is_in_group("obstacles"): touching_obstacle = true
+					if touching_obstacle and dist > 250.0 and e.global_position.distance_to(stuck_lastpos[e]) < 10.0:
+						stuck_pressed[e] += 0.1
+						stuck_worst[e] = max(stuck_worst[e], stuck_pressed[e])
+					else:
+						stuck_pressed[e] = 0.0
+					stuck_lastpos[e] = e.global_position
+				# Zappeln: abrupte Umkehr der Laufrichtung, solange der Gegner noch unterwegs ist
+				if sample and dist > 250.0 and e.velocity.length() > 10.0:
+					var v: Vector2 = e.velocity.normalized()
+					if stuck_dir[e] != Vector2.ZERO and v.dot(stuck_dir[e]) < -0.5: stuck_flips[e] += 1
+					stuck_dir[e] = v
+			if t < 20.6: return false
+			var ok := 0
+			var stuck := []
+			var max_flips := 0
+			var o2: Node2D = get_first_node_in_group("arena").get_node(cfg[1])
+			var crowd := OS.get_cmdline_user_args().size() > 2 and OS.get_cmdline_user_args()[2] == "gedraenge"
+			for e in stuck_min.keys():
+				max_flips = max(max_flips, stuck_flips[e])
+				var arrived: bool = stuck_min[e] <= 130.0
+				if crowd:
+					# im Gedränge: nicht mehr am Hindernis kleben (vorbei oder nicht in Berührung)
+					var past: bool = (e.global_position - o2.global_position).dot(cfg[2]) > 0.0
+					var touching: bool = not path_clear_gd(e.global_position, e.global_position, body_radius(e) + 3.0) or body_problem(e.global_position, body_radius(e) + 3.0).begins_with("in Hindernis")
+					arrived = arrived or past or not touching
+				if arrived: ok += 1
+				else:
+					var cols := []
+					for i in e.get_slide_collision_count(): cols.append(str(e.get_slide_collision(i).get_collider().name))
+					stuck.append("%s bei %s (%.0f px, v=%s, Umweg=%s, Kontakt=%s)" % [e.name, e.global_position.round(), stuck_min[e], e.velocity.round(), e.get("HasDetour"), str(cols)])
+			var label := "im Gedränge: kein Gegner klebt am Hindernis" if crowd else "isoliert: Gegner erreichen den Spieler in 20 s"
+			check(stuck.is_empty(), "%s %s: %d von %d %s" % [case_name, label, ok, stuck_min.size(), str(stuck)])
+			check(max_flips <= 2, "%s: kein Zappeln (höchstens %d Richtungsumkehrungen pro Gegner)" % [case_name, max_flips])
+			var worst := 0.0
+			for e in stuck_worst.keys(): worst = max(worst, stuck_worst[e])
+			if not crowd:
+				check(worst <= 1.0, "%s: kein Gegner steht länger als 1 s fest am Hindernis (längstes: %.1f s)" % [case_name, worst])
+			return finish()
+	return false
+
+# gerader Weg mit Körperbreite frei von Hindernissen? (geometrisch, unabhängig vom Spielcode)
+func path_clear_gd(from: Vector2, to: Vector2, r: float) -> bool:
+	var length := from.distance_to(to)
+	var d := r
+	while d < length:
+		var p := from.lerp(to, d / length)
+		for o in get_nodes_in_group("obstacles"):
+			for c in o.get_children():
+				if not (c is CollisionShape2D) or c.disabled or c.shape == null: continue
+				if c.shape is RectangleShape2D:
+					var half: Vector2 = c.shape.size / 2
+					if p.clamp(c.global_position - half, c.global_position + half).distance_to(p) < r - 1.0: return false
+				elif c.shape is CircleShape2D and c.global_position.distance_to(p) < c.shape.radius + r - 1.0:
+					return false
+		d += r
+	return true

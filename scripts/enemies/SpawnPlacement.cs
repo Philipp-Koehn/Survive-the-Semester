@@ -46,6 +46,33 @@ public static class SpawnPlacement
 		return true;
 	}
 
+	// Überlappt ein Kreis ein Hindernis? (nur Hindernisse, keine Arena-Grenze und keine Sperrzonen)
+	public static bool OverlapsObstacle(SceneTree tree, Vector2 pos, float radius)
+	{
+		foreach (Node node in tree.GetNodesInGroup("obstacles"))
+		{
+			foreach (Node child in node.GetChildren())
+			{
+				if (child is CollisionShape2D cs && !cs.Disabled && Overlaps(cs, pos, radius))
+					return true;
+			}
+		}
+		return false;
+	}
+
+	// Kann sich ein Körper mit diesem Radius auf gerader Linie von "from" nach "to" bewegen, ohne Hindernisse zu berühren?
+	public static bool IsPathClear(SceneTree tree, Vector2 from, Vector2 to, float radius)
+	{
+		float length = from.DistanceTo(to);
+		float step = Mathf.Max(radius, 16f);
+		for (float d = step; d < length; d += step)
+		{
+			if (OverlapsObstacle(tree, from.Lerp(to, d / length), radius - 1f))
+				return false;
+		}
+		return true;
+	}
+
 	// Sucht ab "desired" in Ringen nach außen die nächste freie Stelle.
 	// Gibt "desired" zurück, wenn es keine gibt (praktisch nur bei einer voll zugebauten Arena).
 	public static Vector2 FindFreeNear(SceneTree tree, Vector2 desired, float radius, float wallMargin = 0f)

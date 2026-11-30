@@ -15,7 +15,7 @@ echo '{"Credits":0,"UnlockedStarters":[],"SelectedStarter":"","PassiveLevels":[0
 
 dotnet build > "$OUT/build.log" 2>&1 || { echo "Build fehlgeschlagen, siehe $OUT/build.log"; exit 1; }
 
-run() { "$GODOT" --headless --path . --quit-after 20000 -s res://tests/headless/level_test.gd -- "$@" > "$OUT/$(echo "$@" | tr ' ' '_').log" 2>&1; }
+run() { "$GODOT" --headless --path . --quit-after 40000 -s res://tests/headless/level_test.gd -- "$@" > "$OUT/$(echo "$@" | tr ' ' '_').log" 2>&1; }
 
 # Wochen: 1 Gänge, 3 Campus, 5 Campus + Zwischenprüfung, 6 Bibliothek, 9 Mensa,
 # 10 Mensa + Zwischenprüfung, 12 Hörsaal, 15 Prüfungsphase
@@ -32,6 +32,15 @@ wait
 for l in gaenge campus bibliothek mensa hoersaal; do run items "$l" & done
 wait
 for l in gaenge campus bibliothek mensa hoersaal; do run flaeche "$l" & done
+wait
+# Hängenbleiben hinter Hindernissen: isoliert (nur das Hindernis) und im Gedränge, je 8 gleichzeitig
+n=0
+for v in isoliert gedraenge; do
+  for c in pavillon baumgruppe hecke regalreihe saeule tisch tisch_alt muelleimer spinde sitzreihe regal_wand; do
+    run haengen "$c" "$v" &
+    n=$((n + 1)); [ $((n % 8)) -eq 0 ] && wait
+  done
+done
 wait
 for w in $SPAWN_WEEKS; do run spawn "$w" & done
 wait

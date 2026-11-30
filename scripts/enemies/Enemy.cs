@@ -3,6 +3,8 @@ using Godot;
 // Basis-Gegner: läuft direkt auf den Spieler zu und macht Kontaktschaden.
 // Alle Gegnertypen (Deadline, Hausaufgaben-Stapel, Trittbrettfahrer, Müdigkeit, Bosse) bauen hierauf auf.
 // Untertypen ändern das Verhalten über GetMoveDirection, GetMoveSpeed und OnPlayerContact.
+// Ohne Wegfindung: Steckt ein Gegner an einem Hindernis fest, nimmt er einen Umweg über die nächste
+// Ecke bzw. Seite des Hindernisses (siehe UpdateDetour). Alle Hindernisse sind Rechtecke oder Kreise.
 public partial class Enemy : CharacterBody2D
 {
 	// Wird ausgelöst, wenn der Gegner stirbt (z. B. für Bosse, XP, Statistik)
@@ -42,6 +44,36 @@ public partial class Enemy : CharacterBody2D
 	// Darf der Gegner gerade einem Wegpunkt folgen? (Der fliehende Trittbrettfahrer z. B. nicht)
 	protected virtual bool FollowsWaypoints => true;
 
+	// Darf der Gegner gerade Umwege um Hindernisse nehmen? (nicht auf der Flucht, nicht im Sturmangriff)
+	protected virtual bool UsesDetours => true;
+
+	// ---------- Umweg über die Ecke ----------
+	private const double BlockedWindow = 0.3;         // Fortschritt wird über dieses Zeitfenster gemessen
+	private const float BlockedProgress = 0.3f;       // "fest" = im Fenster weniger als 30 % des möglichen Wegs
+	private const double MinMaxDetourTime = 1.5;      // Umweg spätestens nach (Weglänge / Tempo) × 1,5 + 0,5 s beenden, mindestens so lange
+	private const double MinDetourTime = 0.25;        // gegen Zappeln: Umweg gilt mindestens so lange
+	private const double SideMemoryExtra = 1.0;       // Seite merken: Umweg-Dauer plus so lange
+	private const float DetourMargin = 16f;           // Abstand zur Ecke zusätzlich zum eigenen Radius
+	private readonly System.Collections.Generic.List<Vector2> _detourPoints = new();
+	private double _detourTime;
+	private double _detourMaxTime;
+	private double _windowTime;
+	private float _windowExpected;
+	private Vector2 _windowStart;
+	private CollisionShape2D _windowObstacle;
+	private Vector2 _windowNormal;
+	private Enemy _windowLeader;
+	private double _sightCheckLeft;
+	private Vector2 _lastPosition;
+	private float _bodyRadius = -1f;
+	private ulong _sideObstacleId;
+	private int _sideChoice;
+	private double _sideMemoryLeft;
+	public bool HasDetour => _detourPoints.Count > 0;
+	public System.Collections.Generic.IReadOnlyList<Vector2> DetourPoints => _detourPoints;
+	// Für Tests und spätere Debug-Anzeige: aktuelle Umweg-Punkte als Godot-Array
+	public Godot.Collections.Array<Vector2> GetDetourPoints() => new(_detourPoints);
+
 	// Normale Gegner werden mit jeder Woche zäher (Faktor kommt vom EnemySpawner), Bosse nicht
 	protected virtual bool ScalesWithWeek => true;
 
@@ -62,12 +94,21 @@ public partial class Enemy : CharacterBody2D
 			if (Player == null) return;
 		}
 
-		// Verfolgungs-KI: Standard ist direkt in Richtung Spieler
-		Vector2 direction = Waypoint is Vector2 waypoint && FollowsWaypoints
-			? GlobalPosition.DirectionTo(waypoint)
-			: GetMoveDirection();
-		Velocity = direction * GetMoveSpeed() * SpeedFactor;
+		// Verfolgungs-KI: Standard ist direkt in Richtung Spieler.
+		// Vorrang: Wegpunkt (Nebenraum) > Umweg um ein Hindernis > eigene Richtung des Typs
+		Vector2 direction;
+		if (Waypoint is Vector2 waypoint && FollowsWaypoints)
+			direction = GlobalPosition.DirectionTo(waypoint);
+		else if (_detourPoints.Count > 0 && UsesDetours)
+			direction = GlobalPosition.DirectionTo(_detourPoints[0]);
+		else
+			direction = GetMoveDirection();
+
+		float speed = GetMoveSpeed() * SpeedFactor;
+		Velocity = direction * speed;
+		_lastPosition = GlobalPosition;
 		MoveAndSlide();
+		UpdateDetour(delta, speed * (float)delta);
 
 		// Kontakt mit Abklingzeit
 		_cooldownLeft -= delta;
@@ -98,6 +139,164 @@ public partial class Enemy : CharacterBody2D
 	protected virtual void OnPlayerContact(Node player)
 	{
 		player.Call("TakeDamage", ContactDamage);
+	}
+
+	// Erkennt Feststecken und plant bzw. beendet den Umweg
+	private void UpdateDetour(double delta, float expectedMove)
+	{
+		_sideMemoryLeft -= delta;
+		if (!UsesDetours || (Waypoint.HasValue && FollowsWaypoints) || Player == null)
+		{
+			_detourPoints.Clear();
+			ResetWindow();
+			return;
+		}
+		if (_bodyRadius < 0) _bodyRadius = SpawnPlacement.BodyRadius(this);
+
+		if (_detourPoints.Count > 0)
+		{
+			_detourTime += delta;
+			_sightCheckLeft -= delta;
+			if (GlobalPosition.DistanceTo(_detourPoints[0]) < 20f)
+				_detourPoints.RemoveAt(0);
+			if (_detourPoints.Count > 0 && _detourTime >= MinDetourTime && _sightCheckLeft <= 0)
+			{
+				// Weg zum Spieler mit voller Körperbreite frei? Dann direkt weiter.
+				_sightCheckLeft = 0.1;
+				if (SpawnPlacement.IsPathClear(GetTree(), GlobalPosition, Player.GlobalPosition, _bodyRadius))
+					_detourPoints.Clear();
+			}
+			if (_detourTime >= _detourMaxTime)
+				_detourPoints.Clear();
+			ResetWindow();
+			return;
+		}
+
+		// Woran stößt der Gegner? Hindernis -> eigener Umweg, Gegner mit Umweg -> diesem folgen
+		for (int i = 0; i < GetSlideCollisionCount(); i++)
+		{
+			KinematicCollision2D c = GetSlideCollision(i);
+			if (c.GetCollider() is Node node && node.IsInGroup("obstacles") && c.GetColliderShape() is CollisionShape2D cs)
+			{
+				_windowObstacle = cs;
+				_windowNormal = c.GetNormal();
+			}
+			else if (c.GetCollider() is Enemy other && other.HasDetour)
+			{
+				_windowLeader = other;
+			}
+		}
+
+		// Fortschritt über ein Zeitfenster messen: An Ecken rutscht die Physik pro Bild ein Stück hin und her,
+		// pro Bild sähe das nach Fortschritt aus, über das Fenster gesehen kommt der Gegner nicht voran.
+		if (_windowTime == 0) _windowStart = _lastPosition;
+		_windowTime += delta;
+		_windowExpected += expectedMove;
+		if (_windowTime < BlockedWindow) return;
+
+		bool blocked = _windowExpected > 0 && GlobalPosition.DistanceTo(_windowStart) < _windowExpected * BlockedProgress;
+		CollisionShape2D obstacle = _windowObstacle;
+		Vector2 hitNormal = _windowNormal;
+		Enemy leader = _windowLeader != null && IsInstanceValid(_windowLeader) ? _windowLeader : null;
+		ResetWindow();
+		if (!blocked) return;
+
+		_detourTime = 0;
+		_sightCheckLeft = 0;
+		if (obstacle != null && IsInstanceValid(obstacle))
+			PlanDetour(obstacle, hitNormal);
+		else if (leader != null && leader.HasDetour)
+		{
+			_detourPoints.AddRange(leader.DetourPoints); // dem Vordermann folgen
+			SetDetourTimeLimit();
+		}
+	}
+
+	// Langsame Gegner brauchen für denselben Umweg länger: Höchstdauer aus Weglänge und Tempo
+	private void SetDetourTimeLimit()
+	{
+		float length = 0;
+		Vector2 from = GlobalPosition;
+		foreach (Vector2 p in _detourPoints) { length += from.DistanceTo(p); from = p; }
+		float speed = Mathf.Max(GetMoveSpeed() * SpeedFactor, 10f);
+		_detourMaxTime = Mathf.Max(MinMaxDetourTime, length / speed * 1.5 + 0.5);
+	}
+
+	private void ResetWindow()
+	{
+		_windowTime = 0;
+		_windowExpected = 0;
+		_windowObstacle = null;
+		_windowLeader = null;
+	}
+
+	// Plant den Umweg um ein Rechteck (über eine oder zwei Ecken derselben Seite) bzw. einen Kreis
+	private void PlanDetour(CollisionShape2D cs, Vector2 normal)
+	{
+		float margin = _bodyRadius + DetourMargin;
+		Vector2 center = cs.GlobalPosition;
+		Vector2 target = Player.GlobalPosition;
+		var sides = new Vector2[2][];
+
+		if (cs.Shape is CircleShape2D circle)
+		{
+			float r = circle.Radius + margin;
+			Vector2 toTarget = center.DirectionTo(target);
+			Vector2 perp = toTarget.Orthogonal();
+			for (int s = 0; s < 2; s++)
+			{
+				float sign = s == 0 ? 1f : -1f;
+				sides[s] = new[] { center + perp * sign * r, center + (perp * sign + toTarget).Normalized() * r };
+			}
+		}
+		else if (cs.Shape is RectangleShape2D rect)
+		{
+			Vector2 h = rect.Size / 2f + new Vector2(margin, margin);
+			if (Mathf.Abs(normal.X) >= Mathf.Abs(normal.Y))
+			{
+				float near = center.X + Mathf.Sign(normal.X) * h.X, far = center.X - Mathf.Sign(normal.X) * h.X;
+				sides[0] = new[] { new Vector2(near, center.Y - h.Y), new Vector2(far, center.Y - h.Y) };
+				sides[1] = new[] { new Vector2(near, center.Y + h.Y), new Vector2(far, center.Y + h.Y) };
+			}
+			else
+			{
+				float near = center.Y + Mathf.Sign(normal.Y) * h.Y, far = center.Y - Mathf.Sign(normal.Y) * h.Y;
+				sides[0] = new[] { new Vector2(center.X - h.X, near), new Vector2(center.X - h.X, far) };
+				sides[1] = new[] { new Vector2(center.X + h.X, near), new Vector2(center.X + h.X, far) };
+			}
+		}
+		else
+		{
+			return;
+		}
+
+		// Seite wählen: kürzerer Weg, blockierte Punkte stark bestraft; am selben Hindernis dieselbe Seite behalten
+		ulong obstacleId = cs.GetInstanceId();
+		int best = 0;
+		float bestCost = float.MaxValue;
+		var bestPath = new System.Collections.Generic.List<Vector2>();
+		for (int s = 0; s < 2; s++)
+		{
+			var path = new System.Collections.Generic.List<Vector2> { sides[s][0] };
+			if (!SpawnPlacement.IsPathClear(GetTree(), sides[s][0], target, _bodyRadius))
+				path.Add(sides[s][1]);
+			float cost = 0;
+			Vector2 from = GlobalPosition;
+			foreach (Vector2 p in path)
+			{
+				cost += from.DistanceTo(p);
+				if (!SpawnPlacement.IsFree(GetTree(), p, _bodyRadius)) cost += 10000f;
+				from = p;
+			}
+			cost += from.DistanceTo(target);
+			if (_sideMemoryLeft > 0 && obstacleId == _sideObstacleId && s == _sideChoice) cost -= 100000f;
+			if (cost < bestCost) { bestCost = cost; best = s; bestPath = path; }
+		}
+		_detourPoints.AddRange(bestPath);
+		SetDetourTimeLimit();
+		_sideObstacleId = obstacleId;
+		_sideChoice = best;
+		_sideMemoryLeft = _detourMaxTime + SideMemoryExtra;
 	}
 
 	public virtual void TakeDamage(int amount)

@@ -23,6 +23,7 @@ public partial class FreeRider : Enemy
 
 	// Auf der Flucht läuft er vom Spieler weg, nicht zur Tür
 	protected override bool FollowsWaypoints => !IsFleeing;
+	protected override bool UsesDetours => !IsFleeing;
 
 	protected override Vector2 GetMoveDirection()
 	{

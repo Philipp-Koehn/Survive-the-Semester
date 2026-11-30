@@ -73,6 +73,9 @@ public partial class ExamBoss : Boss
 
 	protected override bool CanSummon => !SummonOnlyInPhase2 || InPhase2;
 
+	// Im Sturmangriff kein Umweg: der Boss stürmt geradeaus
+	protected override bool UsesDetours => _dash == DashState.None;
+
 	public override void _Ready()
 	{
 		base._Ready();
