@@ -11,6 +11,11 @@ public partial class SoundManager : Node
 	private const float EffektLautstaerke = -10f;
 	// So viel leiser wird die Musik kurz bei Hover und Klick
 	private const float MusikKurzLeiserUm = 10f;
+	// Durchsagen (z. B. Schulgong): so viele Sekunden wird die Musik aus- und danach wieder eingeblendet
+	private const float DurchsageAusblenden = 0.5f;
+	private const float DurchsageEinblenden = 1.5f;
+	// Wenn der Endboss stirbt: so viele Sekunden wartet das Finale, damit man erst boss_tot hört
+	private const float FinaleNachBossTot = 1.2f;
 	// ==============================
 
 	// ===== AUTOMATISCHE SPIEL-SOUNDS =====
@@ -18,7 +23,7 @@ public partial class SoundManager : Node
 	//   "gegner_tot"          – ein normaler Gegner stirbt
 	//   "boss_kommt"          – ein Prüfungs-Boss erscheint (auch die Endklausur)
 	//   "boss_tot"            – ein Boss wird besiegt (Prüfung bestanden)
-	//   "woche_neu"           – eine neue Semesterwoche beginnt
+	//   "woche_neu"           – Schulgong, nur einmal beim Spielstart
 	//   "semester_geschafft"  – alle Wochen überlebt
 	// Sobald die hier nicht stehen , wird es nicht abgespielt werden automatisch
 	// ======================================
@@ -34,6 +39,8 @@ public partial class SoundManager : Node
 	private readonly Dictionary<string, ulong> _zuletztGespielt = new();
 	private AudioStreamPlayer _musik;
 	private Node _letzteSzene;
+	private AudioStreamPlayer _durchsage; // läuft gerade ein Gong o. Ä.? (dann ist die Musik pausiert)
+	private const float StilleDb = -60f;
 
 	public override void _Ready()
 	{
@@ -52,6 +59,7 @@ public partial class SoundManager : Node
 		
 		//-------------------Arena Sounds-------------------
 		Eintragen("menu_musik", "res://assets/sounds/music/menu.mp3");
+		Eintragen("spiel_musik", "res://assets/sounds/music/spiel_musik.mp3");
 
 		//-------------------Spieler und Waffen Sounds-------------------
 		// Eintragen("kaffee", "res://assets/sounds/weapons/kaffee.ogg");
@@ -60,13 +68,13 @@ public partial class SoundManager : Node
 		//-----------------Gegner Sounds-----------------
 		// Gegner (spielen automatisch)
 		Eintragen("gegner_tot", "res://assets/sounds/enemies/gegner_tot.wav");
-		// Eintragen("boss_kommt", "res://assets/sounds/enemies/boss_kommt.ogg");
-		// Eintragen("boss_tot", "res://assets/sounds/enemies/boss_tot.ogg");
+		Eintragen("boss_kommt", "res://assets/sounds/enemies/boss_kommt.mp3");
+		Eintragen("boss_tot", "res://assets/sounds/enemies/boss_tot.wav");
 
 		//-----------------Semester und Neu Runde Sounds-----------------
 		// Semester (spielen automatisch)
-		// Eintragen("woche_neu", "res://assets/sounds/music/woche_neu.ogg");
-		// Eintragen("semester_geschafft", "res://assets/sounds/music/semester_geschafft.ogg");
+		Eintragen("woche_neu", "res://assets/sounds/music/woche_neu.mp3");
+		Eintragen("semester_geschafft", "res://assets/sounds/music/semester_geschafft.wav");
 
 		//-----------------Neben bei Sounds-----------------
 		// Spieler (Philipp ruft sie in seinem Code mit SoundManager.Play("...") auf)
@@ -80,7 +88,7 @@ public partial class SoundManager : Node
 				// Szenen, die hier nicht stehen, haben keine Musik (Musik stoppt automatisch).
 		MusikFuerSzene("sound_test", "menu_musik");
 		// MusikFuerSzene("hauptmenue", "menu_musik");   // Fabians Menü
-		// MusikFuerSzene("main", "spiel_musik");        // das eigentliche Spiel
+		MusikFuerSzene("main", "spiel_musik");           // das eigentliche Spiel
 		// ==========================================
 
 		GD.Print($"SoundManager: {_sounds.Count} Sounds geladen: {string.Join(", ", _sounds.Keys)}");
@@ -134,6 +142,34 @@ public partial class SoundManager : Node
 		}
 	}
 
+	// ===== TEST-TASTEN (nur beim Testen aus Godot heraus, nicht im fertigen Spiel) =====
+	//   F1 = boss_kommt    F2 = boss_tot    F3 = woche_neu (Gong)    F4 = semester_geschafft
+	public override void _UnhandledInput(InputEvent @event)
+	{
+		if (!OS.IsDebugBuild() || @event is not InputEventKey taste || !taste.Pressed || taste.Echo)
+			return;
+
+		switch (taste.Keycode)
+		{
+			case Key.F1: TesteSound("boss_kommt", durchsage: true); break;
+			case Key.F2: TesteSound("boss_tot", durchsage: false); break;
+			case Key.F3: TesteSound("woche_neu", durchsage: true); break;
+			case Key.F4: TesteSound("semester_geschafft", durchsage: true); break;
+			default: return;
+		}
+		GetViewport().SetInputAsHandled();
+	}
+
+	private static void TesteSound(string name, bool durchsage)
+	{
+		GD.Print($"SoundManager [Test-Taste]: spiele '{name}'");
+		if (durchsage)
+			PlayDurchsage(name);
+		else
+			Play(name);
+	}
+	// ==================================================================================
+
 	private void OnNodeAdded(Node node)
 	{
 		if (node.HasMeta("hat_sound"))
@@ -146,7 +182,8 @@ public partial class SoundManager : Node
 		}
 		else if (node is Boss boss)
 		{
-			PlayWennDa("boss_kommt");
+			// Als Durchsage: Musik pausiert, und in der Boss-Woche ersetzt der Boss-Sound den Gong
+			PlayDurchsageWennDa("boss_kommt");
 			boss.Died += _ => PlayWennDa("boss_tot");
 		}
 		else if (node is Enemy enemy)
@@ -155,8 +192,22 @@ public partial class SoundManager : Node
 		}
 		else if (node is WaveManager wellen)
 		{
-			wellen.WeekChanged += _ => PlayWennDa("woche_neu");
-			wellen.SemesterFinished += () => PlayWennDa("semester_geschafft");
+			// Gong und Semester-Ende sind "Durchsagen": Musik pausiert, solange sie laufen
+			// Der Gong kommt nur EINMAL, wenn das Spiel anfängt (nicht bei jeder neuen Woche)
+			bool gongSchonGespielt = false;
+			wellen.WeekChanged += _ =>
+			{
+				if (gongSchonGespielt)
+					return;
+				gongSchonGespielt = true;
+				PlayDurchsageWennDa("woche_neu");
+			};
+			// Das Semester endet, wenn der Endboss stirbt: erst boss_tot, kurz danach das Finale
+			wellen.SemesterFinished += () =>
+			{
+				var timer = GetTree().CreateTimer(FinaleNachBossTot);
+				timer.Timeout += () => PlayDurchsageWennDa("semester_geschafft");
+			};
 		}
 		else
 		{
@@ -173,10 +224,69 @@ public partial class SoundManager : Node
 			Play(name);
 	}
 
+	private static void PlayDurchsageWennDa(string name)
+	{
+		if (_instance != null && _instance._sounds.ContainsKey(name))
+			PlayDurchsage(name);
+	}
+
+	// Spielt einen langen Sound wie den Schulgong als "Durchsage":
+	// Die Musik wird ausgeblendet und pausiert, die Durchsage läuft allein,
+	// danach läuft die Musik an derselben Stelle weiter und wird wieder eingeblendet.
+	// Es läuft immer nur EINE Durchsage: eine neue ersetzt die alte
+	// (z. B. in Woche 5: Boss-Sound statt Gong, weil beide im selben Moment kommen).
+	public static void PlayDurchsage(string name)
+	{
+		if (_instance == null || !_instance._sounds.TryGetValue(name, out var stream))
+		{
+			GD.PrintErr($"SoundManager: Sound '{name}' gibt es nicht!");
+			return;
+		}
+
+		var musik = _instance._musik;
+
+		if (_instance._durchsage != null && IsInstanceValid(_instance._durchsage))
+		{
+			// Alte Durchsage abbrechen, Musik bleibt pausiert
+			_instance._durchsage.Stop();
+			_instance._durchsage.QueueFree();
+		}
+		else if (musik.Playing && !musik.StreamPaused)
+		{
+			_instance._musikTween?.Kill();
+			_instance._musikTween = _instance.CreateTween();
+			_instance._musikTween.TweenProperty(musik, "volume_db", StilleDb, DurchsageAusblenden);
+			_instance._musikTween.TweenCallback(Callable.From(() => { musik.StreamPaused = true; }));
+		}
+
+		var player = new AudioStreamPlayer();
+		player.Stream = stream;
+		player.VolumeDb = EffektLautstaerke;
+		// Keine Tonhöhen-Variation wie bei Play(): bei einer Melodie klingt das sonst schief
+		_instance.AddChild(player);
+		_instance._durchsage = player;
+		player.Finished += () =>
+		{
+			player.QueueFree();
+			if (_instance._durchsage != player)
+				return; // wurde schon durch eine neuere Durchsage ersetzt
+			_instance._durchsage = null;
+
+			_instance._musikTween?.Kill();
+			if (musik.Playing || musik.StreamPaused)
+			{
+				musik.StreamPaused = false;
+				_instance._musikTween = _instance.CreateTween();
+				_instance._musikTween.TweenProperty(musik, "volume_db", MusikLautstaerke, DurchsageEinblenden);
+			}
+		};
+		player.Play();
+	}
+
 	// Macht die Musik kurz leiser und dann sanft wieder normal laut
 	private void MusikKurzLeiser()
 	{
-		if (!_musik.Playing)
+		if (!_musik.Playing || _durchsage != null)
 			return;
 
 		_musikTween?.Kill();
@@ -226,14 +336,30 @@ public partial class SoundManager : Node
 			return;
 
 		_instance._musikTween?.Kill();
-		_instance._musik.VolumeDb = MusikLautstaerke;
 		_instance._musik.Stream = stream;
+
+		// Läuft gerade der Gong? Dann startet die Musik erst, wenn er fertig ist
+		if (_instance._durchsage != null)
+		{
+			_instance._musik.VolumeDb = StilleDb;
+			_instance._musik.Play();
+			_instance._musik.StreamPaused = true;
+			GD.Print($"SoundManager: Musik '{name}' wartet, bis die Durchsage vorbei ist");
+			return;
+		}
+
+		_instance._musik.StreamPaused = false;
+		_instance._musik.VolumeDb = MusikLautstaerke;
 		_instance._musik.Play();
 		GD.Print($"SoundManager: Musik '{name}' läuft (Lautstärke {MusikLautstaerke} dB)");
 	}
 
 	public static void StopMusic()
 	{
-		_instance?._musik.Stop();
+		if (_instance == null)
+			return;
+		_instance._musikTween?.Kill();
+		_instance._musik.Stop();
+		_instance._musik.StreamPaused = false;
 	}
 }

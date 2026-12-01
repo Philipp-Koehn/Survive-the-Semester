@@ -10,8 +10,7 @@
 [ext_resource type="PackedScene" uid="uid://2ifqq2lfu5gv" path="res://scenes/enemies/midterm_exam.tscn" id="8_kek77"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/midterm_programming.tscn" id="12_midprog"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/professor.tscn" id="15_prof"]
-
-[ext_resource type="Resource" path="res://data/Enemies/semester_balance.tres" id="16_balance"]
+[ext_resource type="Resource" uid="uid://df5oqsjn8jwnp" path="res://data/Enemies/semester_balance.tres" id="16_balance"]
 
 [node name="Main" type="Node2D" unique_id=1386934817]
 

@@ -1,13 +1,13 @@
-[gd_resource type="Resource" script_class="SemesterBalance" format=3]
+[gd_resource type="Resource" script_class="SemesterBalance" format=3 uid="uid://df5oqsjn8jwnp"]
 
-[ext_resource type="PackedScene" path="res://scenes/enemies/enemy.tscn" id="1_s8dyp"]
-[ext_resource type="Script" path="res://scripts/enemies/EnemySpawnEntry.cs" id="2_khix8"]
-[ext_resource type="PackedScene" path="res://scenes/enemies/deadline.tscn" id="3_qd0lm"]
+[ext_resource type="PackedScene" uid="uid://5vwdpkhf26h8" path="res://scenes/enemies/enemy.tscn" id="1_s8dyp"]
+[ext_resource type="Script" uid="uid://cwwnf8l6q3q8" path="res://scripts/enemies/EnemySpawnEntry.cs" id="2_khix8"]
+[ext_resource type="PackedScene" uid="uid://c43dijje2s2yf" path="res://scenes/enemies/deadline.tscn" id="3_qd0lm"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/tiredness.tscn" id="4_uehbx"]
-[ext_resource type="PackedScene" path="res://scenes/enemies/homework_stack.tscn" id="5_xv2a1"]
+[ext_resource type="PackedScene" uid="uid://bokvke5pm2kid" path="res://scenes/enemies/homework_stack.tscn" id="5_xv2a1"]
 [ext_resource type="PackedScene" path="res://scenes/enemies/free_rider.tscn" id="6_l7vrg"]
-[ext_resource type="Script" path="res://scripts/enemies/WeekBalance.cs" id="7_60fda"]
-[ext_resource type="Script" path="res://scripts/enemies/SemesterBalance.cs" id="8_uul4l"]
+[ext_resource type="Script" uid="uid://bcpq77uj25xhh" path="res://scripts/enemies/WeekBalance.cs" id="7_60fda"]
+[ext_resource type="Script" uid="uid://c1atsh2i7wkfr" path="res://scripts/enemies/SemesterBalance.cs" id="8_uul4l"]
 
 [sub_resource type="Resource" id="Resource_ufgp8"]
 script = ExtResource("2_khix8")
