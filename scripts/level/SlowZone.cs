@@ -46,7 +46,8 @@ public partial class SlowZone : LevelElement
 		ZIndex = RoomFloorZ;
 		AddToGroup("slow_zones");
 
-		var area = new Area2D { Monitorable = false };
+		// erkennt Spieler (Ebene 1) und Gegner (eigene Ebene, siehe Enemy.EnemyLayer)
+		var area = new Area2D { Monitorable = false, CollisionMask = Enemy.WorldLayer | Enemy.EnemyLayer };
 		Shape2D shape = Shape == ZoneShape.Circle
 			? new CircleShape2D { Radius = Radius }
 			: new RectangleShape2D { Size = Size };

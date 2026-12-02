@@ -46,6 +46,8 @@ run ortswechsel &
 run kurve &
 run gruppe &
 run ruhezone &
+run durchlaufen &
+run dash &
 wait
 for c in kills trittbrett boss nachzuegler notbremse; do run wochenende "$c" & done
 wait

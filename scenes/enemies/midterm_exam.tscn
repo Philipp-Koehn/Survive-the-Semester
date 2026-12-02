@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://2ifqq2lfu5gv"]
 
 [ext_resource type="PackedScene" uid="uid://5vwdpkhf26h8" path="res://scenes/enemies/enemy.tscn" id="1_pgwo6"]
-[ext_resource type="Script" uid="uid://coxm4587nm0lg" path="res://scripts/enemies/Boss.cs" id="2_o6xgo"]
+[ext_resource type="Script" path="res://scripts/enemies/ExamBoss.cs" id="2_o6xgo"]
 [ext_resource type="PackedScene" uid="uid://c43dijje2s2yf" path="res://scenes/enemies/deadline.tscn" id="3_0ki06"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_nwsy4"]
@@ -16,6 +16,12 @@ MinionsPerSummon = 3
 SummonRadius = 150.0
 MaxMinionsAlive = 6
 MinionTotal = 15
+AttackRange = 800.0
+ProjectileSpeed = 200.0
+ProjectileDamage = 6
+AimedInterval = 3.5
+AimedShots = 2
+AimedSpreadDegrees = 14.0
 Speed = 70.0
 MaxHealth = 500
 ContactDamage = 15

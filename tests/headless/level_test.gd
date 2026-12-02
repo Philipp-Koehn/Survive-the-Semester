@@ -14,6 +14,8 @@ extends SceneTree
 #   ... -- spender <ort>      Loot-Spender: springen auf, Loot frei, Gewichte (Item-Punkte aus)
 #   ... -- bossort <fall>     Boss erscheint am Marker: professor | marker_betreten | zwischenpruefung
 #   ... -- endboss            Professor mit drei Phasen: Kontingent je Phase, Schwellen, Pause, Auflösen, Signale, SemesterFinished
+#   ... -- durchlaufen        Gegner laufen durch eine Gegner-Mauer, Klumpen wird weich auseinandergeschoben
+#   ... -- dash               Hausaufgabenstapel: lädt auf, sprintet, verfehlt beim Ausweichen, kein Sturm durch Hindernisse
 #   ... -- zwischenpruefung <5|10>  Bosswoche: Wochengegner und Helfer insgesamt unter dem Deckel, Woche endet mit dem Boss
 #   ... -- items <ort>        Kisten und Item-Punkte: Anzahl, frei, Loot, Kiste füllt sich pro Woche
 #   ... -- wochenende <fall>  Woche endet durch Besiegen: kills | trittbrett | boss | nachzuegler | notbremse
@@ -101,6 +103,8 @@ func _initialize():
 			b.connect("PhaseTransition", func(on): eb_events.append(["pause_an" if on else "pause_aus", snappedf(t, 0.01)]))
 			b.connect("HealthChanged", func(hp, mx): eb_health.append(hp))
 			b.connect("SmallEnemiesDissolved", func(n): eb_events.append(["aufgeloest", n])))
+	elif mode == "durchlaufen" or mode == "dash":
+		wm.set("TestStartWeek", 3); wm.set("MaxWeekDuration", 0.0)
 	elif mode == "zwischenpruefung":
 		wm.set("TestStartWeek", week); wm.set("MaxWeekDuration", 0.0)
 		wm.connect("WeekCleared", func(wk): zp_cleared = t)
@@ -132,7 +136,7 @@ func _initialize():
 		var w = main.get_node("WaveManager")
 		w.connect("WeekChanged", func(wk): curve_rows.append(spawner_snapshot(wk)))
 		w.connect("ExamPhaseStarted", func(): curve_exam = spawner_snapshot(15))
-	if LOCATION_WEEKS.has(mode) or mode == "spawn" or mode == "ortswechsel" or mode == "items" or mode == "flaeche" or mode == "haengen" or mode == "ruhezone" or mode == "spender" or mode == "bossort" or mode == "endboss":
+	if LOCATION_WEEKS.has(mode) or mode == "spawn" or mode == "ortswechsel" or mode == "items" or mode == "flaeche" or mode == "haengen" or mode == "ruhezone" or mode == "spender" or mode == "bossort" or mode == "endboss" or mode == "durchlaufen" or mode == "dash":
 		main.get_node("EnemySpawner").process_mode = Node.PROCESS_MODE_DISABLED
 		player.get_node("WeaponInventory").process_mode = Node.PROCESS_MODE_DISABLED
 	if mode == "zwischenpruefung": # Spieler besiegt die Gegner im Test selbst
@@ -140,6 +144,13 @@ func _initialize():
 	print("[TEST] Modus ", mode, " Woche ", week, " Dauer ", duration)
 
 func _on_node_added(node: Node):
+	if mode == "zwischenpruefung" and node is Area2D and node.get_script() != null \
+		and node.get_script().resource_path.ends_with("EnemyProjectile.cs") and zp_boss != null and step == 0:
+		zp_projectiles += 1
+		var f := Engine.get_physics_frames()
+		zp_burst = zp_burst + 1 if f == zp_burst_frame else 1
+		zp_burst_frame = f
+		zp_max_burst = max(zp_max_burst, zp_burst)
 	if mode == "spender" and node.get_script() != null:
 		var sp: String = node.get_script().resource_path
 		if sp.ends_with("LootDispenser.cs"):
@@ -213,6 +224,8 @@ func _process(delta):
 		"bossort": return boss_place_test()
 		"endboss": return endboss_test()
 		"zwischenpruefung": return midterm_test()
+		"durchlaufen": return pass_through_test()
+		"dash": return dash_test()
 	return soak_test()
 
 func soak_test() -> bool:
@@ -1531,6 +1544,20 @@ var zp_week_spawned := 0
 var zp_cleared := -1.0
 var zp_max := 0
 var zp_kill_at := 3.0
+var zp_projectiles := 0
+var zp_burst := 0
+var zp_burst_frame := 0
+var zp_max_burst := 0
+
+# Geschosse pro 10 s des Professors in Phase 1 (gezielte Salven + Ring), aus der Szene berechnet
+func professor_phase1_rate() -> float:
+	var prof = load("res://scenes/enemies/professor.tscn").instantiate()
+	var p = prof.get("Phases")[0]
+	var rate: float = 0.0
+	if p.get("AimedInterval") > 0: rate += p.get("AimedShots") / p.get("AimedInterval")
+	if p.get("RingInterval") > 0: rate += p.get("RingCount") / p.get("RingInterval")
+	prof.free()
+	return rate * 10.0
 
 func midterm_test() -> bool:
 	var lim: Dictionary = MIDTERM_LIMITS[week]
@@ -1556,6 +1583,11 @@ func midterm_test() -> bool:
 			check(zp_week_spawned + helpers <= lim["woche"] + lim["helfer"], "Gegner insgesamt höchstens %d (%d)" % [lim["woche"] + lim["helfer"], zp_week_spawned + helpers])
 			check(zp_max <= lim["gleichzeitig"], "Höchstens %d Gegner gleichzeitig (%d)" % [lim["gleichzeitig"], zp_max])
 			check(zp_cleared < 0.0, "Woche endet nicht, solange der Boss lebt")
+			var rate := zp_projectiles / 12.0 # pro 10 s
+			var prof := professor_phase1_rate()
+			print("[ZWISCHENPRUEFUNG] Geschosse: %d in 120 s = %.1f pro 10 s, Professor Phase 1: %.1f, größte Salve %d" % [zp_projectiles, rate, prof, zp_max_burst])
+			check(rate > 0.0 and rate <= prof * 0.25, "Zwischenprüfung schießt, deutlich weniger als Professor Phase 1 (%.1f statt %.1f pro 10 s)" % [rate, prof])
+			check(zp_max_burst <= int(zp_boss.get("AimedShots")) and int(zp_boss.get("RingInterval")) == 0, "Nur gezielte Salven, kein Ring (größte Salve %d)" % zp_max_burst)
 			zp_boss.call("TakeDamage", 100000)
 			step = 1
 		1:
@@ -1563,3 +1595,235 @@ func midterm_test() -> bool:
 			check(true, "Woche endet nach dem Sieg über den Boss (%.1f s)" % zp_cleared)
 			return finish()
 	return false
+
+# ---------------------------------------------------------------- Gegner laufen durcheinander
+
+var pt_wall := []
+var pt_movers := []
+var pt_still := {}       # Gegner -> Zeit, seit der er (fern vom Spieler) fast stillsteht
+var pt_still_max := 0.0
+var pt_last := {}
+var pt_reached := {}
+
+func clear_obstacles():
+	for o in get_nodes_in_group("obstacles"): o.queue_free()
+
+func spawn_enemy_at(scene: String, pos: Vector2, props := {}) -> Node2D:
+	var e = load(scene).instantiate()
+	for k in props: e.set(k, props[k])
+	main.add_child(e)
+	e.global_position = pos
+	return e
+
+func pass_through_test() -> bool:
+	match step:
+		0:
+			if t < 0.5: return false
+			clear_obstacles()
+			step = 1
+		1:
+			if t < 0.7: return false
+			var c := Vector2(-200, 0)
+			player.global_position = c + Vector2(350, 0)
+			for i in 8: # Mauer aus stehenden Gegnern, dicht an dicht
+				pt_wall.append(spawn_enemy_at("res://scenes/enemies/enemy.tscn", c + Vector2(0, -175 + i * 50), {"Speed": 0.0, "ContactDamage": 0}))
+			for i in 6:
+				var e := spawn_enemy_at("res://scenes/enemies/enemy.tscn", c + Vector2(-350, -100 + i * 40), {"ContactDamage": 0})
+				pt_movers.append(e); pt_last[e] = e.global_position
+			eb_mark = t
+			step = 2
+		2:
+			for e in pt_movers:
+				if not is_instance_valid(e): continue
+				var near: bool = e.global_position.distance_to(player.global_position) < 90.0
+				if near: pt_reached[e] = true
+				var moved: float = e.global_position.distance_to(pt_last[e])
+				pt_last[e] = e.global_position
+				if not near and moved < 0.2 * 120.0 / 60.0: pt_still[e] = pt_still.get(e, 0.0) + 1.0 / 60.0
+				else: pt_still[e] = 0.0
+				pt_still_max = max(pt_still_max, pt_still[e])
+			if pt_reached.size() < 6 and t < eb_mark + 10.0: return false
+			check(pt_reached.size() == 6, "Alle 6 Gegner laufen durch die Gegner-Mauer zum Spieler (%d/6 in %.1f s)" % [pt_reached.size(), t - eb_mark])
+			check(pt_still_max <= 1.0, "Keiner bleibt an einem anderen Gegner hängen (längster Stillstand %.2f s)" % pt_still_max)
+			var wall_moved := 0.0
+			for i in pt_wall.size(): wall_moved = max(wall_moved, pt_wall[i].global_position.distance_to(Vector2(-200, -175 + i * 50)))
+			check(wall_moved < 1.0, "Stehende Gegner werden nicht weggeschoben (Tempo 0, %.1f px)" % wall_moved)
+			for e in get_nodes_in_group("enemies"): e.queue_free()
+			eb_mark = t
+			step = 3
+		3:
+			if t < eb_mark + 0.3: return false
+			# Klumpen: 12 Gegner starten fast an derselben Stelle und laufen zum Spieler
+			player.global_position = Vector2(300, 0)
+			pt_movers.clear()
+			for i in 12: pt_movers.append(spawn_enemy_at("res://scenes/enemies/enemy.tscn", Vector2(-100, 0) + Vector2(i % 3, i / 3) * 2.0, {"ContactDamage": 1}))
+			eb_health = [int(player.get_node("PlayerStats").get("Health"))]
+			eb_mark = t
+			step = 4
+		4:
+			if t < eb_mark + 6.0: return false
+			var nn := []
+			var closest := 1e9
+			for a in pt_movers:
+				var best := 1e9
+				for b in pt_movers:
+					if a != b: best = min(best, a.global_position.distance_to(b.global_position))
+				nn.append(best); closest = min(closest, best)
+			var mean := 0.0
+			for d in nn: mean += d
+			mean /= nn.size()
+			print("[DURCHLAUFEN] Klumpen: mittlerer Abstand zum Nachbarn %.1f px, kleinster %.1f px (Körper 50 px)" % [mean, closest])
+			# ohne Abstoßung lägen alle 12 auf einem Punkt (0 px), sie kollidieren ja nicht mehr miteinander
+			check(mean >= 20.0 and closest >= 15.0, "Kein kompletter Klumpen: mittlerer Abstand %.1f px (mind. 20), kleinster %.1f px (mind. 15)" % [mean, closest])
+			check(int(player.get("collision_mask")) & 4 != 0, "Spieler sieht die Gegner-Ebene (wird weiter von Gegnern gebremst)")
+			check(int(player.get_node("PlayerStats").get("Health")) < eb_health[0], "Kontaktschaden kommt weiter an")
+			# Spieler läuft gegen einen stehenden Gegner: wird gebremst
+			for e in pt_movers: e.queue_free()
+			pt_wall = [spawn_enemy_at("res://scenes/enemies/enemy.tscn", Vector2(600, 0), {"Speed": 0.0, "ContactDamage": 0})]
+			player.global_position = Vector2(500, 0)
+			eb_mark = t
+			step = 5
+		5:
+			if t < eb_mark + 0.2: return false # Gegner erst im nächsten Physikschritt registriert
+			var hit = player.move_and_collide(Vector2(200, 0), true)
+			check(hit != null and hit.get_collider() == pt_wall[0], "Spieler stößt gegen einen Gegner (nicht hindurch)")
+			return finish()
+	return false
+
+# ---------------------------------------------------------------- Sturmangriff des Hausaufgabenstapels
+
+var ds_stack: Node2D
+var ds_windup_start := -1.0
+var ds_dash_start := -1.0
+var ds_dash_end := -1.0
+var ds_max_speed := 0.0
+var ds_hp := 0
+var ds_obstacle: StaticBody2D
+var ds_bad_windup := 0
+var ds_max_overlap := 0.0
+var ds_dashes := 0
+var ds_dir_ok := false
+var ds_target := Vector2.ZERO
+var ds_min_dist := 1e9
+
+const HOMEWORK := "res://scenes/enemies/homework_stack.tscn"
+
+func ds_new(pos: Vector2):
+	if is_instance_valid(ds_stack): ds_stack.free()
+	ds_stack = spawn_enemy_at(HOMEWORK, pos, {"DashFirstDelayMin": 0.5, "DashFirstDelayMax": 0.5})
+	ds_windup_start = -1.0; ds_dash_start = -1.0; ds_dash_end = -1.0; ds_max_speed = 0.0; ds_dashes = 0
+
+func ds_track():
+	if not is_instance_valid(ds_stack): return
+	if ds_stack.get("IsDashWindup") and ds_windup_start < 0.0: ds_windup_start = t
+	if ds_stack.get("IsDashing"):
+		if ds_dash_start < 0.0: ds_dash_start = t
+		ds_max_speed = max(ds_max_speed, ds_stack.velocity.length())
+	elif ds_dash_start >= 0.0 and ds_dash_end < 0.0:
+		ds_dash_end = t
+		ds_dashes += 1
+
+func player_hp() -> int: # Leben + Schild (der Schild fängt Schaden zuerst ab)
+	var st = player.get_node("PlayerStats")
+	return int(st.get("Health")) + int(st.get("Shield"))
+
+func line_blocked(a: Vector2, b: Vector2, rect: Rect2) -> bool:
+	for i in 21:
+		if rect.has_point(a.lerp(b, i / 20.0)): return true
+	return false
+
+func dash_test() -> bool:
+	ds_track()
+	match step:
+		0:
+			if t < 0.5: return false
+			clear_obstacles()
+			step = 1
+		1:
+			if t < 0.7: return false
+			# Treffer: Spieler bleibt stehen
+			player.global_position = Vector2(200, 0)
+			ds_new(Vector2(0, 0))
+			ds_hp = player_hp()
+			step = 2
+		2:
+			if ds_windup_start >= 0.0 and ds_dash_start < 0.0:
+				var v: float = ds_stack.velocity.length()
+				if t > ds_windup_start + 0.05: check_once("ds_still", v < 1.0, "Beim Aufladen steht er still (%.1f px/s)" % v)
+				var m: Color = ds_stack.get_node("Sprite2D").modulate
+				if m.is_equal_approx(Color(1, 1, 1)): eb_seen["blink"] = true
+			if ds_dash_end < 0.0: return timed_out(8.0, "Hausaufgabenstapel stürmt")
+			var windup := ds_dash_start - ds_windup_start
+			check(windup >= 0.6 and windup <= 0.8, "Lädt sichtbar auf: %.2f s (0,7 s)" % windup)
+			check(eb_seen.get("blink", false), "Blinkt beim Aufladen")
+			check(ds_max_speed > 300.0, "Sprintet auf den Spieler zu (%.0f px/s, Gehen 65)" % ds_max_speed)
+			check(player_hp() < ds_hp, "Sturm trifft den stehenden Spieler (%d -> %d Leben)" % [ds_hp, player_hp()])
+			eb_mark = t
+			step = 3
+		3:
+			if t < eb_mark + 0.3: return false
+			var v: float = ds_stack.velocity.length()
+			check(not ds_stack.get("IsDashing") and v > 30.0 and v < 120.0, "Danach läuft er normal weiter (%.0f px/s)" % v)
+			# Richtung wird erst am Ende des Aufladens festgelegt: Spieler geht während des Aufladens zur Seite
+			player.global_position = Vector2(300, 1000)
+			ds_new(Vector2(0, 1000))
+			step = 4
+		4:
+			if ds_windup_start < 0.0: return timed_out(t + 1.0 if t < 30.0 else 0.0, "Aufladen beginnt")
+			if t < ds_windup_start + 0.4: return false
+			ds_target = Vector2(260, 1150)
+			player.global_position = ds_target
+			step = 5
+		5:
+			if ds_dash_start < 0.0: return false
+			var dir: Vector2 = ds_stack.get("DashDirection")
+			var want: Vector2 = ds_stack.global_position.direction_to(ds_target)
+			check(dir.dot(want) > 0.98, "Richtung erst am Ende des Aufladens festgelegt (zielt auf die neue Stelle)")
+			# Ausweichen: kurz nach dem Start des Sprints zur Seite
+			player.global_position = Vector2(300, 2000)
+			ds_new(Vector2(0, 2000))
+			ds_hp = player_hp()
+			step = 6
+		6:
+			if ds_dash_start < 0.0: return false
+			if ds_hp > 0 and eb_mark < ds_dash_start:
+				eb_mark = ds_dash_start
+				player.global_position = Vector2(300, 2250) # 250 px zur Seite
+				ds_hp = player_hp()
+			if ds_dash_end < 0.0: return false
+			check(player_hp() == ds_hp, "Ausweichen nach dem Start: Sturm verfehlt (%d -> %d Leben)" % [ds_hp, player_hp()])
+			# Hindernis zwischen Gegner und Spieler: kein Sturm durch das Hindernis
+			ds_obstacle = StaticBody2D.new()
+			var cs := CollisionShape2D.new()
+			var shape := RectangleShape2D.new(); shape.size = Vector2(40, 300); cs.shape = shape
+			ds_obstacle.add_child(cs)
+			ds_obstacle.add_to_group("obstacles")
+			main.add_child(ds_obstacle)
+			ds_obstacle.global_position = Vector2(150, 3000)
+			player.global_position = Vector2(320, 3000)
+			ds_new(Vector2(0, 3000))
+			eb_mark = t
+			step = 7
+		7:
+			var rect := Rect2(ds_obstacle.global_position - Vector2(20, 150), Vector2(40, 300))
+			var r := 50.0
+			if ds_stack.get("IsDashWindup") and ds_windup_start >= t - 0.02:
+				if line_blocked(ds_stack.global_position, player.global_position, rect.grow(r - 2.0)): ds_bad_windup += 1
+			var p: Vector2 = ds_stack.global_position
+			ds_min_dist = min(ds_min_dist, p.distance_to(player.global_position))
+			var nearest := Vector2(clamp(p.x, rect.position.x, rect.end.x), clamp(p.y, rect.position.y, rect.end.y))
+			ds_max_overlap = max(ds_max_overlap, r - p.distance_to(nearest))
+			if ds_windup_start >= 0.0 and not ds_stack.get("IsDashWindup") and not ds_stack.get("IsDashing"):
+				ds_windup_start = -1.0 # nächsten Sturm wieder beobachten
+			if t < eb_mark + 12.0: return false
+			check(ds_bad_windup == 0, "Kein Sturm, solange das Hindernis auf der Linie liegt (%d)" % ds_bad_windup)
+			check(ds_max_overlap <= 3.0, "Steckt nie im Hindernis (größte Überlappung %.1f px)" % ds_max_overlap)
+			check(ds_min_dist < 90.0, "Findet um das Hindernis herum zum Spieler (kleinster Abstand %.0f px)" % ds_min_dist)
+			return finish()
+	return false
+
+var _once := {}
+func check_once(key: String, ok: bool, text: String):
+	if _once.has(key): return
+	_once[key] = true
+	check(ok, text)

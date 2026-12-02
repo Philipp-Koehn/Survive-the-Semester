@@ -118,6 +118,8 @@
 
 ## 4. Gegnertypen
 
+> **Hinweis (02.12.2026, Abschnitt 44):** Der Hausaufgaben-Stapel hat jetzt ein eigenes Skript (`HomeworkStack.cs`) mit Sturmangriff und Tempo 65.
+
 **Datum:** 28.10.2026
 **Dateien:** `scenes/enemies/deadline.tscn`, `scenes/enemies/homework_stack.tscn`,
 `scripts/enemies/EnemySpawner.cs` (Liste statt einzelner Szene), `main.tscn`
@@ -621,6 +623,8 @@ public void ApplySlow(float factor, double duration);
   Schaden („Spieler getroffen! Schaden: 8/10/18/20“).
 
 ## 17. Zwischenprüfungen und gemeinsames Boss-Skript `ExamBoss`
+
+> **Hinweis (02.12.2026, Abschnitt 44):** Beide Zwischenprüfungen nutzen jetzt `ExamBoss` und schießen gezielte Salven (Mathe 2 alle 3,5 s, Programmieren 3 alle 3,0 s, kein Ring). Der Sturmangriff steckt in `DashAttack`.
 
 > **Hinweis (01.12.2026):** Das Phase-2-System (`Phase2HealthFraction`, `Phase2IntervalFactor`, `Phase2ExtraScatter`, `SummonOnlyInPhase2`) ist ersetzt durch Phasen mit eigenen Werten (`Phases`, `PhaseThresholds`), siehe Abschnitt 40. Die Zwischenprüfungen sind unverändert.
 
@@ -1510,6 +1514,8 @@ Hausaufgaben-Stapel ab 5 und nochmal ab 9, Trittbrettfahrer ab 6.
 
 ## 35. Gegner bleiben nicht hängen: Umweg über die Ecke
 
+> **Hinweis (02.12.2026, Abschnitt 44):** Gegner kollidieren nicht mehr miteinander (eigene Kollisionsebene) und schieben sich nur weich auseinander. „Folge dem Vordermann“ (Punkt 5) tritt dadurch nicht mehr auf und ist entfernt. Feststecken zählt nur noch an Hindernissen und Wänden.
+
 **Datum:** 30.11.2026
 **Dateien:** `scripts/enemies/Enemy.cs`, `scripts/enemies/SpawnPlacement.cs`, `scripts/enemies/FreeRider.cs`,
 `scripts/enemies/ExamBoss.cs`, `tests/headless/level_test.gd`, `tests/headless/run_tests.sh`
@@ -2062,3 +2068,105 @@ Leben (3000), Schwellen, Kontaktschaden und Phase 1 bleiben gleich. In Phase 1 s
   beim Endboss dagegen 55 Gegner plus 8 Helfer statt weniger. Das betrifft Story 011.
 - **Fabian:** Die Anzeige „noch X Gegner“ funktioniert in der Prüfungsphase über `EnemiesRemainingChanged` (pro Phase).
   Optional kann er `ExamBoss.PhaseEnemiesRemainingChanged` direkt nutzen.
+
+## 44. Gegner laufen durcheinander, Sturmangriff des Hausaufgabenstapels, Geschosse der Zwischenprüfungen
+
+**Datum:** 02.12.2026
+**Dateien:** `scripts/enemies/Enemy.cs`, `scripts/enemies/EnemySeparation.cs` (neu), `scripts/enemies/DashAttack.cs` (neu),
+`scripts/enemies/HomeworkStack.cs` (neu), `scripts/enemies/ExamBoss.cs`, `scripts/level/SlowZone.cs`,
+`scripts/level/BikeLane.cs`, `scripts/level/AutoDoor.cs`, `scenes/enemies/homework_stack.tscn`,
+`scenes/enemies/midterm_exam.tscn`, `scenes/enemies/midterm_programming.tscn`, `tests/headless/*`
+
+### 1. Gegner blockieren sich nicht mehr
+- **Vorher:** Keine Szene setzte Kollisionsebenen. Spieler, Gegner, Hindernisse, Wände und Türen lagen alle auf Ebene 1
+  und kollidierten alle miteinander. Gegner blieben aneinander hängen, Bosse steckten im Pulk fest.
+- **Kollisionsebenen** (Konstanten in `Enemy`): `WorldLayer` = Ebene 1 (Spieler, Hindernisse, Wände, Türen),
+  `EnemyLayer` = Ebene 3 (Wert 4). Gegner und Bosse liegen auf Ebene 3 und sehen nur Ebene 1. Sie laufen also
+  durcheinander hindurch, stoßen aber weiter gegen Spieler, Hindernisse und Wände. Kontaktschaden, Umwege und
+  Nebenräume funktionieren wie bisher.
+- **Spieler:** Seine Maske sah nur Ebene 1, ohne Anpassung liefe er durch Gegner hindurch. `Enemy` trägt deshalb beim
+  ersten Finden des Spielers einmal die Gegner-Ebene in seine Kollisionsmaske ein (`EnsurePlayerSeesEnemies`).
+  Philipps Datei bleibt unverändert. Trägt er in `PlayerController.tscn` `collision_mask = 5` ein, entfällt die Methode.
+- **Meine Flächen, die Gegner erkennen,** haben jetzt die Maske `WorldLayer | EnemyLayer`: Ruhezone/Rasensprenger
+  (`SlowZone`), Fahrrad auf dem Radweg und Türbereich der automatischen Tür. Pickups, Kisten, Automaten und
+  Essensausgabe reagieren nur auf den Spieler und bleiben unverändert.
+- **Weiches Auseinanderschieben** (`EnemySeparation`):
+  - Einmal pro Physikschritt sortiert ein Raster (Zellen 160 px) alle Gegner ein. Jeder prüft nur seine Zelle und die 8 Nachbarn.
+  - Überlappen sich zwei Körper, bekommt jeder einen Schub weg vom anderen, je stärker, je mehr sie sich überlappen
+    (`SeparationStrength` 200 px/s bei voller Überlappung), höchstens `SeparationMaxFactor` (50 %) des eigenen Tempos.
+  - Der Schub wird nur zur Geschwindigkeit addiert, er blockiert also nie. Stehende Gegner (Tempo 0) werden nicht geschoben.
+  - Bosse schieben kleine Gegner doppelt so stark weg, werden selbst aber nicht geschoben.
+  - Kein Schub im Sturmangriff, beim Auflösen und auf dem Weg zu einer Tür.
+  - **Werte ausprobiert:** Stärker (300 bzw. 400 px/s, bis 90 %) verteilt einen Pulk am Spieler kaum besser (mittlerer
+    Abstand 27–29 statt 27 px), bei 300 px/s hielten stehende Gegner laufende aber 4,8 s lang wie eine weiche Wand fest.
+- **Folgen:** „Folge dem Vordermann“ (Abschnitt 35) tritt nicht mehr auf und ist entfernt. Feststecken zählt nur noch an
+  Hindernissen und Wänden. Die Spawn-Platzierung prüfte schon bisher nur Hindernisse, Wände und Sperrzonen. Bosse bleiben
+  nicht mehr im Pulk stecken, der Sturmangriff geht durch die Menge. `Dissolve` setzt Ebene und Maske weiter auf 0.
+- **Philipps Waffen sind nicht betroffen:** `Weapon.cs` sucht Ziele über die Group `"enemies"` und den Abstand und ruft
+  `TakeDamage` direkt auf, ohne Kollisionen.
+
+### 2. Sturmangriff des Hausaufgabenstapels (der lila Gegner)
+- **Wiederverwendet:** Die Sturm-Logik ist aus `ExamBoss` in die Klasse **`DashAttack`** gewandert (Aufladen mit Stehen und
+  Blinken, dann Sprint, Richtung erst am Ende des Aufladens). `ExamBoss` (Zwischenprüfung Programmieren, Professor
+  Phase 2) und der neue **`HomeworkStack.cs`** nutzen sie beide.
+- **Neu für alle:** Der Sprint endet sofort, wenn der Gegner gegen etwas stößt (Hindernis, Wand, Spieler). Vorher rutschten
+  die Bosse daran entlang. Danach beginnt die Umweg-Erkennung neu.
+- **Neues Signal** `Enemy.DashStarted(enemy)` zu Beginn des Aufladens (Bosse und Stapel), z. B. für einen Sound.
+
+| Wert (Export) | Start |
+|---|---|
+| `DashInterval` | 4,0 s, erster Sturm zufällig nach `DashFirstDelayMin`–`Max` = 1–4 s |
+| `DashWindup` (stehen und blinken) | 0,7 s |
+| `DashSpeed` | 380 px/s |
+| `DashDuration` | 0,5 s (≈ 190 px) |
+| `DashMinDistance` / `DashMaxDistance` | 120 / 420 px |
+| `DashRetryTime` | 1,0 s (Bedingungen nicht erfüllt: nächster Versuch) |
+| Tempo beim Gehen | 60 → 65 |
+
+- **Kein Sturm durch Hindernisse:** Vor dem Aufladen und beim Festlegen der Richtung wird der ganze Sprintweg in Körperbreite
+  geprüft (`SpawnPlacement.IsPathClear`, Endpunkt in der Arena und frei). Ist er blockiert, gibt es keinen Sturm.
+  Kein Sturm während eines Umwegs oder auf dem Weg zur Tür. Bekommt er im Aufladen einen Wegpunkt, bricht er ab.
+- Aus 420 px Abstand erreicht der Sprint den Spieler nicht ganz, er schließt die Lücke aber schlagartig. Trifft er, gibt es
+  den normalen Kontaktschaden (10).
+
+### 3. Geschosse der Zwischenprüfungen
+- Die Zwischenprüfung Mathe nutzte noch `Boss.cs` und ist auf `ExamBoss.cs` umgestellt (ohne Phasen, Werte in der Szene).
+- Helfer-Deckel und Wochenkontingente aus Abschnitt 43 bleiben.
+
+| | Professor Phase 1 | Zwischenprüfung Mathe | Zwischenprüfung Programmieren |
+|---|---|---|---|
+| Gezielte Salve | 3 alle 2,2 s, Fächer 24° | 2 alle 3,5 s, Fächer 14° | 3 alle 3,0 s, Fächer 20° |
+| Ring | 14 alle 3,5 s | keiner | keiner |
+| Schaden / Tempo | 8 / 230 | 6 / 200 | 7 / 220 |
+| Geschosse pro 10 s (Daten) | 53,6 | 5,7 | 10 |
+| gemessen (120 s) | – | 5,7 | 7,8 (Sturmangriffe unterbrechen die Salven) |
+| Reichweite | 1000 | 800 | 800 |
+
+### Test
+- **Neu `durchlaufen`:**
+  - 6 Gegner laufen durch eine Mauer aus 8 stehenden Gegnern zum Spieler: alle in 5,7 s, längster Stillstand 0,03 s,
+    die Mauer bewegt sich nicht.
+  - Klumpen: 12 Gegner starten fast an derselben Stelle. Nach 6 s am Spieler im Mittel 27 px Abstand zum Nachbarn,
+    mindestens 24 px (Körper 50 px, ohne Abstoßung wären es 0). Grenze im Test: Mittel ≥ 20, kleinster ≥ 15.
+  - Der Spieler sieht die Gegner-Ebene und stößt gegen Gegner, Kontaktschaden kommt an.
+- **Neu `dash`:**
+  - Aufladen 0,70 s, er steht still und blinkt, Sprint mit 380 px/s, trifft den stehenden Spieler.
+  - Danach läuft er normal weiter (65 px/s).
+  - Die Richtung wird erst am Ende des Aufladens festgelegt (zielt auf die neue Stelle des Spielers).
+  - Ausweichen nach dem Start des Sprints: verfehlt.
+  - Hindernis zwischen Stapel und Spieler: kein Aufladen, solange es auf der Linie liegt, nie im Hindernis, findet um
+    das Hindernis herum zum Spieler.
+- **`zwischenpruefung 5/10`** zählen jetzt die Geschosse: 5,7 bzw. 7,8 pro 10 s statt 53,6 beim Professor in Phase 1
+  (Grenze 25 %), größte Salve 2 bzw. 3, kein Ring.
+- **`haengen`** (isoliert und Gedränge) und **`endboss`** (Sturmangriff des Professors in Phase 2 über `DashAttack`)
+  laufen unverändert grün.
+- Komplette Suite grün, siehe Commit-Nachricht.
+
+### Braucht Abstimmung mit dem Team
+- **Philipp:**
+  - Bitte in `PlayerController.tscn` `collision_mask = 5` eintragen (Ebene 1 + Gegner-Ebene 3). Dann kann
+    `Enemy.EnsurePlayerSeesEnemies` entfallen. Bis dahin setzt mein Code das zur Laufzeit.
+  - Seine Waffen sind nicht betroffen.
+  - Die Zwischenprüfungen werden durch die Geschosse etwas schwerer, der Hausaufgabenstapel durch den Sturm (Story 011).
+- **Fabian:** Grafik für das Aufladen des Hausaufgabenstapels. Heute blinkt er nur weiß.
+- **Tim (optional):** Sound für `Enemy.DashStarted`.

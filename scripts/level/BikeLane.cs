@@ -77,7 +77,7 @@ public partial class BikeLane : LevelElement
 		_state = State.Riding;
 		var hit = new System.Collections.Generic.HashSet<ulong>();
 
-		var bike = new Area2D { Monitorable = false };
+		var bike = new Area2D { Monitorable = false, CollisionMask = Enemy.WorldLayer | Enemy.EnemyLayer }; // Spieler und Gegner
 		bike.AddChild(new CollisionShape2D { Shape = new RectangleShape2D { Size = new Vector2(64, 30) } });
 		bike.AddChild(new Polygon2D
 		{

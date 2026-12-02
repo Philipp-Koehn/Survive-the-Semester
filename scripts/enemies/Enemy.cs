@@ -5,15 +5,29 @@ using Godot;
 // Untertypen ändern das Verhalten über GetMoveDirection, GetMoveSpeed und OnPlayerContact.
 // Ohne Wegfindung: Steckt ein Gegner an einem Hindernis fest, nimmt er einen Umweg über die nächste
 // Ecke bzw. Seite des Hindernisses (siehe UpdateDetour). Alle Hindernisse sind Rechtecke oder Kreise.
+// Gegner liegen auf einer eigenen Kollisionsebene (EnemyLayer) und laufen durcheinander hindurch.
+// Mit Spieler, Hindernissen und Wänden (Ebene 1) kollidieren sie weiter. Damit sie nicht zu einem Klumpen
+// verschmelzen, schieben sie sich weich auseinander (EnemySeparation), das blockiert nie.
 public partial class Enemy : CharacterBody2D
 {
 	// Wird ausgelöst, wenn der Gegner stirbt (z. B. für Bosse, XP, Statistik)
 	[Signal] public delegate void DiedEventHandler(Enemy enemy);
+	// Sturmangriff beginnt (Aufladen startet), z. B. für einen Sound (Tim). Lösen Hausaufgabenstapel und Bosse aus.
+	[Signal] public delegate void DashStartedEventHandler(Enemy enemy);
+
+	// Kollisionsebenen: Ebene 1 = Spieler, Hindernisse, Wände, Türen. Ebene 3 = Gegner.
+	public const uint WorldLayer = 1;
+	public const uint EnemyLayer = 1 << 2;
 
 	[Export] public float Speed = 120f;
 	[Export] public int MaxHealth = 10;
 	[Export] public int ContactDamage = 5;
 	[Export] public double DamageCooldown = 1.0;
+
+	[ExportGroup("Auseinanderschieben")]
+	[Export] public float SeparationStrength = 200f;  // Schub in px/s bei voller Überlappung
+	[Export] public float SeparationMaxFactor = 0.5f; // höchstens dieser Anteil des eigenen Tempos
+	[ExportGroup("")]
 
 	public int Health { get; protected set; }
 
@@ -62,7 +76,6 @@ public partial class Enemy : CharacterBody2D
 	private Vector2 _windowStart;
 	private CollisionShape2D _windowObstacle;
 	private Vector2 _windowNormal;
-	private Enemy _windowLeader;
 	private double _sightCheckLeft;
 	private Vector2 _lastPosition;
 	private float _bodyRadius = -1f;
@@ -84,7 +97,31 @@ public partial class Enemy : CharacterBody2D
 
 		Health = MaxHealth;
 		AddToGroup("enemies");
+
+		// Eigene Ebene: Gegner sehen nur Ebene 1 (Spieler, Hindernisse, Wände), nicht einander
+		CollisionLayer = EnemyLayer;
+		CollisionMask = WorldLayer;
 	}
+
+	// Damit der Spieler weiterhin von Gegnern gebremst wird, braucht seine Kollisionsmaske die Gegner-Ebene.
+	// Philipp kann sie in PlayerController.tscn fest eintragen (collision_mask = 5), dann entfällt diese Methode.
+	private static void EnsurePlayerSeesEnemies(Node2D player)
+	{
+		if (player is CollisionObject2D body && (body.CollisionMask & EnemyLayer) == 0)
+			body.CollisionMask |= EnemyLayer;
+	}
+
+	// Wird weich von anderen Gegnern weggeschoben? (Bosse nicht, im Sturmangriff und auf dem Weg zur Tür nicht)
+	protected virtual bool UsesSeparation => !(Waypoint.HasValue && FollowsWaypoints);
+
+	// Für Untertypen: Umweg und Messfenster neu beginnen (z. B. nach einem Sturmangriff)
+	protected void ResetDetourState()
+	{
+		_detourPoints.Clear();
+		ResetWindow();
+	}
+
+	public float BodyRadiusCached => _bodyRadius >= 0 ? _bodyRadius : (_bodyRadius = SpawnPlacement.BodyRadius(this));
 
 	public override void _PhysicsProcess(double delta)
 	{
@@ -92,6 +129,7 @@ public partial class Enemy : CharacterBody2D
 		{
 			Player = GetTree().GetFirstNodeInGroup("player") as Node2D;
 			if (Player == null) return;
+			EnsurePlayerSeesEnemies(Player);
 		}
 
 		// Verfolgungs-KI: Standard ist direkt in Richtung Spieler.
@@ -106,6 +144,8 @@ public partial class Enemy : CharacterBody2D
 
 		float speed = GetMoveSpeed() * SpeedFactor;
 		Velocity = direction * speed;
+		if (UsesSeparation && this is not Boss)
+			Velocity += EnemySeparation.Push(this, Mathf.Max(speed, Speed));
 		_lastPosition = GlobalPosition;
 		MoveAndSlide();
 		UpdateDetour(delta, speed * (float)delta);
@@ -172,7 +212,7 @@ public partial class Enemy : CharacterBody2D
 			return;
 		}
 
-		// Woran stößt der Gegner? Hindernis -> eigener Umweg, Gegner mit Umweg -> diesem folgen
+		// Woran stößt der Gegner? Hindernis -> Umweg. (Andere Gegner blockieren nicht mehr, siehe EnemyLayer.)
 		for (int i = 0; i < GetSlideCollisionCount(); i++)
 		{
 			KinematicCollision2D c = GetSlideCollision(i);
@@ -180,10 +220,6 @@ public partial class Enemy : CharacterBody2D
 			{
 				_windowObstacle = cs;
 				_windowNormal = c.GetNormal();
-			}
-			else if (c.GetCollider() is Enemy other && other.HasDetour)
-			{
-				_windowLeader = other;
 			}
 		}
 
@@ -197,7 +233,6 @@ public partial class Enemy : CharacterBody2D
 		bool blocked = _windowExpected > 0 && GlobalPosition.DistanceTo(_windowStart) < _windowExpected * BlockedProgress;
 		CollisionShape2D obstacle = _windowObstacle;
 		Vector2 hitNormal = _windowNormal;
-		Enemy leader = _windowLeader != null && IsInstanceValid(_windowLeader) ? _windowLeader : null;
 		ResetWindow();
 		if (!blocked) return;
 
@@ -205,11 +240,6 @@ public partial class Enemy : CharacterBody2D
 		_sightCheckLeft = 0;
 		if (obstacle != null && IsInstanceValid(obstacle))
 			PlanDetour(obstacle, hitNormal);
-		else if (leader != null && leader.HasDetour)
-		{
-			_detourPoints.AddRange(leader.DetourPoints); // dem Vordermann folgen
-			SetDetourTimeLimit();
-		}
 	}
 
 	// Langsame Gegner brauchen für denselben Umweg länger: Höchstdauer aus Weglänge und Tempo
@@ -227,7 +257,6 @@ public partial class Enemy : CharacterBody2D
 		_windowTime = 0;
 		_windowExpected = 0;
 		_windowObstacle = null;
-		_windowLeader = null;
 	}
 
 	// Plant den Umweg um ein Rechteck (über eine oder zwei Ecken derselben Seite) bzw. einen Kreis

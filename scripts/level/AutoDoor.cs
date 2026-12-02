@@ -44,7 +44,7 @@ public partial class AutoDoor : LevelElement
 		AddChild(body);
 
 		// Türbereich: zählt Spieler und Gegner, die gerade in der Tür stehen
-		var doorway = new Area2D { Monitorable = false };
+		var doorway = new Area2D { Monitorable = false, CollisionMask = Enemy.WorldLayer | Enemy.EnemyLayer }; // Spieler und Gegner
 		Vector2 grow = vertical ? new Vector2(80, 0) : new Vector2(0, 80);
 		doorway.AddChild(new CollisionShape2D { Shape = new RectangleShape2D { Size = Size + grow } });
 		doorway.BodyEntered += b => { if (b is CharacterBody2D) _bodiesInDoorway++; };

@@ -89,11 +89,7 @@ public partial class ExamBoss : Boss
 	private double _transitionLeft;
 	private Tween _transitionTween;
 
-	private enum DashState { None, Windup, Dashing }
-
-	private DashState _dash = DashState.None;
-	private double _dashTime;
-	private Vector2 _dashDirection;
+	private readonly DashAttack _dash = new();
 	private double _aimedLeft, _ringLeft, _groundLeft, _dashLeft, _strafeLeft, _reinforcementLeft;
 	private int _entryMinionCount;
 	private float _ringRotation;
@@ -109,7 +105,7 @@ public partial class ExamBoss : Boss
 	protected override int SummonRoom => Phases.Count > 0 ? MaxMinionsAlive - SmallEnemyCount() : int.MaxValue;
 
 	// Im Sturmangriff kein Umweg: der Boss stürmt geradeaus
-	protected override bool UsesDetours => _dash == DashState.None && !IsTransitioning;
+	protected override bool UsesDetours => !_dash.IsActive && !IsTransitioning;
 
 	protected override void OnPlayerContact(Node player)
 	{
@@ -154,7 +150,8 @@ public partial class ExamBoss : Boss
 			return; // in der Pause keine Angriffe
 		}
 
-		UpdateDash(delta);
+		if (_dash.Update(delta, this, Player.GlobalPosition, DashDuration, _sprite, _baseColor, DashWarningColor))
+			ResetDetourState(); // nach dem Sturm Umweg-Erkennung neu beginnen
 		UpdateReinforcements(delta);
 
 		_strafeLeft -= delta;
@@ -165,7 +162,7 @@ public partial class ExamBoss : Boss
 		}
 
 		// Keine Angriffe außerhalb des Bildes und nicht während des Sturmangriffs
-		if (_dash != DashState.None) return;
+		if (_dash.IsActive) return;
 		if (GlobalPosition.DistanceTo(Player.GlobalPosition) > AttackRange) return;
 
 		if (Tick(ref _aimedLeft, AimedInterval, delta)) FireAimed();
@@ -272,11 +269,8 @@ public partial class ExamBoss : Boss
 	protected override Vector2 GetMoveDirection()
 	{
 		if (IsTransitioning) return Vector2.Zero;
-		switch (_dash)
-		{
-			case DashState.Windup: return Vector2.Zero;
-			case DashState.Dashing: return _dashDirection;
-		}
+		if (_dash.IsWindup) return Vector2.Zero;
+		if (_dash.IsDashing) return _dash.Direction;
 
 		Vector2 toPlayer = GlobalPosition.DirectionTo(Player.GlobalPosition);
 		if (PreferredDistance <= 0) return toPlayer;
@@ -290,41 +284,15 @@ public partial class ExamBoss : Boss
 
 	protected override float GetMoveSpeed()
 	{
-		return _dash == DashState.Dashing ? DashSpeed : Speed;
+		return _dash.IsDashing ? DashSpeed : Speed;
 	}
 
 	// ---------- Sturmangriff ----------
 
 	private void StartDash()
 	{
-		_dash = DashState.Windup;
-		_dashTime = DashWindup;
-	}
-
-	private void UpdateDash(double delta)
-	{
-		if (_dash == DashState.None) return;
-		_dashTime -= delta;
-
-		if (_dash == DashState.Windup)
-		{
-			// Warnung: schnelles Blinken
-			if (_sprite != null)
-				_sprite.Modulate = ((int)(_dashTime * 10) % 2 == 0) ? DashWarningColor : _baseColor;
-
-			if (_dashTime <= 0)
-			{
-				// Richtung erst jetzt festlegen: Wer rechtzeitig zur Seite geht, weicht aus
-				_dashDirection = GlobalPosition.DirectionTo(Player.GlobalPosition);
-				_dash = DashState.Dashing;
-				_dashTime = DashDuration;
-				if (_sprite != null) _sprite.Modulate = _baseColor;
-			}
-		}
-		else if (_dashTime <= 0)
-		{
-			_dash = DashState.None;
-		}
+		_dash.StartWindup(DashWindup);
+		EmitSignal(Enemy.SignalName.DashStarted, this);
 	}
 
 	// ---------- Geschosse ----------
@@ -429,7 +397,7 @@ public partial class ExamBoss : Boss
 		IsTransitioning = true;
 		_transitionLeft = PhaseTransitionTime;
 		CurrentPhase++;
-		_dash = DashState.None;
+		_dash.Stop();
 
 		// fair bleiben: laufende Geschosse und Bodenangriffe verschwinden
 		foreach (Node attack in GetTree().GetNodesInGroup("enemy_attacks"))
