@@ -73,9 +73,9 @@ public partial class SoundManager : Node
 		Eintragen("xp", "res://assets/sounds/Spieler/xp.wav");                   // Spieler bekommt XP (SEHR OFT → winzig + leise)
 		Eintragen("level_up", "res://assets/sounds/Spieler/level_up.mp3");       // Level-Up
 		Eintragen("spieler_tot", "res://assets/sounds/Spieler/spieler_tot.mp3"); // Spieler stirbt (automatisch)
-		//Eintragen("stift", "res://assets/sounds/weapons/stift.wav");            // Waffe Stift schießt (STÄNDIG → kaum hörbar)
-		// Eintragen("taschenrechner", "res://assets/sounds/weapons/taschenrechner.wav"); // Waffe Taschenrechner
-		// Eintragen("laptop", "res://assets/sounds/weapons/laptop.wav");                 // Waffe Laptop
+		Eintragen("stift", "res://assets/sounds/waffen/stift.wav");            // Waffe Stift schießt (STÄNDIG → kaum hörbar)
+		Eintragen("taschenrechner", "res://assets/sounds/waffen/taschenrechner.wav"); // Waffe Taschenrechner
+		Eintragen("laptop", "res://assets/sounds/waffen/laptop.wav");                 // Waffe Laptop
 		
 		//-----------------Gegner Sounds-----------------
 		// Gegner (spielen automatisch)
