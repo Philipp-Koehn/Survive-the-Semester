@@ -78,6 +78,34 @@ public partial class PlayerStats : Node
     }
 
     /// <summary>
+    /// Restores health, at most up to <see cref="MaxHealth"/>. Zero or negative amounts and a dead player are ignored.
+    /// </summary>
+    /// <param name="amount">Health to restore.</param>
+    public void Heal(int amount)
+    {
+        if (amount <= 0 || IsDead)
+        {
+            return;
+        }
+
+        Health = Mathf.Min(MaxHealth, Health + amount);
+    }
+
+    /// <summary>
+    /// Restores shield, at most up to <see cref="MaxShield"/>. Zero or negative amounts and a dead player are ignored.
+    /// </summary>
+    /// <param name="amount">Shield to restore.</param>
+    public void RestoreShield(int amount)
+    {
+        if (amount <= 0 || IsDead)
+        {
+            return;
+        }
+
+        Shield = Mathf.Min(MaxShield, Shield + amount);
+    }
+
+    /// <summary>
     /// Applies the permanent passive upgrades (story 008). Call once at the start of a run:
     /// raises the max health and refills the health to it.
     /// </summary>

@@ -91,3 +91,9 @@
 **Deviations**: Keine außerhalb des Scopes. Hinweise: Der Smoke-Check (`production/qa/smoke-2026-11-16.md`) hat Verdict FAIL (advisory): Der Charakter rutscht am Spielanfang ohne Eingabe leicht weg (Spielerbewegung, Story 001, nicht untersucht). Die Dauer von Lauf 2 (4,5–5 min) ist aus Woche 10 × 30 s abgeleitet, nicht gemessen. Laptop blieb als Platzhalter unverändert. Passive Upgrades beim Level-Up, passive Waffen und Ultimate-Spezialeigenschaften sind in `design/balance-waffen.md` Abschnitt 7 vermerkt, Vorschläge an Mert in Abschnitt 8.
 **Test Evidence**: `production/qa/smoke-2026-11-16.md` (Verdict FAIL, advisory)
 **Reviewed by**: self, no independent review
+
+---
+
+## Nachtrag 2026-12-02
+
+- `design/balance-waffen.md` rechnet noch mit 30-s-Wochen und den alten Gegner- und Boss-Werten. Neuer Durchgang: `story-011-balancing-durchgang-2.md`.

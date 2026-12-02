@@ -144,7 +144,22 @@ public partial class ExperienceSystem : Node
             gained += BossBonusXp;
         }
 
-        Xp += gained;
+        AddXp(gained);
+    }
+
+    /// <summary>
+    /// Adds XP, including level-ups and <see cref="XpChanged"/>. Used for kills and by the level elements
+    /// (docs/gegner-ki.md). Zero or negative amounts and XP for a dead player are ignored.
+    /// </summary>
+    /// <param name="amount">XP to add.</param>
+    public void AddXp(int amount)
+    {
+        if (amount <= 0 || _stats.IsDead)
+        {
+            return;
+        }
+
+        Xp += amount;
         while (Xp >= XpNeeded)
         {
             Xp -= XpNeeded;
@@ -155,6 +170,26 @@ public partial class ExperienceSystem : Node
         }
 
         EmitSignal(SignalName.XpChanged, Xp, XpNeeded, Level);
-        GD.Print($"[XP] +{gained} (Woche {_week}) -> Level {Level}, {Xp}/{XpNeeded} XP, wartende Level-Ups: {_pendingLevelUps}");
+        GD.Print($"[XP] +{amount} (Woche {_week}) -> Level {Level}, {Xp}/{XpNeeded} XP, wartende Level-Ups: {_pendingLevelUps}");
+    }
+
+    /// <summary>
+    /// Takes up to <paramref name="amount"/> XP from the progress of the current level (the free rider enemy).
+    /// Never goes below 0 and never loses a level.
+    /// </summary>
+    /// <param name="amount">XP to take.</param>
+    /// <returns>The XP really taken. 0 for a dead player or an amount of 0 or less.</returns>
+    public int StealXp(int amount)
+    {
+        if (amount <= 0 || _stats.IsDead)
+        {
+            return 0;
+        }
+
+        int stolen = Mathf.Min(amount, Xp);
+        Xp -= stolen;
+        EmitSignal(SignalName.XpChanged, Xp, XpNeeded, Level);
+        GD.Print($"[XP] -{stolen} geklaut -> Level {Level}, {Xp}/{XpNeeded} XP");
+        return stolen;
     }
 }

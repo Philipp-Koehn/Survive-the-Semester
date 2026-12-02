@@ -89,3 +89,10 @@
 - Bewegungstempo bleibt als `MoveSpeed` am `PlayerController`.
 **Test Evidence**: waived at qa.level minimal
 **Reviewed by**: self, no independent review
+
+---
+
+## Nachtrag 2026-12-02
+
+- `Heal` und `RestoreShield` für Merts Level-Elemente: `story-010-schnittstellen-level-gegner.md`.
+- Treffer-Sound (Vorgabe von Tim): `story-012-sounds-spieler.md`.

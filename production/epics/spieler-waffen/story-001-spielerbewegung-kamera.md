@@ -85,3 +85,10 @@
 **Deviations**: `main.tscn` und `project.godot` (Input-Map) wurden mit der Story committet, stehen aber nicht unter `## Files` (mit Mert abgestimmt). In `story-001-evidence.md` sind die Punkte unter „Noch offen“ nicht abgehakt, der Sign-off ist eingetragen.
 **Test Evidence**: `production/qa/evidence/story-001-spieler-arena.png` und `story-001-evidence.md`
 **Reviewed by**: self, no independent review
+
+---
+
+## Nachtrag 2026-12-02
+
+- Verlangsamung durch die Müdigkeit (`ApplySlow`, Anfrage von Mert): `story-010-schnittstellen-level-gegner.md`.
+- Charakter rutscht am Spielanfang ohne Eingabe: `story-013-rutschen-am-spielanfang.md`.

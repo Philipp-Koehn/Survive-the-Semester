@@ -89,3 +89,11 @@
 **Deviations**: Out of scope, nicht unter `## Files` gelistet: `scripts/Player/UpgradeManager.cs` wurde geändert (`SetInputAsHandled()` nach der Auswahl, damit Taste 2 nicht zugleich Waffenslot 2 schaltet). Das `GD.Print`-Debug-Log in `ExperienceSystem.cs` ist noch enthalten.
 **Test Evidence**: waived at qa.level minimal
 **Reviewed by**: self, no independent review
+
+---
+
+## Nachtrag 2026-12-02
+
+- `AddXp` und `StealXp` (Anfrage von Mert): `story-010-schnittstellen-level-gegner.md`.
+- Boss-Bonus bei nur noch 3 Bossen und optional XP je Gegnertyp: `story-011-balancing-durchgang-2.md`.
+- Sounds für XP und Level-Up (Vorgabe von Tim): `story-012-sounds-spieler.md`.

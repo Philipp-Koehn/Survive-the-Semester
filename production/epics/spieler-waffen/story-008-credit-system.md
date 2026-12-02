@@ -97,3 +97,9 @@
 **Deviations**: Keine. Info: Die Credit-Formel (`Level×5 + Woche×10 + Bosse×25`) ist ein Vorschlag und wird in Story 009 abgestimmt. `DebugShop.cs` (Tasten 8 und 0) ist ein Debug-Ersatz für den Shop und muss vor einem Release raus. `RunManager.MainMenuScenePath` ist noch leer, bis Fabians Menü existiert.
 **Test Evidence**: waived at qa.level minimal
 **Reviewed by**: self, no independent review
+
+---
+
+## Nachtrag 2026-12-02
+
+- Seit Merts Endboss-Umbau gibt es 3 statt 5 Bosse pro Run, also 50 Credits weniger. Prüfung in `story-011-balancing-durchgang-2.md`.
