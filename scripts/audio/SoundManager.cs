@@ -67,8 +67,15 @@ public partial class SoundManager : Node
 		Eintragen("spiel_musik", "res://assets/sounds/music/spiel_musik.mp3");
 
 		//-------------------Spieler und Waffen Sounds-------------------
-		// Eintragen("kaffee", "res://assets/sounds/weapons/kaffee.ogg");
-		// Eintragen("schaden", "res://assets/sounds/player/schaden.ogg");
+		// Philipp ruft "schaden", "xp" und die Waffen in seinem Code mit SoundManager.PlayWennDa("...") auf.
+		// "spieler_tot" und "level_up" spielen automatisch (siehe OnNodeAdded).
+		Eintragen("schaden", "res://assets/sounds/Spieler/schaden.wav");         // Spieler wird getroffen (OFT → kurz)
+		Eintragen("xp", "res://assets/sounds/Spieler/xp.wav");                   // Spieler bekommt XP (SEHR OFT → winzig + leise)
+		Eintragen("level_up", "res://assets/sounds/Spieler/level_up.mp3");       // Level-Up
+		Eintragen("spieler_tot", "res://assets/sounds/Spieler/spieler_tot.mp3"); // Spieler stirbt (automatisch)
+		//Eintragen("stift", "res://assets/sounds/weapons/stift.wav");            // Waffe Stift schießt (STÄNDIG → kaum hörbar)
+		// Eintragen("taschenrechner", "res://assets/sounds/weapons/taschenrechner.wav"); // Waffe Taschenrechner
+		// Eintragen("laptop", "res://assets/sounds/weapons/laptop.wav");                 // Waffe Laptop
 		
 		//-----------------Gegner Sounds-----------------
 		// Gegner (spielen automatisch)
@@ -117,10 +124,6 @@ public partial class SoundManager : Node
 		// --- Hörsaal ---
 		// Eintragen("tafel_warnung", "res://assets/sounds/level/tafel_warnung.ogg");   // Tafel-Angriff kündigt sich an
 
-		//-----------------Neben bei Sounds-----------------
-		// Spieler (Philipp ruft sie in seinem Code mit SoundManager.Play("...") auf)
-		// Eintragen("xp", "res://assets/sounds/player/xp.ogg");
-		// Eintragen("level_up", "res://assets/sounds/player/level_up.ogg");
 		// ==========================================
 
 
@@ -242,6 +245,16 @@ public partial class SoundManager : Node
 		{
 			// Spinde, Paketstation, Bücherwagen, Tablettwagen, Fundkiste – nur in der Nähe hörbar
 			spender.Triggered += name => PlayInDerNaeheWennDa(name, spender);
+		}
+		else if (node is PlayerStats spielerWerte)
+		{
+			// Spieler stirbt: als Durchsage, damit die Musik dabei ausgeblendet wird
+			spielerWerte.Died += () => PlayDurchsageWennDa("spieler_tot");
+		}
+		else if (node is ExperienceSystem erfahrung)
+		{
+			// Level-Up: spielt automatisch (Philipp muss dafür nichts einbauen)
+			erfahrung.LeveledUp += _ => PlayWennDa("level_up");
 		}
 		else if (node is WaveManager wellen)
 		{
