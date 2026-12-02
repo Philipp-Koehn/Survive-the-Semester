@@ -10,6 +10,19 @@ public enum WeaponKind
     Area,
 }
 
+/// <summary>Special property a weapon gains with its ultimate upgrade, on top of more damage and range.</summary>
+public enum UltimateEffect
+{
+    /// <summary>No special property.</summary>
+    None,
+
+    /// <summary>Single-target weapons only: the shot hits every enemy on a line up to the full range.</summary>
+    Pierce,
+
+    /// <summary>Area weapons only: each pulse leaves an <see cref="AfterglowField"/> behind.</summary>
+    Afterglow,
+}
+
 /// <summary>
 /// Base weapon: fires automatically while it is the active weapon, and respects its cooldown.
 /// The cooldown runs even while the weapon is inactive, so switching never resets it.
@@ -66,6 +79,26 @@ public partial class Weapon : Node2D
     [Export]
     public float UltimateRangeMultiplier { get; set; } = 1.5f;
 
+    /// <summary>Special property of the ultimate upgrade. Without the ultimate it has no effect.</summary>
+    [Export]
+    public UltimateEffect SpecialEffect { get; set; } = UltimateEffect.None;
+
+    /// <summary>Pierce: an enemy is hit when its position is at most this many pixels beside the line.</summary>
+    [Export]
+    public float PierceHalfWidth { get; set; } = 20.0f;
+
+    /// <summary>Afterglow: seconds a field stays.</summary>
+    [Export]
+    public double AfterglowDuration { get; set; } = 1.0;
+
+    /// <summary>Afterglow: seconds between two damage ticks of a field.</summary>
+    [Export(PropertyHint.Range, "0.05,5,0.05,or_greater")]
+    public double AfterglowTickInterval { get; set; } = 0.5;
+
+    /// <summary>Afterglow: share of the pulse damage one tick deals, at least 1 damage.</summary>
+    [Export(PropertyHint.Range, "0,1,0.05,or_greater")]
+    public float AfterglowDamageFraction { get; set; } = 0.25f;
+
     /// <summary>Current upgrade level, from 1 to <see cref="MaxLevel"/>.</summary>
     public int Level { get; private set; } = 1;
 
@@ -107,7 +140,7 @@ public partial class Weapon : Node2D
     private PlayerStats _stats;
     private double _cooldownLeft;
     private double _flashLeft;
-    private Vector2 _lastTargetGlobal;
+    private Vector2 _lastShotEndGlobal;
 
     /// <inheritdoc/>
     public override void _PhysicsProcess(double delta)
@@ -165,7 +198,7 @@ public partial class Weapon : Node2D
         }
         else
         {
-            DrawLine(Vector2.Zero, ToLocal(_lastTargetGlobal), Colors.Yellow, 3.0f);
+            DrawLine(Vector2.Zero, ToLocal(_lastShotEndGlobal), Colors.Yellow, 3.0f);
         }
     }
 
@@ -203,36 +236,91 @@ public partial class Weapon : Node2D
         return _stats?.RollDamage(Damage) ?? Damage;
     }
 
+    // Damages every enemy whose position passes isHit, each one once.
+    // Enemies expose TakeDamage(int); see docs/gegner-ki.md.
+    internal static void DamageEnemies(SceneTree tree, System.Predicate<Vector2> isHit, int damage)
+    {
+        foreach (Node node in tree.GetNodesInGroup("enemies"))
+        {
+            if (node is Node2D enemy
+                && IsInstanceValid(enemy)
+                && !enemy.IsQueuedForDeletion()
+                && isHit(enemy.GlobalPosition)
+                && enemy.HasMethod("TakeDamage"))
+            {
+                enemy.Call("TakeDamage", damage);
+            }
+        }
+    }
+
     private void FireSingle(Node2D target)
     {
-        // Enemies expose TakeDamage(int); see docs/gegner-ki.md.
-        if (target.HasMethod("TakeDamage"))
+        if (HasUltimate && SpecialEffect == UltimateEffect.Pierce)
         {
-            target.Call("TakeDamage", RollHitDamage());
+            FirePierce(target);
+        }
+        else
+        {
+            if (target.HasMethod("TakeDamage"))
+            {
+                target.Call("TakeDamage", RollHitDamage());
+            }
+
+            _lastShotEndGlobal = target.GlobalPosition;
         }
 
-        _lastTargetGlobal = target.GlobalPosition;
         _flashLeft = ShotFlashSeconds;
         QueueRedraw();
+    }
+
+    // Story 014: hits everything on the line from the player through the target up to the full range.
+    // One damage roll per shot. Enemies behind the player are not hit.
+    private void FirePierce(Node2D target)
+    {
+        Vector2 origin = GlobalPosition;
+        Vector2 direction = origin.DirectionTo(target.GlobalPosition);
+
+        DamageEnemies(
+            GetTree(),
+            position =>
+            {
+                Vector2 offset = position - origin;
+                float along = offset.Dot(direction);
+                return along >= 0
+                    && origin.DistanceTo(position) <= Range
+                    && (offset - direction * along).Length() <= PierceHalfWidth;
+            },
+            RollHitDamage());
+
+        _lastShotEndGlobal = origin + direction * Range;
     }
 
     private void FireArea()
     {
         int hitDamage = RollHitDamage();
+        DamageEnemies(GetTree(), position => GlobalPosition.DistanceTo(position) <= Range, hitDamage);
 
-        foreach (Node node in GetTree().GetNodesInGroup("enemies"))
+        if (HasUltimate && SpecialEffect == UltimateEffect.Afterglow)
         {
-            if (node is Node2D enemy
-                && IsInstanceValid(enemy)
-                && !enemy.IsQueuedForDeletion()
-                && GlobalPosition.DistanceTo(enemy.GlobalPosition) <= Range
-                && enemy.HasMethod("TakeDamage"))
-            {
-                enemy.Call("TakeDamage", hitDamage);
-            }
+            LeaveAfterglow(hitDamage);
         }
 
         _flashLeft = ShotFlashSeconds;
         QueueRedraw();
+    }
+
+    // Story 014: the field is top-level, so it stays where the pulse happened. As a child of the weapon it
+    // pauses with the tree, and it keeps running when another weapon is selected.
+    private void LeaveAfterglow(int pulseDamage)
+    {
+        AddChild(new AfterglowField
+        {
+            TopLevel = true,
+            Position = GlobalPosition,
+            Radius = Range,
+            Duration = AfterglowDuration,
+            TickInterval = AfterglowTickInterval,
+            TickDamage = Mathf.Max(1, Mathf.RoundToInt(pulseDamage * AfterglowDamageFraction)),
+        });
     }
 }

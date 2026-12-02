@@ -9,3 +9,4 @@ Damage = 5
 Cooldown = 1.2
 Range = 120.0
 Kind = 1
+SpecialEffect = 2

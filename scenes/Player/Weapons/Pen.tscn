@@ -9,3 +9,4 @@ Damage = 10
 DamagePerLevel = 4
 Cooldown = 2.0
 Range = 250.0
+SpecialEffect = 1

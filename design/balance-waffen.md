@@ -20,6 +20,39 @@ Krit (10 % × Faktor 2) erhöht den Erwartungswert um ×1,10, Schadens-Multiplik
 - Der Taschenrechner ist die Waffe gegen Schwärme: Standardgegner nach 2 Pulsen, Deadline nach 1 Puls. Er schlägt den Stift schon ab 2 Gegnern im Radius, auf jeder Stufe.
 - Laptop ist ein Platzhalter und bekommt später Zusatzeffekte. Er wird deshalb hier nicht abgestimmt. Aktuell ist er auf jeder Stufe schwächer als der Stift und nur durch die Reichweite (350 px) interessant.
 
+### Ultimate-Eigenschaften (Story 014, Stand 2026-12-02)
+
+Stift und Taschenrechner bekommen mit der Ultimate zusätzlich zu Schaden × 2 und Reichweite × 1,5 eine Spezialeigenschaft. Der Laptop bleibt unverändert. Die Spalte „Ultimate“ in der Tabelle oben zeigt nur den direkten Treffer auf **einen** Gegner, die Eigenschaften kommen dazu. Die Werte unten sind ohne Krit und mit Schadens-Multiplikator 1,0. Quellen: `Weapon.cs`, `AfterglowField.cs`, `Pen.tscn`, `Calculator.tscn`.
+
+**Durchschlag (Stift).** Ein Schuss trifft alle Gegner auf der Linie vom Spieler durch den nächsten Gegner bis zur vollen Reichweite (375 px). Ein Gegner zählt, wenn sein Mittelpunkt höchstens `PierceHalfWidth` = 20 px neben der Linie liegt, nicht hinter dem Spieler und höchstens 375 px entfernt. Jeder wird pro Schuss genau einmal getroffen, mit demselben Schadenswurf (ein Krit gilt für alle).
+
+DPS = Gegner auf der Linie × 44 / 1,85.
+
+| Gegner auf der Linie | 1 | 2 | 3 | 5 |
+|---|---|---|---|---|
+| Gesamt-DPS | 23,78 | 47,57 | 71,35 | 118,92 |
+
+Gegen ein einzelnes Ziel (Boss) ändert sich nichts.
+
+**Nachleuchten (Taschenrechner).** Jeder Puls lässt an der Pulsstelle ein Feld mit dem Radius der Waffe (180 px) liegen. Es folgt dem Spieler nicht, bleibt `AfterglowDuration` = 1,0 s und macht alle `AfterglowTickInterval` = 0,5 s Schaden, also 2 Treffer (nach 0,5 s und 1,0 s). Tickschaden = max(1; Pulsschaden × `AfterglowDamageFraction` 0,25), gerundet mit `Mathf.RoundToInt` (bei ,5 zur geraden Zahl). Pulsschaden ist der gewürfelte Wert, ein Krit-Puls gibt also auch ein stärkeres Feld.
+
+Ohne Krit: Puls 22, Tick 6 (aus 5,5). DPS pro Gegner = (22 + Ticks × 6) / 1,05.
+
+| Gegner bleibt im Feld für | DPS pro Gegner | gegenüber ohne Nachleuchten |
+|---|---|---|
+| keinen Tick (nur Puls) | 22 / 1,05 = 20,95 | ± 0 % |
+| 1 Tick | 28 / 1,05 = 26,67 | + 27 % |
+| beide Ticks | 34 / 1,05 = 32,38 | + 55 % |
+
+- Mit Krit (10 %: Puls 44, Tick 11, zusammen 66) ist der Erwartungswert bei beiden Ticks (0,9 × 34 + 0,1 × 66) / 1,05 = 35,43 statt 23,05 ohne Nachleuchten.
+- Mehrere Gegner: der Wert gilt pro Gegner, bei 3 Gegnern mit beiden Ticks 97,14 DPS, bei 5 Gegnern 161,90.
+- Die Abklingzeit (1,05 s) ist länger als die Felddauer (1,0 s), Felder überlappen sich deshalb nicht. Wird die Abklingzeit kürzer als die Dauer, addiert sich der Schaden mehrerer Felder.
+
+**Folgen für die Rollen (für Story 011 prüfen):**
+
+- Der Taschenrechner mit Ultimate ist jetzt auch gegen ein **einzelnes** Ziel stärker als der Stift, sobald mindestens ein Tick trifft (26,67 bis 32,38 gegen 23,78 DPS). Vorher lag der Stift vorne (23,78 gegen 20,95). Das widerspricht der Rolle „Stift ist Einzelziel“.
+- Der Stift mit Ultimate kann Gruppen treffen, aber nur, wenn die Gegner in einer Linie stehen. Bei gleich vielen getroffenen Gegnern bleibt der Taschenrechner mit beiden Ticks stärker (32,38 gegen 23,78 DPS pro Gegner). Der Stift hat dafür die größere Reichweite (375 gegen 180 px).
+
 ## 2. Spielerwerte gegen Gegnerschaden pro Woche
 
 Effektives Leben: 100 Leben + 25 Schild = 125, keine Regeneration. Jeder Gegner trifft einmal pro Sekunde (`DamageCooldown` 1,0).
@@ -116,7 +149,7 @@ Bewertung: Der Stift fällt ab Woche 3 deutlich ab, das ist bewusst so. Er wird 
 
 - **Passive Upgrades beim Level-Up:** Neben Waffen-Upgrades und neuen Waffen kommen passive Upgrades in die Level-Up-Auswahl, zum Beispiel für Schaden oder Abklingzeit.
 - **Passive Waffen:** Waffen, die nicht selbst schießen, sondern andere Waffen verstärken. Sie sollen vor allem den Stift im späteren Run wieder stark machen.
-- **Ultimates mit Spezialeigenschaft:** Jede Ultimate bekommt zusätzlich zu Schaden × 2 und Reichweite × 1,5 eine eigene Spezialeigenschaft.
+- **Ultimates mit Spezialeigenschaft:** Jede Ultimate bekommt zusätzlich zu Schaden × 2 und Reichweite × 1,5 eine eigene Spezialeigenschaft. Stift und Taschenrechner sind umgesetzt (Story 014, Abschnitt 1), der Laptop ist noch offen.
 - **Laptop:** Er bleibt Platzhalter und bekommt eigene Zusatzeffekte, damit er sich vom Stift unterscheidet.
 
 Wenn diese Upgrades da sind, wird die Balance aus diesem Dokument erneut geprüft, besonders Stift-DPS ab Woche 3.
