@@ -12,15 +12,19 @@ Bewegung und Kamera, Startwaffe, bis zu 4 Waffen-Slots mit Wechsel, Upgrade-Ausw
 
 | # | Story | Type | Status | ADR |
 |---|-------|------|--------|-----|
-| 001 | Spielerbewegung und Kamera | Visual/Feel | Ready | N/A |
-| 002 | Startwaffe mit Grundschaden | Logic | Ready | N/A |
-| 003 | Waffen-Slots und Waffenwechsel | Logic | Ready | N/A |
-| 004 | Upgrade-Auswahl pro Level | Logic | Ready | N/A |
-| 005 | Spieler-Werte: Leben, Schaden, Schild, Krit | Logic | Ready | N/A |
-| 006 | Tod und Rückkehr ins Hauptmenü | Integration | Ready | N/A |
-| 007 | XP- und Level-System | Logic | Ready | N/A |
-| 008 | Credits, dauerhafte Freischaltung und passive Upgrades | Logic | Ready | N/A |
-| 009 | Balancing-Durchgang Waffen, Spielerwerte und Fortschritt | Config/Data | Ready | N/A |
+| 001 | Spielerbewegung und Kamera | Visual/Feel | Complete | N/A |
+| 002 | Startwaffe mit Grundschaden | Logic | Complete | N/A |
+| 003 | Waffen-Slots und Waffenwechsel | Logic | Complete | N/A |
+| 004 | Upgrade-Auswahl pro Level | Logic | Complete | N/A |
+| 005 | Spieler-Werte: Leben, Schaden, Schild, Krit | Logic | Complete | N/A |
+| 006 | Tod und Rückkehr ins Hauptmenü | Integration | Complete | N/A |
+| 007 | XP- und Level-System | Logic | Complete | N/A |
+| 008 | Credits, dauerhafte Freischaltung und passive Upgrades | Logic | Complete | N/A |
+| 009 | Balancing-Durchgang Waffen, Spielerwerte und Fortschritt | Config/Data | Complete | N/A |
+| 010 | Schnittstellen für Level und Gegner (XP, Heilung, Schild, Verlangsamung) | Integration | Complete | N/A |
+| 011 | Zweiter Balancing-Durchgang | Config/Data | Ready | N/A |
+| 012 | Sounds im Spieler-Code aufrufen | Integration | Blocked (Tim) | N/A |
+| 013 | Charakter rutscht am Spielanfang ohne Eingabe | Integration | Ready | N/A |
 
 ## Schnittstellen zu Kollegen (nur Vorschläge)
 

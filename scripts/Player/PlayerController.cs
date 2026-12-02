@@ -1,7 +1,8 @@
 using Godot;
 
 /// <summary>
-/// Top-down player body. Moves in 8 directions from the move_* input actions at a constant speed.
+/// Top-down player body. Moves in 8 directions from the move_* input actions at a constant speed,
+/// reduced while a slow is active (<see cref="ApplySlow"/>).
 /// Diagonal input is normalized, and the body stops the same frame no key is held.
 /// </summary>
 /// <example>
@@ -15,6 +16,9 @@ public partial class PlayerController : CharacterBody2D
 
     /// <summary>Health, shield, damage and crit values of the player.</summary>
     public PlayerStats Stats { get; private set; }
+
+    private float _slowFactor = 1f;
+    private double _slowLeft;
 
     /// <inheritdoc/>
     public override void _Ready()
@@ -31,12 +35,37 @@ public partial class PlayerController : CharacterBody2D
         Stats.TakeDamage(amount);
     }
 
+    /// <summary>
+    /// Slows the player for a while (the tiredness enemy). Slows do not stack: the strongest factor wins
+    /// and the duration starts again. <see cref="MoveSpeed"/> stays unchanged.
+    /// </summary>
+    /// <param name="factor">Share of the normal speed, 0.5 means half as fast.</param>
+    /// <param name="duration">Seconds. Time paused does not count.</param>
+    public void ApplySlow(float factor, double duration)
+    {
+        if (duration <= 0 || Stats.IsDead)
+        {
+            return;
+        }
+
+        factor = Mathf.Clamp(factor, 0f, 1f);
+        _slowFactor = _slowLeft > 0 ? Mathf.Min(_slowFactor, factor) : factor;
+        _slowLeft = duration;
+    }
+
     /// <inheritdoc/>
     public override void _PhysicsProcess(double delta)
     {
+        float speedFactor = 1f;
+        if (_slowLeft > 0)
+        {
+            speedFactor = _slowFactor;
+            _slowLeft -= delta;
+        }
+
         // GetVector returns a vector of length <= 1, so diagonals are not faster.
         Vector2 direction = Input.GetVector("move_left", "move_right", "move_up", "move_down");
-        Velocity = direction * MoveSpeed;
+        Velocity = direction * MoveSpeed * speedFactor;
         MoveAndSlide();
     }
 }
