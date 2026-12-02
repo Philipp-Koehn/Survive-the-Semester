@@ -23,6 +23,9 @@ public partial class ExamBoss : Boss
 	[Signal] public delegate void PhaseTransitionEventHandler(bool active);
 	// Für Sound (Tim, optional): so viele kleine Gegner haben sich beim Phasenwechsel aufgelöst
 	[Signal] public delegate void SmallEnemiesDissolvedEventHandler(int count);
+	// Für UI (Fabian): Gegner der aktuellen Phase, die noch übrig sind (noch nicht erschienen + noch am Leben).
+	// Der WaveManager gibt das in der Prüfungsphase auch als EnemiesRemainingChanged weiter.
+	[Signal] public delegate void PhaseEnemiesRemainingChangedEventHandler(int remaining, int total);
 
 	[ExportGroup("Bewegung")]
 	[Export] public float PreferredDistance = 0f; // 0 = direkt verfolgen, sonst Abstand halten und seitlich kreisen
@@ -67,11 +70,19 @@ public partial class ExamBoss : Boss
 	                                                                    // Anzahl pro Phase: BossPhase.EntryMinionCount
 
 	[ExportGroup("Nachschub")]
-	// Werte kommen aus der aktuellen Phase (BossPhase), ohne Phasen direkt hier. 0 = kein Nachschub.
-	[Export] public PackedScene ReinforcementScene;  // leer = enemy.tscn
-	[Export] public double ReinforcementInterval = 0;
-	[Export] public int ReinforcementCount = 2;
+	// Werte kommen aus der aktuellen Phase (BossPhase), ohne Phasen direkt hier. Kontingent 0 = kein Nachschub.
+	[Export] public int ReinforcementQuota = 0;
 	[Export] public int ReinforcementMaxAlive = 3;
+	[Export] public double ReinforcementInterval = 3.0;
+	[Export] public int ReinforcementCount = 1;
+	[Export] public Godot.Collections.Array<EnemySpawnEntry> ReinforcementMix = new(); // leer = enemy.tscn
+
+	public int PhaseEnemiesTotal => ReinforcementQuota;
+	public int PhaseEnemiesSpawned { get; private set; }
+	public int PhaseEnemiesRemaining => ReinforcementQuota - PhaseEnemiesSpawned + _phaseAlive.Count;
+	private readonly System.Collections.Generic.HashSet<ulong> _phaseAlive = new();
+	private int _phaseGeneration;
+	private PackedScene _defaultReinforcement;
 
 	public int CurrentPhase { get; private set; } = 1;
 	public bool IsTransitioning { get; private set; }
@@ -111,7 +122,7 @@ public partial class ExamBoss : Boss
 		_rng.Randomize();
 		ProjectileScene ??= GD.Load<PackedScene>("res://scenes/enemies/enemy_projectile.tscn");
 		GroundAttackScene ??= GD.Load<PackedScene>("res://scenes/enemies/ground_attack.tscn");
-		ReinforcementScene ??= GD.Load<PackedScene>("res://scenes/enemies/enemy.tscn");
+		_defaultReinforcement = GD.Load<PackedScene>("res://scenes/enemies/enemy.tscn");
 
 		_sprite = GetNodeOrNull<Sprite2D>("Sprite2D");
 		if (_sprite != null) _baseColor = _sprite.Modulate;
@@ -175,14 +186,61 @@ public partial class ExamBoss : Boss
 	}
 
 	// Läuft auch außerhalb der Angriffsreichweite, aber nicht in der Wechselpause
+	// Kontingent der Phase: nach Verbrauch kommt nichts mehr
 	private void UpdateReinforcements(double delta)
 	{
-		if (!Tick(ref _reinforcementLeft, ReinforcementInterval, delta)) return;
+		if (PhaseEnemiesSpawned >= ReinforcementQuota || ReinforcementInterval <= 0) return;
+		_reinforcementLeft -= delta;
+		if (_reinforcementLeft > 0) return;
+
 		int count = Mathf.Min(ReinforcementCount, ReinforcementMaxAlive - SmallEnemyCount());
-		if (count <= 0 || ReinforcementScene == null) return;
-		if (GetTree().GetFirstNodeInGroup("enemy_spawner") is not EnemySpawner spawner) return;
+		count = Mathf.Min(count, ReinforcementQuota - PhaseEnemiesSpawned);
+		if (count <= 0 || GetTree().GetFirstNodeInGroup("enemy_spawner") is not EnemySpawner spawner)
+		{
+			_reinforcementLeft = Mathf.Min(ReinforcementInterval, 0.5); // voll: bald nochmal versuchen
+			return;
+		}
+		_reinforcementLeft = ReinforcementInterval;
+
 		for (int i = 0; i < count; i++)
-			spawner.SpawnScene(ReinforcementScene);
+		{
+			Node2D enemy = spawner.SpawnScene(PickReinforcement());
+			if (enemy == null) continue;
+			PhaseEnemiesSpawned++;
+			ulong id = enemy.GetInstanceId();
+			int generation = _phaseGeneration;
+			_phaseAlive.Add(id);
+			// Verlässt die Szene (besiegt, entkommen oder aufgelöst) = nicht mehr übrig
+			enemy.TreeExiting += () =>
+			{
+				if (!IsInstanceValid(this)) return; // Boss schon weg
+				if (generation == _phaseGeneration && _phaseAlive.Remove(id)) EmitPhaseRemaining();
+			};
+		}
+		EmitPhaseRemaining();
+	}
+
+	// Typ zufällig nach Gewicht
+	private PackedScene PickReinforcement()
+	{
+		int total = 0;
+		foreach (EnemySpawnEntry e in ReinforcementMix)
+			if (e?.Scene != null && e.Weight > 0) total += e.Weight;
+		if (total == 0) return _defaultReinforcement;
+		int roll = _rng.RandiRange(1, total);
+		foreach (EnemySpawnEntry e in ReinforcementMix)
+		{
+			if (e?.Scene == null || e.Weight <= 0) continue;
+			roll -= e.Weight;
+			if (roll <= 0) return e.Scene;
+		}
+		return _defaultReinforcement;
+	}
+
+	private void EmitPhaseRemaining()
+	{
+		if (!IsInsideTree() || Health <= 0) return;
+		EmitSignal(SignalName.PhaseEnemiesRemainingChanged, PhaseEnemiesRemaining, PhaseEnemiesTotal);
 	}
 
 	// Alle kleinen Gegner lösen sich auf (ohne XP, ohne Died)
@@ -445,10 +503,17 @@ public partial class ExamBoss : Boss
 		MinionsPerSummon = p.MinionsPerSummon;
 		MaxMinionsAlive = p.MinionMaxAlive;
 		_entryMinionCount = p.EntryMinionCount;
-		if (p.ReinforcementScene != null) ReinforcementScene = p.ReinforcementScene;
+		MinionTotal = p.MinionTotal;
+		ResetMinionTotal();
+		ReinforcementQuota = p.ReinforcementQuota;
+		ReinforcementMaxAlive = p.ReinforcementMaxAlive;
 		ReinforcementInterval = p.ReinforcementInterval;
 		ReinforcementCount = p.ReinforcementCount;
-		ReinforcementMaxAlive = p.ReinforcementMaxAlive;
+		ReinforcementMix = p.ReinforcementMix;
+		// neues Kontingent: Gegner der vorigen Phase zählen nicht mehr mit
+		_phaseGeneration++;
+		_phaseAlive.Clear();
+		PhaseEnemiesSpawned = 0;
 
 		_baseColor = p.Tint;
 		if (_sprite != null) _sprite.Modulate = _baseColor;
@@ -458,7 +523,8 @@ public partial class ExamBoss : Boss
 		_ringLeft = RingInterval * 1.3;
 		_groundLeft = GroundInterval * 0.8;
 		_dashLeft = DashInterval;
-		_reinforcementLeft = ReinforcementInterval;
+		_reinforcementLeft = p.ReinforcementFirstDelay >= 0 ? p.ReinforcementFirstDelay : ReinforcementInterval;
 		ResetSummonTimer();
+		EmitPhaseRemaining();
 	}
 }

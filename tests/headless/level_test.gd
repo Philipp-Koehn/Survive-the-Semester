@@ -13,7 +13,8 @@ extends SceneTree
 #   ... -- ruhezone           Takt der Ruhezone: aus/an, Ankündigung, Bremse, vorzeitig aus beim Verstecken
 #   ... -- spender <ort>      Loot-Spender: springen auf, Loot frei, Gewichte (Item-Punkte aus)
 #   ... -- bossort <fall>     Boss erscheint am Marker: professor | marker_betreten | zwischenpruefung
-#   ... -- endboss            Professor mit drei Phasen: Schwellen, Pause ohne Schaden, Angriffe weg, Signale, SemesterFinished
+#   ... -- endboss            Professor mit drei Phasen: Kontingent je Phase, Schwellen, Pause, Auflösen, Signale, SemesterFinished
+#   ... -- zwischenpruefung <5|10>  Bosswoche: Wochengegner und Helfer insgesamt unter dem Deckel, Woche endet mit dem Boss
 #   ... -- items <ort>        Kisten und Item-Punkte: Anzahl, frei, Loot, Kiste füllt sich pro Woche
 #   ... -- wochenende <fall>  Woche endet durch Besiegen: kills | trittbrett | boss | nachzuegler | notbremse
 # Achtung: Läufe können über MetaProgress Credits in den lokalen Spielstand schreiben.
@@ -23,6 +24,7 @@ var main: Node
 var player: Node2D
 var mode := ""
 var week := 1
+const MIDTERM_WEEKS := [5, 10] # Bosswochen (WaveManager.MidtermWeeks)
 var t := 0.0
 var duration := 60.0
 var next_log := 0.0
@@ -92,12 +94,17 @@ func _initialize():
 	elif mode == "endboss":
 		wm.set("TestStartWeek", 15); wm.set("ExamBossDelay", 0.5); wm.set("MaxWeekDuration", 0.0)
 		wm.connect("SemesterFinished", func(): eb_events.append(["semester_geschafft", snappedf(t, 0.01)]))
+		wm.connect("EnemiesRemainingChanged", func(r, tot): eb_remaining = [r, tot])
 		wm.connect("BossSpawned", func(b):
 			eb_boss = b
 			b.connect("PhaseChanged", func(ph): eb_events.append(["phase", ph]))
 			b.connect("PhaseTransition", func(on): eb_events.append(["pause_an" if on else "pause_aus", snappedf(t, 0.01)]))
 			b.connect("HealthChanged", func(hp, mx): eb_health.append(hp))
 			b.connect("SmallEnemiesDissolved", func(n): eb_events.append(["aufgeloest", n])))
+	elif mode == "zwischenpruefung":
+		wm.set("TestStartWeek", week); wm.set("MaxWeekDuration", 0.0)
+		wm.connect("WeekCleared", func(wk): zp_cleared = t)
+		main.get_node("EnemySpawner").connect("EnemySpawned", func(e): zp_week_spawned += 1)
 	elif mode == "items":
 		wm.set("TestStartWeek", LOCATION_WEEKS[args[1]])
 		wm.set("MaxWeekDuration", 0.0)
@@ -107,7 +114,7 @@ func _initialize():
 		match test_case:
 			"kills": wm.set("TestStartWeek", 1); wm.set("TestEnemyCountFactor", 0.25)        # 5 Gegner
 			"trittbrett": wm.set("TestStartWeek", 1); wm.set("TestEnemyCountFactor", 0.1)   # 2 Gegner
-			"boss": wm.set("TestStartWeek", 5); wm.set("TestEnemyCountFactor", 0.1)         # 3 Gegner + Zwischenprüfung
+			"boss": wm.set("TestStartWeek", 5); wm.set("TestEnemyCountFactor", 0.17)        # 3 Gegner (18 × 0,17) + Zwischenprüfung
 			"nachzuegler": wm.set("TestStartWeek", 2); wm.set("TestEnemyCountFactor", 0.2); wm.set("StragglerTime", 2.0) # 4 Gegner (Regel ab <= 5)
 			"notbremse": wm.set("TestStartWeek", 3); wm.set("TestEnemyCountFactor", 0.2); wm.set("MaxWeekDuration", 6.0)  # 5 Gegner
 		wm.connect("EnemiesRemainingChanged", func(r, tot): last_remaining = [r, tot])
@@ -127,6 +134,8 @@ func _initialize():
 		w.connect("ExamPhaseStarted", func(): curve_exam = spawner_snapshot(15))
 	if LOCATION_WEEKS.has(mode) or mode == "spawn" or mode == "ortswechsel" or mode == "items" or mode == "flaeche" or mode == "haengen" or mode == "ruhezone" or mode == "spender" or mode == "bossort" or mode == "endboss":
 		main.get_node("EnemySpawner").process_mode = Node.PROCESS_MODE_DISABLED
+		player.get_node("WeaponInventory").process_mode = Node.PROCESS_MODE_DISABLED
+	if mode == "zwischenpruefung": # Spieler besiegt die Gegner im Test selbst
 		player.get_node("WeaponInventory").process_mode = Node.PROCESS_MODE_DISABLED
 	print("[TEST] Modus ", mode, " Woche ", week, " Dauer ", duration)
 
@@ -203,6 +212,7 @@ func _process(delta):
 		"spender": return dispenser_test()
 		"bossort": return boss_place_test()
 		"endboss": return endboss_test()
+		"zwischenpruefung": return midterm_test()
 	return soak_test()
 
 func soak_test() -> bool:
@@ -228,10 +238,11 @@ func soak_test() -> bool:
 		for s in samples:
 			peak = max(peak, s["nodes"])
 		print("[RESULT] Nodes Mitte ", mid, " Ende ", last, " Maximum ", peak, " Trigger ", triggers)
-		if week >= 15:
-			var most := 0
-			for s in samples: most = max(most, s["gegner"])
-			check(most <= 5, "Prüfungsphase: höchstens 5 Gegner gleichzeitig, Boss mitgezählt (%d)" % most)
+		var most := 0
+		for s in samples: most = max(most, s["gegner"])
+		var limit: int = {15: 7, 5: 22, 10: 24}.get(week, 0)
+		if limit > 0:
+			check(most <= limit, "Woche %d: höchstens %d Gegner gleichzeitig, Boss mitgezählt (%d)" % [week, limit, most])
 		return clean_exit()
 	return false
 
@@ -696,6 +707,7 @@ func spawn_test() -> bool:
 			boss.set("SummonInterval", 0.3)
 			boss.set("MinionsPerSummon", 6)
 			boss.set("MaxMinionsAlive", 60)
+			boss.set("MinionTotal", 0) # Stresstest: Gesamtdeckel aus
 			boss.set("DashInterval", 0.0)
 			boss.set("Speed", 0.0)
 			main.add_child(boss)
@@ -775,6 +787,8 @@ func curve_test() -> bool:
 			bad.append("Woche %d Werte" % r["woche"])
 		if r["mix"] != expected_mix(balance, r["woche"]):
 			bad.append("Woche %d Mix %s" % [r["woche"], r["mix"]])
+		if MIDTERM_WEEKS.has(r["woche"]): # Bosswochen: bewusst weniger Gegner, Boss ist der Hauptgegner
+			continue
 		if prev != null:
 			var rate_prev: float = prev["gruppe"] / prev["intervall"]
 			var rate: float = r["gruppe"] / r["intervall"]
@@ -785,9 +799,15 @@ func curve_test() -> bool:
 	var counts := []
 	for w in weeks: counts.append(int(w.get("EnemyCount")))
 	var rising := true
-	for i in range(1, counts.size()):
-		if counts[i] < counts[i - 1] or counts[i] <= 0: rising = false
-	check(rising, "Gegnerzahl pro Woche steigt (%s)" % str(counts))
+	var last := 0
+	for i in counts.size():
+		if counts[i] <= 0: rising = false
+		if MIDTERM_WEEKS.has(i + 1):
+			if counts[i] >= last: rising = false # Bosswoche: weniger als die Woche davor
+			continue
+		if counts[i] < last: rising = false
+		last = counts[i]
+	check(rising, "Gegnerzahl pro Woche steigt, Bosswochen 5 und 10 bewusst darunter (%s)" % str(counts))
 	var ex = balance.get("ExamPhase")
 	check(curve_exam != null and is_equal_approx(curve_exam["intervall"], ex.get("SpawnInterval")) and curve_exam["gruppe"] == ex.get("EnemiesPerSpawn") \
 		and curve_exam["max"] == ex.get("MaxEnemies"), "Prüfungsphase nutzt ihre eigenen Werte %s" % str(curve_exam))
@@ -1367,6 +1387,46 @@ func eb_phases() -> Array:
 	for e in eb_events: if e[0] == "phase": out.append(e[1])
 	return out
 
+# Läuft eine Phase bis ihr Kontingent verbraucht ist: alle 6 s besiegt der „Spieler“ die kleinen Gegner.
+# Danach 5 s warten, ob noch etwas nachkommt. Gibt true zurück, wenn die Phase fertig geprüft ist.
+var eb_kill_at := 0.0
+var eb_exhausted := -1.0
+var eb_seen_at_exhausted := 0
+var eb_remaining := []   # letzte Werte von EnemiesRemainingChanged (WaveManager)
+
+func eb_run_phase(ph: int, quota: int, cap: int, minion_total: int, types: Array, min_types: int) -> bool:
+	if t >= eb_kill_at:
+		eb_kill_at = t + 6.0
+		for e in eb_small_enemies(): e.call("TakeDamage", 100000)
+	var spawned := int(eb_boss.get("PhaseEnemiesSpawned"))
+	var minions := int(eb_boss.get("MinionsSummonedTotal"))
+	var info: Dictionary = eb_small.get(ph, {"max": 0, "gesehen": {}})
+	if eb_exhausted < 0.0:
+		if spawned >= quota and minions >= minion_total and eb_small_enemies().is_empty():
+			eb_exhausted = t
+			eb_seen_at_exhausted = info["gesehen"].size()
+		elif t > eb_mark + 120.0:
+			check(false, "Phase %d: Kontingent in 120 s verbraucht (%d/%d gespawnt, %d Helfer)" % [ph, spawned, quota, minions])
+			return true
+		return false
+	if t < eb_exhausted + 5.0: return false
+	var kinds := {}
+	for f in info["gesehen"].values(): kinds[f] = kinds.get(f, 0) + 1
+	print("[ENDBOSS] Phase %d: %d gespawnt, %d Helfer, max %d gleichzeitig, Typen %s, %.1f s bis verbraucht" % [ph, spawned, minions, info["max"], str(kinds), eb_exhausted - eb_mark])
+	check(spawned == quota, "Phase %d: Kontingent genau eingehalten (%d/%d)" % [ph, spawned, quota])
+	check(info["max"] <= cap, "Phase %d: höchstens %d kleine Gegner gleichzeitig (%d)" % [ph, cap, info["max"]])
+	check(minions == minion_total, "Phase %d: Helfer des Bosses insgesamt %d (%d)" % [ph, minion_total, minions])
+	check(info["gesehen"].size() == eb_seen_at_exhausted and eb_small_enemies().is_empty() and int(eb_boss.get("PhaseEnemiesSpawned")) == quota,
+		"Phase %d: nach Verbrauch 5 s lang nichts Neues" % ph)
+	var bad := []
+	for k in kinds: if not types.has(k): bad.append(k)
+	check(bad.is_empty() and kinds.size() >= min_types, "Phase %d: Mix aus %s (gesehen %s)" % [ph, str(types), str(kinds.keys())])
+	check(eb_remaining.size() == 2 and eb_remaining[0] == 0 and eb_remaining[1] == quota,
+		"Phase %d: EnemiesRemainingChanged zählt bis 0 (%s)" % [ph, str(eb_remaining)])
+	return true
+
+const EB_MIX_FULL := ["enemy.tscn", "deadline.tscn", "homework_stack.tscn", "tiredness.tscn", "free_rider.tscn"]
+
 func endboss_test() -> bool:
 	eb_observe()
 	if is_instance_valid(eb_boss):
@@ -1378,17 +1438,11 @@ func endboss_test() -> bool:
 			check(int(eb_boss.get("MaxHealth")) == 3000 and int(eb_boss.get("CurrentPhase")) == 1, "3000 HP, startet in Phase 1")
 			var spawner = get_first_node_in_group("enemy_spawner")
 			check(int(spawner.get("SpawnQuota")) == 0, "Prüfungsphase: Spawner ohne Dauer-Spawn (Kontingent %d)" % int(spawner.get("SpawnQuota")))
-			eb_mark = t
+			check(eb_remaining == [25, 25], "Anzeige beim Erscheinen: 25 von 25 Gegnern übrig (%s)" % str(eb_remaining))
+			eb_mark = t; eb_kill_at = t + 6.0; eb_exhausted = -1.0
 			step = 1
 		1:
-			if t < eb_mark + 18.0: return false # Phase 1 beobachten (Nachschub alle 8 s)
-			var p1: Dictionary = eb_small.get(1, {"max": 0, "gesehen": {}})
-			var std := 0
-			for f in p1["gesehen"].values(): if f == "enemy.tscn": std += 1
-			print("[ENDBOSS] Phase 1 kleine Gegner: ", p1)
-			check(std > 0, "Phase 1: Nachschub kommt (%d Standard-Gegner gesehen)" % std)
-			check(p1["gesehen"].size() == std, "Phase 1: Nachschub nur Standard-Gegner, keine Helfer (%s)" % str(p1["gesehen"].values()))
-			check(p1["max"] <= 3, "Phase 1: höchstens 3 kleine Gegner gleichzeitig (%d)" % p1["max"])
+			if not eb_run_phase(1, 25, 6, 0, EB_MIX_FULL, 3): return false
 			var ex_before := count("enemy_attacks")
 			eb_boss.call("TakeDamage", 1500) # 3000 -> wäre 1500, endet an der Schwelle 1980
 			check(int(eb_boss.get("Health")) == 1980, "Schaden endet an der Schwelle 66 %% (%d HP statt 1500)" % int(eb_boss.get("Health")))
@@ -1402,7 +1456,6 @@ func endboss_test() -> bool:
 			var n_health := eb_health.size()
 			eb_boss.call("TakeDamage", 500)
 			check(int(eb_boss.get("Health")) == 1980 and eb_health.size() == n_health, "In der Wechselpause kein Schaden und kein HealthChanged")
-			# Spieler räumt die übrigen Gegner aus Phase 1 ab, damit die Helfer von Phase 2 Platz haben
 			for e in eb_small_enemies(): e.call("TakeDamage", 100000)
 			step = 3
 		3:
@@ -1416,20 +1469,11 @@ func endboss_test() -> bool:
 			for e in eb_small_enemies(): if e.scene_file_path.ends_with("deadline.tscn"): minions += 1
 			var small := eb_small_enemies().size()
 			check(minions == 2 and small == 2, "Am Ende der Pause 2 Deadlines (%d Helfer, %d kleine Gegner)" % [minions, small])
-			eb_mark = t
+			check(eb_remaining == [20, 20], "Anzeige Phase 2: 20 von 20 übrig (%s)" % str(eb_remaining))
+			eb_mark = t; eb_kill_at = t + 6.0; eb_exhausted = -1.0
 			step = 4
 		4:
-			if t < eb_mark + 18.0: return false # Phase 2 beobachten
-			var p2: Dictionary = eb_small.get(2, {"max": 0, "gesehen": {}})
-			var deadlines := 0
-			for f in p2["gesehen"].values(): if f == "deadline.tscn": deadlines += 1
-			print("[ENDBOSS] Phase 2 kleine Gegner: ", p2)
-			check(p2["max"] <= 4, "Phase 2: höchstens 4 kleine Gegner gleichzeitig (%d)" % p2["max"])
-			check(deadlines >= 2, "Phase 2: Boss ruft Deadlines (%d gesehen)" % deadlines)
-			var new_std := 0
-			for id in p2["gesehen"]:
-				if p2["gesehen"][id] == "enemy.tscn" and not eb_small.get(1, {"gesehen": {}})["gesehen"].has(id): new_std += 1
-			check(new_std == 0, "Phase 2: kein Nachschub an Standard-Gegnern (%d neue)" % new_std)
+			if not eb_run_phase(2, 20, 5, 8, ["enemy.tscn", "deadline.tscn", "homework_stack.tscn", "tiredness.tscn"], 3): return false
 			# Vor dem Wechsel in Phase 3 sicher kleine Gegner da (auch Trittbrettfahrer mit Beute)
 			for i in 3:
 				var e = load("res://scenes/enemies/enemy.tscn" if i < 2 else "res://scenes/enemies/free_rider.tscn").instantiate()
@@ -1454,17 +1498,15 @@ func endboss_test() -> bool:
 				check(eb_boss.get("IsTransitioning") == true, "Aufgelöst noch in der Wechselpause")
 				eb_dissolving.clear()
 			if eb_boss.get("IsTransitioning"): return false
-			eb_mark = t
+			eb_mark = t; eb_kill_at = t + 6.0; eb_exhausted = -1.0
 			step = 6
 		6:
-			if t < eb_mark + 7.0: return false # Phase 3 beobachten
+			if not eb_run_phase(3, 10, 3, 0, ["enemy.tscn", "deadline.tscn"], 2): return false
 			var s1: Dictionary = eb_seen.get(1, {}); var s2: Dictionary = eb_seen.get(2, {}); var s3: Dictionary = eb_seen.get(3, {})
 			print("[ENDBOSS] beobachtet: ", eb_seen)
 			check(s1.get("geschosse", 0) > 0 and s1.get("boden", 0) == 0 and not s1.get("sturm", true), "Phase 1 (Mathe): nur Geschosse")
 			check(s2.get("geschosse", 1) == 0 and s2.get("boden", 0) > 0 and s2.get("sturm", false), "Phase 2 (Programmieren): Bomben und Sturmangriff, keine Geschosse")
 			check(s3.get("geschosse", 0) > 0 and s3.get("boden", 0) > 0, "Phase 3 (Professor): Geschosse und Bodenausbrüche")
-			var p3: Dictionary = eb_small.get(3, {"max": 0, "gesehen": {}})
-			check(p3["max"] == 0 and p3["gesehen"].is_empty(), "Phase 3: keine kleinen Gegner, kein Nachschub, keine Helfer (%s)" % str(p3))
 			check(s3.get("geschosse", 0) > s1.get("geschosse", 0), "Phase 3 aggressiver als Phase 1 (%d statt %d Geschosse gleichzeitig)" % [s3.get("geschosse", 0), s1.get("geschosse", 0)])
 			var finished_early := false
 			for e in eb_events: if e[0] == "semester_geschafft": finished_early = true
@@ -1478,5 +1520,46 @@ func endboss_test() -> bool:
 			for e in eb_events: if e[0] == "semester_geschafft": done = true
 			check(not is_instance_valid(eb_boss) or int(eb_boss.get("Health")) <= 0, "Professor in Phase 3 besiegt")
 			check(done and eb_phases() == [2, 3], "SemesterFinished nach dem Sieg in Phase 3 (%s)" % str(eb_events))
+			return finish()
+	return false
+
+# ---------------------------------------------------------------- Zwischenprüfung: Gegner insgesamt begrenzt
+
+const MIDTERM_LIMITS := { 5: {"woche": 18, "helfer": 15, "gleichzeitig": 22}, 10: {"woche": 30, "helfer": 8, "gleichzeitig": 24} }
+var zp_boss: Node
+var zp_week_spawned := 0
+var zp_cleared := -1.0
+var zp_max := 0
+var zp_kill_at := 3.0
+
+func midterm_test() -> bool:
+	var lim: Dictionary = MIDTERM_LIMITS[week]
+	zp_max = max(zp_max, count("enemies"))
+	if step == 0 and zp_boss == null:
+		var bosses := get_nodes_in_group("bosses")
+		if bosses.is_empty(): return timed_out(5.0, "Zwischenprüfung erscheint")
+		zp_boss = bosses[0]
+	# Spieler hält Abstand zum Boss und besiegt alle 3 s die kleinen Gegner
+	if step == 0 and is_instance_valid(zp_boss):
+		player.global_position = zp_boss.global_position + Vector2(400, 0).rotated(t * 0.3)
+	if t >= zp_kill_at and step == 0:
+		zp_kill_at = t + 3.0
+		for e in get_nodes_in_group("enemies"):
+			if not e.is_in_group("bosses"): e.call("TakeDamage", 100000)
+	match step:
+		0:
+			if t < 120.0: return false
+			var helpers := int(zp_boss.get("MinionsSummonedTotal"))
+			print("[ZWISCHENPRUEFUNG] Woche %d: %d Wochengegner, %d Helfer, max %d gleichzeitig (mit Boss)" % [week, zp_week_spawned, helpers, zp_max])
+			check(helpers == lim["helfer"], "Helfer des Bosses insgesamt gedeckelt (%d von %d)" % [helpers, lim["helfer"]])
+			check(zp_week_spawned == lim["woche"], "Wochenkontingent %d (%d gespawnt)" % [lim["woche"], zp_week_spawned])
+			check(zp_week_spawned + helpers <= lim["woche"] + lim["helfer"], "Gegner insgesamt höchstens %d (%d)" % [lim["woche"] + lim["helfer"], zp_week_spawned + helpers])
+			check(zp_max <= lim["gleichzeitig"], "Höchstens %d Gegner gleichzeitig (%d)" % [lim["gleichzeitig"], zp_max])
+			check(zp_cleared < 0.0, "Woche endet nicht, solange der Boss lebt")
+			zp_boss.call("TakeDamage", 100000)
+			step = 1
+		1:
+			if zp_cleared < 0.0: return timed_out(125.0, "Woche endet nach dem Sieg über den Boss")
+			check(true, "Woche endet nach dem Sieg über den Boss (%.1f s)" % zp_cleared)
 			return finish()
 	return false

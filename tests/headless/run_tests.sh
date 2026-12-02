@@ -57,6 +57,7 @@ for l in gaenge campus bibliothek mensa hoersaal; do run spender "$l" & done
 wait
 for f in professor marker_betreten zwischenpruefung; do run bossort "$f" & done
 run endboss &
+for w in 5 10; do run zwischenpruefung "$w" & done
 wait
 # Hängenbleiben hinter Hindernissen: isoliert (nur das Hindernis) und im Gedränge, je 8 gleichzeitig
 n=0

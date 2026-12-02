@@ -14,6 +14,9 @@ public partial class Boss : Enemy
 	[Export] public int MinionsPerSummon = 3;
 	[Export] public float SummonRadius = 150f;    // Abstand der Helfer zum Boss
 	[Export] public int MaxMinionsAlive = 12;     // höchstens so viele eigene Helfer gleichzeitig (zusätzlich zu MaxEnemies)
+	[Export] public int MinionTotal = 0;          // höchstens so viele Helfer insgesamt (0 = unbegrenzt)
+
+	public int MinionsSummonedTotal { get; private set; }
 
 	private double _summonLeft;
 	private readonly System.Collections.Generic.List<Node> _minions = new();
@@ -64,11 +67,15 @@ public partial class Boss : Enemy
 
 	protected void ResetSummonTimer() => _summonLeft = SummonInterval;
 
+	// Gesamtzähler neu beginnen (z. B. neue Phase des Endbosses)
+	protected void ResetMinionTotal() => MinionsSummonedTotal = 0;
+
 	private void SummonMinions()
 	{
 		// Besiegte oder entfernte Helfer austragen, dann nur bis zur Obergrenze auffüllen
 		int count = Mathf.Min(MinionsPerSummon, MaxMinionsAlive - AliveMinionCount());
 		count = Mathf.Min(count, SummonRoom);
+		if (MinionTotal > 0) count = Mathf.Min(count, MinionTotal - MinionsSummonedTotal);
 		if (count <= 0) return;
 
 		for (int i = 0; i < count; i++)
@@ -83,6 +90,7 @@ public partial class Boss : Enemy
 
 			GetParent().AddChild(minion);
 			_minions.Add(minion);
+			MinionsSummonedTotal++;
 			minion.GlobalPosition = pos;
 		}
 	}

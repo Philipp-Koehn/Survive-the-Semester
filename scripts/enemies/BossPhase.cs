@@ -45,15 +45,19 @@ public partial class BossPhase : Resource
 	[Export] public PackedScene MinionScene;              // leer = keine Helfer in dieser Phase
 	[Export] public double SummonInterval = 6.0;
 	[Export] public int MinionsPerSummon = 3;
-	[Export] public int MinionMaxAlive = 12;              // höchstens so viele eigene Helfer gleichzeitig
+	[Export] public int MinionMaxAlive = 12;              // höchstens so viele kleine Gegner gleichzeitig, wenn Helfer kommen
+	[Export] public int MinionTotal = 0;                  // Helfer insgesamt in dieser Phase (inkl. Eintritt), 0 = unbegrenzt
 	[Export] public int EntryMinionCount = 0;             // Helfer am Ende der Wechselpause in diese Phase
 
 	[ExportGroup("Nachschub")]
-	// Kleine Gegner, die der Boss über den Spawner (außerhalb des Bildes) nachkommen lässt.
-	// Nur solange höchstens ReinforcementMaxAlive kleine Gegner leben (alle außer Bossen, Helfer mitgezählt).
-	[Export] public PackedScene ReinforcementScene;       // leer = Standard-Gegner (enemy.tscn)
-	[Export] public double ReinforcementInterval = 0;     // 0 = kein Nachschub
-	[Export] public int ReinforcementCount = 2;
+	// Kontingent der Phase: so viele Gegner kommen insgesamt über den Spawner (außerhalb des Bildes) nach,
+	// danach nichts mehr. Nur solange weniger als ReinforcementMaxAlive kleine Gegner leben
+	// (alle außer Bossen, Helfer mitgezählt). Typ zufällig nach Gewicht aus ReinforcementMix (FromWeek/UntilWeek egal).
+	[Export] public int ReinforcementQuota = 0;           // 0 = kein Nachschub
 	[Export] public int ReinforcementMaxAlive = 3;
+	[Export] public double ReinforcementInterval = 3.0;
+	[Export] public int ReinforcementCount = 1;
+	[Export] public double ReinforcementFirstDelay = -1;  // erster Nachschub nach so vielen Sekunden (-1 = ein Intervall)
+	[Export] public Godot.Collections.Array<EnemySpawnEntry> ReinforcementMix = new(); // leer = Standard-Gegner
 	[Export] public bool DissolveSmallEnemiesOnEnter;     // beim Wechsel in diese Phase lösen sich alle kleinen Gegner auf
 }

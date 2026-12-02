@@ -4,9 +4,43 @@
 [ext_resource type="Script" path="res://scripts/enemies/ExamBoss.cs" id="2_script"]
 [ext_resource type="PackedScene" uid="uid://c43dijje2s2yf" path="res://scenes/enemies/deadline.tscn" id="3_minion"]
 [ext_resource type="Script" path="res://scripts/enemies/BossPhase.cs" id="4_phase"]
+[ext_resource type="Script" uid="uid://cwwnf8l6q3q8" path="res://scripts/enemies/EnemySpawnEntry.cs" id="5_entry"]
+[ext_resource type="PackedScene" uid="uid://bokvke5pm2kid" path="res://scenes/enemies/homework_stack.tscn" id="6_homework"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/tiredness.tscn" id="7_tired"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/free_rider.tscn" id="8_rider"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_prof"]
 radius = 112.0
+
+[sub_resource type="Resource" id="Mix_Standard2"]
+script = ExtResource("5_entry")
+Scene = ExtResource("1_base")
+Weight = 2
+
+[sub_resource type="Resource" id="Mix_Deadline2"]
+script = ExtResource("5_entry")
+Scene = ExtResource("3_minion")
+Weight = 2
+
+[sub_resource type="Resource" id="Mix_Homework2"]
+script = ExtResource("5_entry")
+Scene = ExtResource("6_homework")
+Weight = 2
+
+[sub_resource type="Resource" id="Mix_Tired1"]
+script = ExtResource("5_entry")
+Scene = ExtResource("7_tired")
+Weight = 1
+
+[sub_resource type="Resource" id="Mix_Rider1"]
+script = ExtResource("5_entry")
+Scene = ExtResource("8_rider")
+Weight = 1
+
+[sub_resource type="Resource" id="Mix_Standard1"]
+script = ExtResource("5_entry")
+Scene = ExtResource("1_base")
+Weight = 1
 
 [sub_resource type="Resource" id="Phase1_Mathe"]
 script = ExtResource("4_phase")
@@ -22,10 +56,11 @@ AimedShots = 3
 AimedSpreadDegrees = 24.0
 RingInterval = 3.5
 RingCount = 14
-ReinforcementScene = ExtResource("1_base")
-ReinforcementInterval = 8.0
+ReinforcementQuota = 25
+ReinforcementMaxAlive = 6
+ReinforcementInterval = 2.5
 ReinforcementCount = 2
-ReinforcementMaxAlive = 3
+ReinforcementMix = Array[ExtResource("5_entry")]([SubResource("Mix_Standard2"), SubResource("Mix_Deadline2"), SubResource("Mix_Homework2"), SubResource("Mix_Tired1"), SubResource("Mix_Rider1")])
 
 [sub_resource type="Resource" id="Phase2_Programmieren"]
 script = ExtResource("4_phase")
@@ -41,29 +76,35 @@ GroundRadius = 110.0
 GroundWarningTime = 2.0
 GroundDamage = 20
 GroundColor = Color(1, 0.55, 0.1, 1)
-DashInterval = 6.0
+DashInterval = 5.0
 DashWindup = 0.8
 DashSpeed = 520.0
 DashDuration = 0.6
 MinionScene = ExtResource("3_minion")
 SummonInterval = 8.0
 MinionsPerSummon = 2
-MinionMaxAlive = 4
+MinionMaxAlive = 5
+MinionTotal = 8
 EntryMinionCount = 2
+ReinforcementQuota = 20
+ReinforcementMaxAlive = 5
+ReinforcementInterval = 3.0
+ReinforcementCount = 2
+ReinforcementMix = Array[ExtResource("5_entry")]([SubResource("Mix_Standard2"), SubResource("Mix_Deadline2"), SubResource("Mix_Homework2"), SubResource("Mix_Tired1")])
 
 [sub_resource type="Resource" id="Phase3_Professor"]
 script = ExtResource("4_phase")
 PhaseName = "Der Professor"
 Tint = Color(0.6, 0.15, 0.15, 1)
-Speed = 75.0
+Speed = 80.0
 PreferredDistance = 400.0
 ProjectileSpeed = 320.0
-ProjectileDamage = 10
+ProjectileDamage = 12
 ProjectileColor = Color(1, 0.3, 0.9, 1)
 AimedInterval = 1.0
 AimedShots = 5
 AimedSpreadDegrees = 32.0
-RingInterval = 2.7
+RingInterval = 2.4
 RingCount = 16
 GroundInterval = 2.1
 GroundAtPlayer = true
@@ -73,9 +114,15 @@ GroundLineCount = 5
 GroundLineStagger = 0.15
 GroundRadius = 80.0
 GroundWarningTime = 1.0
-GroundDamage = 18
+GroundDamage = 22
 MinionMaxAlive = 0
 DissolveSmallEnemiesOnEnter = true
+ReinforcementQuota = 10
+ReinforcementMaxAlive = 3
+ReinforcementInterval = 3.0
+ReinforcementCount = 1
+ReinforcementFirstDelay = 4.0
+ReinforcementMix = Array[ExtResource("5_entry")]([SubResource("Mix_Deadline2"), SubResource("Mix_Standard1")])
 
 [node name="Professor" unique_id=971391848 instance=ExtResource("1_base")]
 script = ExtResource("2_script")

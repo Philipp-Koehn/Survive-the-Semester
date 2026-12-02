@@ -331,7 +331,16 @@ public partial class WaveManager : Node
 		if (boss == null)
 			QueueNextExam(); // Szene fehlt: überspringen statt hängen zu bleiben
 		else
+		{
 			boss.Died += _ => QueueNextExam();
+			// Restzahl der Phase für die vorhandene Anzeige (Fabian) wie eine Woche weitergeben
+			if (boss is ExamBoss exam)
+			{
+				exam.PhaseEnemiesRemainingChanged += (remaining, total) =>
+					EmitSignal(SignalName.EnemiesRemainingChanged, remaining, total);
+				EmitSignal(SignalName.EnemiesRemainingChanged, exam.PhaseEnemiesRemaining, exam.PhaseEnemiesTotal);
+			}
+		}
 	}
 
 	// Letzter Ort, dessen Startwoche erreicht ist

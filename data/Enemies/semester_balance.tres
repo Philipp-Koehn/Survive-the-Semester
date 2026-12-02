@@ -78,9 +78,9 @@ HealthMultiplier = 1.18
 
 [sub_resource type="Resource" id="Resource_e51pg"]
 script = ExtResource("7_60fda")
-EnemyCount = 28
+EnemyCount = 18
 SpawnInterval = 1.1
-MaxEnemies = 38
+MaxEnemies = 16
 HealthMultiplier = 1.24
 
 [sub_resource type="Resource" id="Resource_g5ssm"]
@@ -115,9 +115,10 @@ HealthMultiplier = 1.48
 
 [sub_resource type="Resource" id="Resource_qahlu"]
 script = ExtResource("7_60fda")
-EnemyCount = 50
+EnemyCount = 30
 SpawnInterval = 1.2
 EnemiesPerSpawn = 2
+MaxEnemies = 20
 HealthMultiplier = 1.54
 
 [sub_resource type="Resource" id="Resource_gvy1k"]

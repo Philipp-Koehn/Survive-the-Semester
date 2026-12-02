@@ -1901,6 +1901,11 @@ Von Philipp: `scripts/Player/ExperienceSystem.cs`, `PlayerStats.cs`, `PlayerCont
 `scripts/enemies/Enemy.cs`, `scripts/enemies/FreeRider.cs`, `scripts/enemies/WaveManager.cs`,
 `scenes/enemies/professor.tscn`, `tests/headless/level_test.gd`
 
+> **Hinweis (02.12.2026, Abschnitt 43):** Nach dem Testen war der Endboss so zu leicht. Nachschub gibt es jetzt als
+> **Kontingent pro Phase** aus dem vollen Gegnermix (25 / 20 / 10 Gegner, höchstens 6 / 5 / 3 gleichzeitig). Die Felder
+> `ReinforcementScene` und das „wenig Nachschub“-Verhalten unten sind ersetzt. Gleich geblieben sind: kein Dauer-Spawn
+> in der Prüfungsphase, Auflösen beim Wechsel in Phase 3, `MinionMaxAlive` für alle kleinen Gegner, `EntryMinionCount`.
+
 ### Problem
 Beim Testen spawnten in der Prüfungsphase endlos normale Gegner, zusätzlich zu den Helfern des Professors.
 Ursache: `StartExamPhase` startete den Spawner ohne Ende (`StartQuota(-1)`) mit den Werten der Prüfungsphase
@@ -1957,3 +1962,103 @@ Ursache: `StartExamPhase` startete den Spawner ohne Ende (`StartQuota(-1)`) mit 
 - **Philipp:** In der Prüfungsphase gibt es deutlich weniger Kill-XP (vorher bis zu 50 Gegner gleichzeitig, jetzt
   wenige). Das betrifft seine Level-Kurve (Story 011).
 - **Tim (optional):** Sound beim Auflösen über `ExamBoss.SmallEnemiesDissolved(count)`.
+
+## 43. Endboss mit Kontingent pro Phase, Zwischenprüfungen begrenzt
+
+**Datum:** 02.12.2026
+**Dateien:** `scripts/enemies/BossPhase.cs`, `scripts/enemies/ExamBoss.cs`, `scripts/enemies/Boss.cs`,
+`scripts/enemies/WaveManager.cs`, `scenes/enemies/professor.tscn`, `scenes/enemies/midterm_exam.tscn`,
+`scenes/enemies/midterm_programming.tscn`, `data/Enemies/semester_balance.tres`, `tests/headless/*`
+
+### Anlass
+Nach Abschnitt 42 war der Endboss beim Testen zu leicht. In den Zwischenprüfungen kamen dagegen zu viele Gegner:
+Die Helfer hatten keine Gesamtgrenze, nur eine Grenze für gleichzeitig lebende.
+
+| Vorher | Woche 5 (Mathe) | Woche 10 (Programmieren) |
+|---|---|---|
+| Wochenkontingent | 28, max. 38 gleichzeitig | 50, max. 50 gleichzeitig |
+| Helfer | 3 Deadlines alle 4 s, max. 12, ohne Gesamtgrenze | 2 Hausaufgabenstapel alle 7 s, max. 12, ohne Gesamtgrenze |
+| gesamt bei 60–90 s Kampf | etwa 75–95 + Boss | etwa 67–76 + Boss |
+
+### Endboss: Kontingent pro Phase
+- **Neue Felder in `BossPhase`** (Gruppe „Nachschub“), ersetzen `ReinforcementScene`:
+  - `ReinforcementQuota`: Gegner insgesamt in dieser Phase, danach kommt nichts mehr (0 = kein Nachschub),
+  - `ReinforcementMaxAlive`: höchstens so viele kleine Gegner gleichzeitig (alle außer Bossen, Helfer mitgezählt),
+  - `ReinforcementInterval`, `ReinforcementCount`, `ReinforcementFirstDelay` (-1 = ein Intervall),
+  - `ReinforcementMix`: Liste von `EnemySpawnEntry`, Typ zufällig nach `Weight` (`FromWeek`/`UntilWeek` spielen hier
+    keine Rolle). Leer = Standard-Gegner.
+  - `MinionTotal`: Helfer des Bosses insgesamt in dieser Phase, inklusive der Helfer am Ende der Wechselpause (0 = unbegrenzt).
+- Ein nicht verbrauchtes Kontingent verfällt beim Phasenwechsel. Der Leben-Faktor der Prüfungsphase (×1,78) gilt weiter.
+- Ist die Obergrenze erreicht, versucht der Boss es alle 0,5 s erneut. Es geht nichts verloren, es kommt nur später.
+- Das Auflösen beim Wechsel in Phase 3 bleibt (Abschnitt 42).
+
+| | Phase 1 „Mathe“ | Phase 2 „Programmieren“ | Phase 3 „Professor“ |
+|---|---|---|---|
+| Kontingent | 25 | 20 | 10 |
+| höchstens gleichzeitig | 6 | 5 (Deadlines des Bosses zählen mit) | 3 |
+| Takt | 2 alle 2,5 s | 2 alle 3 s | 1 alle 3 s, erster nach 4 s |
+| Mix (Gewicht) | Standard 2, Deadline 2, Hausaufgaben 2, Müdigkeit 1, Trittbrettfahrer 1 (wie Woche 14) | wie Phase 1 ohne Trittbrettfahrer | Deadline 2, Standard 1 |
+| Helfer des Bosses | – | 2 Deadlines alle 8 s, insgesamt 8 (inkl. 2 am Ende der Pause), zählen nicht zum Kontingent | keine |
+
+- **Begründung:** Phase 1 ist ohne Bodenangriffe und Sturm am ruhigsten und bekommt die meisten Gegner. In Phase 2 ist
+  der Trittbrettfahrer zusammen mit Bomben und Sturmangriff zu unübersichtlich. In Phase 3 kommen nur schnelle, schwache Typen.
+
+### Professor etwas stärker (Phase 2 und 3)
+| | vorher | jetzt |
+|---|---|---|
+| Phase 2 Sturmangriff | alle 6 s | alle 5 s |
+| Phase 3 Geschoss-Schaden | 10 | 12 |
+| Phase 3 Ring | alle 2,7 s | alle 2,4 s |
+| Phase 3 Bodenausbrüche | 18 Schaden | 22 Schaden |
+| Phase 3 Tempo | 75 | 80 |
+
+Leben (3000), Schwellen, Kontaktschaden und Phase 1 bleiben gleich. In Phase 1 sorgt der Gegnermix für Druck.
+
+### Anzeige „noch X Gegner“ (für Fabian)
+- Neues Signal `ExamBoss.PhaseEnemiesRemainingChanged(remaining, total)`. „Übrig“ heißt: noch nicht erschienen plus
+  noch am Leben (besiegt, entkommen oder aufgelöst zählt als erledigt). Dazu die Eigenschaften `PhaseEnemiesRemaining`,
+  `PhaseEnemiesTotal` und `PhaseEnemiesSpawned`.
+- Der WaveManager gibt es in der Prüfungsphase als das vorhandene **`EnemiesRemainingChanged(remaining, total)`** weiter.
+  Die Wochenanzeige funktioniert damit ohne Änderung auch beim Endboss: Sie zeigt beim Erscheinen 25/25, nach dem
+  Wechsel in Phase 2 20/20, in Phase 3 10/10. Die Helfer des Bosses zählen dort nicht mit.
+
+### Zwischenprüfungen begrenzt
+| | Woche 5 (Mathe) | Woche 10 (Programmieren) |
+|---|---|---|
+| Wochenkontingent | 28 → 18 | 50 → 30 |
+| höchstens gleichzeitig (Spawner) | 38 → 16 | 50 → 20 |
+| Helfer-Takt | 3 alle 4 s → 3 alle 5 s | 2 alle 7 s → 2 alle 8 s |
+| Helfer gleichzeitig (`MaxMinionsAlive`) | 12 → 6 | 12 → 4 |
+| Helfer insgesamt (`MinionTotal`, neu in `Boss`) | 15 | 8 |
+| Gegner insgesamt | höchstens 33 + Boss | höchstens 38 + Boss |
+
+- Kontingent und Obergrenze stehen in `semester_balance.tres` (Wochen 5 und 10), die Helfer-Werte in den Boss-Szenen.
+- Die Woche endet weiter erst, wenn alle Wochengegner erledigt sind und der Boss besiegt ist.
+  Helfer zählen wie bisher nicht zur Woche.
+- Die Kurve hat in den Bosswochen bewusst eine Delle, weil der Boss dort der Hauptgegner ist. Der Test `kurve`
+  nimmt die Wochen 5 und 10 beim Anstieg aus und prüft, dass sie unter der Woche davor liegen.
+
+### Test
+- **`endboss`** umgebaut. Der Test besiegt die kleinen Gegner alle 6 s, bis das Kontingent verbraucht ist. Je Phase geprüft:
+  - Kontingent genau eingehalten (25 / 20 / 10),
+  - Obergrenze nie überschritten (gemessen 6 / 5 / 2),
+  - Helfer insgesamt 0 / 8 / 0,
+  - nach Verbrauch 5 s lang nichts Neues,
+  - Mix: Phase 1 alle 5 Typen gesehen, Phase 2 ohne Trittbrettfahrer, Phase 3 nur Deadline und Standard,
+  - `EnemiesRemainingChanged` startet bei 25/25 bzw. 20/20 und zählt bis 0,
+  - dazu alle bisherigen Prüfungen (Schwellen, Pause, Auflösen ohne `Died`, Angriffe je Phase, `SemesterFinished`).
+- **Neu `zwischenpruefung 5` und `zwischenpruefung 10`:** Der Boss lebt 120 s, kleine Gegner werden alle 3 s besiegt.
+  Gemessen: 18 Wochengegner und 15 Helfer (Woche 5) bzw. 30 und 8 (Woche 10), also genau am Deckel. Die Woche endet
+  nicht, solange der Boss lebt, und direkt nach seinem Sieg.
+- **Dauerläufe (60 s, ohne Besiegen durch den Test):** höchstens gleichzeitig Woche 5: 10–18 (Grenze 22), Woche 10:
+  20–21 (Grenze 24), Woche 15: 7 (Grenze 7: 6 kleine Gegner + Boss), über mehrere Läufe gemessen. Die Grenzen prüft der Test jetzt.
+- **Angepasste alte Tests:** `spawn` (Stresstest für Boss-Helfer neben Hindernissen) schaltet den neuen Gesamtdeckel
+  aus (`MinionTotal = 0`), sonst kämen statt 60 nur 8 Helfer. `wochenende boss` nutzt den Faktor 0,17 statt 0,1, damit
+  es bei 18 Gegnern in Woche 5 weiter 3 Wochengegner sind.
+- Komplette Suite grün, siehe Commit-Nachricht.
+
+### Braucht Abstimmung mit dem Team
+- **Philipp:** Die Kill-XP ändert sich. In Woche 5 und 10 gibt es deutlich weniger Gegner (33 bzw. 38 statt 70–95),
+  beim Endboss dagegen 55 Gegner plus 8 Helfer statt weniger. Das betrifft Story 011.
+- **Fabian:** Die Anzeige „noch X Gegner“ funktioniert in der Prüfungsphase über `EnemiesRemainingChanged` (pro Phase).
+  Optional kann er `ExamBoss.PhaseEnemiesRemainingChanged` direkt nutzen.
