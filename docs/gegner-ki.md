@@ -504,6 +504,8 @@
 
 ## 14. Trittbrettfahrer
 
+> **Aktualisierung (02.12.2026):** Philipps Schnittstellen sind drin (Abschnitt 41). `StealXp` und `AddXp` wirken: Der Trittbrettfahrer klaut wirklich XP und gibt sie beim Besiegen zurück. Die Warnung „Schnittstelle fehlt“ und der offene Punkt unten sind erledigt.
+
 **Datum:** 19.11.2026
 **Dateien:** `scripts/enemies/FreeRider.cs`, `scenes/enemies/free_rider.tscn`, `WaveManager.cs`, `main.tscn`
 
@@ -549,6 +551,8 @@ public void AddXp(int amount);  // fügt XP hinzu, inklusive Level-Ups und XpCha
 - Die XP wird erst wirklich abgezogen bzw. zurückgegeben, wenn Philipp `StealXp`/`AddXp` eingebaut hat.
 
 ## 15. Müdigkeit
+
+> **Aktualisierung (02.12.2026):** Philipps Schnittstellen sind drin (Abschnitt 41). `ApplySlow` wirkt: Die Müdigkeit bremst den Spieler 2 s auf halbes Tempo. Die Warnung „Schnittstelle fehlt“ ist erledigt.
 
 **Datum:** 19.11.2026
 **Dateien:** `scripts/enemies/Tiredness.cs`, `scenes/enemies/tiredness.tscn`, `WaveManager.cs`, `main.tscn`
@@ -831,6 +835,8 @@ Die XP pro Kill legt Philipps `ExperienceSystem` fest (nach Woche, Bosse +100), 
 
 ## 22. Schnittstellen zum Spieler (`PlayerBridge`)
 
+> **Aktualisierung (02.12.2026):** Philipps Schnittstellen sind drin (Abschnitt 41). Alle fünf Methoden der Tabelle unten existieren mit genau diesen Signaturen, „Schnittstelle fehlt“ kommt nicht mehr. `PlayerBridge` bleibt als Absicherung bestehen. Für die Sounds hat Tim beide Zeilen angeschlossen, für `LevelElement` und für `LootDispenser` (der Spinde und alle Spender abdeckt).
+
 **Datum:** 20.11.2026
 **Dateien:** `scripts/level/PlayerBridge.cs`, `scripts/level/LevelElement.cs`,
 `scripts/enemies/FreeRider.cs`, `scripts/enemies/Tiredness.cs`
@@ -863,6 +869,8 @@ in `OnNodeAdded`: `else if (node is LevelElement element) element.Triggered += P
 dafür eine zweite Zeile: `else if (node is LockerRow lockers) lockers.Triggered += PlayWennDa;`.
 
 ## 23. Leveldesign Gänge: Seminarraum, Energy-Drink-Automat, Spinde
+
+> **Aktualisierung (02.12.2026):** Philipps Schnittstellen sind drin (Abschnitt 41). Kiste, Energy-Drink-Automat und Loot aus den Spinden wirken jetzt (XP, Leben, Schild). Der offene Punkt unten ist erledigt.
 
 **Datum:** 20.11.2026
 **Dateien:** `scripts/level/SideRoom.cs`, `AutoDoor.cs`, `LootChest.cs`, `Pickup.cs`,
@@ -1078,6 +1086,8 @@ Headless (`level_test.gd -- bibliothek`, Woche 6), 9 von 9 bestanden:
   gesetzt und dann gemessen.
 
 ## 28. Leveldesign Mensa: Essensausgabe, Energy-Drink-Automat und Tische
+
+> **Aktualisierung (02.12.2026):** Philipps Schnittstellen sind drin (Abschnitt 41). Die Essensausgabe heilt jetzt wirklich (`Heal`). Der Mensa-Test verletzt den Spieler deshalb vor der neuen Woche erneut, sonst wäre er voll („Satt“).
 
 **Datum:** 20.11.2026
 **Dateien:** `scripts/level/FoodCounter.cs`, `scenes/level/arena_mensa.tscn`, `tests/headless/level_test.gd`
@@ -1375,6 +1385,8 @@ Hausaufgaben-Stapel ab 5 und nochmal ab 9, Trittbrettfahrer ab 6.
 
 ## 33. Kisten und Item-Punkte auf allen Orten
 
+> **Aktualisierung (02.12.2026):** Philipps Schnittstellen sind drin (Abschnitt 41). Kisten und Loot aus Item-Punkten wirken jetzt. Die Hinweise „keine Wirkung“ unten sind erledigt.
+
 **Datum:** 30.11.2026
 **Dateien:** `scripts/level/ItemSpawnPoint.cs` (neu), `scripts/level/LootChest.cs`,
 `scenes/level/arena_campus.tscn`, `arena_bibliothek.tscn`, `arena_mensa.tscn`, `arena_hoersaal.tscn`,
@@ -1621,6 +1633,8 @@ Weil eine Woche erst endet, wenn alle Gegner erledigt sind, war das wichtig.
 
 ## 37. Loot-Übersicht (Stand 30.11.2026)
 
+> **Aktualisierung (02.12.2026):** Philipps Schnittstellen sind drin (Abschnitt 41). Alle Quellen in der Tabelle wirken jetzt, siehe „Wirkung“ unten.
+
 Alles, was der Spieler im Level bekommen kann, mit den Standardwerten aus dem Code. Alle Werte sind per `[Export]` einstellbar.
 
 | Quelle | Wo | Was | Menge | Wie oft / Wahrscheinlichkeit | Besonderheit |
@@ -1634,12 +1648,14 @@ Alles, was der Spieler im Level bekommen kann, mit den Standardwerten aus dem Co
 
 - **Loot am Boden** (`Pickup`): schwebt leicht, wird bei Berührung eingesammelt, blinkt ab 17 s und verschwindet nach 20 s.
   XP = blauer Kristall, Schild = türkiser Kreis, Leben = rotes Kreuz.
-- **Wirkung:** Alles läuft über `PlayerBridge` (Abschnitt 22). Im Moment fehlen bei Philipp `AddXp`, `Heal`,
-  `RestoreShield` und `StealXp`. Bis er sie einbaut, öffnen und animieren alle Quellen, es kommt je eine Warnung
-  „Schnittstelle fehlt“, und es gibt **keine Wirkung**. Der „+…“-Text erscheint nur, wenn der Effekt wirklich angewendet wurde.
+- **Wirkung:** Alles läuft über `PlayerBridge` (Abschnitt 22). Seit 02.12.2026 sind Philipps `AddXp`, `Heal`,
+  `RestoreShield` und `StealXp` drin, **alle Quellen wirken**: XP zählt zum Level, Leben und Schild werden aufgefüllt
+  (höchstens bis zum Maximum). Der „+…“-Text erscheint, wenn der Effekt angewendet wurde.
 - Abschnitt 38 ergänzt Loot-Spender auf allen Orten (Paketstation, Bücherwagen, Tablettwagen, Fundkisten).
 
 ## 38. Loot-Spender auf allen Orten
+
+> **Aktualisierung (02.12.2026):** Philipps Schnittstellen sind drin (Abschnitt 41). Das Loot der Spender wirkt jetzt. Der offene Punkt an Philipp unten ist erledigt. Sounds: Tim hat `LootDispenser` angeschlossen, Sound-Dateien gibt es bisher für die Gänge.
 
 **Datum:** 30.11.2026
 **Dateien:** `scripts/level/LootDispenser.cs` (neu), `scripts/level/LockerRow.cs`, `scenes/level/loot_dispenser.tscn` (neu),
@@ -1826,3 +1842,49 @@ gelöscht: `scenes/enemies/exam_math.tscn`, `scenes/enemies/exam_programming.tsc
 - **Fabian:** Lebensleiste mit Phasenmarken bei 66 % und 33 % (`PhaseChanged`, `HealthChanged`), eventuell ein Hinweis
   in der Wechselpause (`PhaseTransition`). Grafiken für die drei Phasen (heute nur Farbwechsel).
 - **Tim:** Sound für `PhaseChanged` bzw. `PhaseTransition`.
+
+## 41. Philipps Schnittstellen sind drin: Loot, Trittbrettfahrer und Müdigkeit wirken
+
+**Datum:** 02.12.2026
+**Dateien:** `tests/headless/level_test.gd` (Mensa-Test), `tests/headless/run_tests.sh`, diese Doku.
+Von Philipp: `scripts/Player/ExperienceSystem.cs`, `PlayerStats.cs`, `PlayerController.cs` (Story 010).
+
+### Was sich geändert hat
+- Philipp hat die fünf Methoden eingebaut, um die in den Abschnitten 14, 15 und 22 gebeten wurde. Namen,
+  Parameter und Knoten passen genau zu `PlayerBridge`:
+
+| Klasse | Methode | Wirkt jetzt bei |
+|---|---|---|
+| `ExperienceSystem` | `int StealXp(int amount)` | Trittbrettfahrer klaut XP (nur vom Fortschritt im aktuellen Level) |
+| `ExperienceSystem` | `void AddXp(int amount)` | Trittbrettfahrer gibt XP zurück, Kisten, XP-Loot (mit Level-Ups) |
+| `PlayerStats` | `void Heal(int amount)` | Kisten, Lebens-Loot, Essensausgabe |
+| `PlayerStats` | `void RestoreShield(int amount)` | Energy-Drink-Automat, Schild-Loot |
+| `PlayerController` | `void ApplySlow(float factor, double duration)` | Müdigkeit (stärkster Faktor gilt, Dauer wird erneuert) |
+
+- In allen Testläufen kommt die Warnung „Schnittstelle fehlt“ **nicht mehr** (vorher 15–20 pro Suite).
+- Die betroffenen Abschnitte 14, 15, 22, 23, 28, 33, 37 und 38 haben einen Hinweis. Die Loot-Übersicht (37) ist aktualisiert.
+- Philipp hat seine Notiz `docs/mensa-test-fuer-mert.md` dazu abgelegt (seine Datei, bleibt bestehen).
+
+### Anpassungen in meinem Bereich
+- **Mensa-Test:** Der Test verletzte den Spieler einmal (15 Leben), die Essensausgabe heilt 20. Seit `Heal` wirkt, ist der
+  Spieler danach wieder voll und bekommt in der neuen Woche richtigerweise „Satt“. Nach Philipps Vorschlag wird der Spieler
+  vor der simulierten neuen Woche erneut verletzt (`TakeDamage(40)`). Das Spiel selbst war korrekt.
+- **`run_tests.sh` läuft jetzt unter macOS, Linux und Windows (Git Bash):**
+  - Spielstand-Pfad je nach System: macOS `~/Library/Application Support/Godot/app_userdata/…`,
+    Linux `~/.local/share/godot/app_userdata/…` (bzw. `$XDG_DATA_HOME`), Windows `%APPDATA%/Godot/app_userdata/…`.
+  - Godot-Pfad: macOS wie bisher, sonst `godot` aus dem `PATH`. Beides per Variable einstellbar:
+    `GODOT=/pfad/zu/godot SAVE=/pfad/zu/meta_progress.json bash tests/headless/run_tests.sh`.
+  - Das Skript zeigt zu Beginn an, welchen Godot und welchen Spielstand es nutzt, und bricht mit einem Hinweis ab,
+    wenn Godot nicht gefunden wird.
+
+### Folgen und offene Punkte
+- **Balancing:** Weil Loot jetzt wirkt, wird das Spiel leichter. Philipp stimmt das in Story 011 ab und meldet sich
+  wegen der Schwierigkeitskurve (`data/Enemies/semester_balance.tres`). Optional möchte er XP je Gegnertyp, dafür
+  bräuchte jeder Gegner einen XP-Wert, den das `ExperienceSystem` ausliest.
+- **Story 013 (Rutschen am Spielanfang):** Philipp untersucht, ob Gegner oder Hindernisse den Spieler beim Start anschieben.
+- **Tim:** Der `SoundManager` lädt `res://assets/sounds/waffen/…`, der Ordner heißt `Waffen`. Im exportierten Spiel
+  (Groß-/Kleinschreibung zählt) fehlen dann die Waffen-Sounds. Seit seinem Update meldet Godot außerdem beim Beenden jedes
+  Testlaufs einmal „resources still in use at exit“, für das Spiel harmlos.
+
+### Test
+- Komplette Suite grün, siehe Commit-Nachricht.

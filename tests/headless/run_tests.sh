@@ -3,9 +3,28 @@
 # und stellt ihn danach wieder her, weil Testläufe Credits gutschreiben können.
 # Aufruf aus dem Projektordner: bash tests/headless/run_tests.sh [Ausgabeordner]
 # Nur einzelne Orte/Wochen: LOCATIONS="campus" WEEKS="3 5" SPAWN_WEEKS="5" bash tests/headless/run_tests.sh
-GODOT="${GODOT:-/Applications/Godot_mono.app/Contents/MacOS/Godot}"
+# Läuft unter macOS, Linux und Windows (Git Bash). Pfade lassen sich per Variable setzen:
+#   GODOT=/pfad/zu/godot   SAVE=/pfad/zu/meta_progress.json   bash tests/headless/run_tests.sh
 OUT="${1:-/tmp/sts-tests}"
-SAVE="$HOME/Library/Application Support/Godot/app_userdata/Survive The Semester/meta_progress.json"
+case "$(uname -s)" in
+  Darwin)
+    DEFAULT_GODOT="/Applications/Godot_mono.app/Contents/MacOS/Godot"
+    USERDATA="$HOME/Library/Application Support/Godot/app_userdata" ;;
+  MINGW*|MSYS*|CYGWIN*)
+    DEFAULT_GODOT="$(command -v godot || command -v Godot || echo godot)"
+    if command -v cygpath > /dev/null; then USERDATA="$(cygpath -u "$APPDATA")/Godot/app_userdata"
+    else USERDATA="$APPDATA/Godot/app_userdata"; fi ;;
+  *)
+    DEFAULT_GODOT="$(command -v godot || command -v godot4 || echo godot)"
+    USERDATA="${XDG_DATA_HOME:-$HOME/.local/share}/godot/app_userdata" ;;
+esac
+GODOT="${GODOT:-$DEFAULT_GODOT}"
+SAVE="${SAVE:-$USERDATA/Survive The Semester/meta_progress.json}"
+if ! [ -x "$GODOT" ] && ! command -v "$GODOT" > /dev/null; then
+  echo "Godot nicht gefunden ($GODOT). Bitte mit GODOT=/pfad/zu/godot angeben."; exit 1
+fi
+echo "Godot: $GODOT"
+echo "Spielstand (wird gesichert und wiederhergestellt): $SAVE"
 mkdir -p "$OUT"
 [ -f "$SAVE" ] && cp "$SAVE" "$OUT/meta_progress.backup.json"
 # Tests laufen mit einem neutralen Spielstand (keine Upgrades), damit die Ergebnisse

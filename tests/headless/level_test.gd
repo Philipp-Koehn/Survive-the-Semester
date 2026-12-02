@@ -525,6 +525,9 @@ func mensa_test() -> bool:
 		5:
 			if t < 4.5: return false
 			check(triggers.get("essen", 0) == 1, "In derselben Woche kein zweites Essen")
+			# Heilen wirkt seit Philipps Heal (02.12.2026): Der Spieler ist nach dem ersten Essen wieder voll.
+			# Damit die neue Woche ausgibt statt "Satt", ihn vorher erneut verletzen (Vorschlag Philipp).
+			player.get_node("PlayerStats").call("TakeDamage", 40) # wieder verletzt
 			main.get_node("WaveManager").emit_signal("WeekChanged", 10) # neue Woche, Spieler steht noch davor
 			step = 6
 		6:
