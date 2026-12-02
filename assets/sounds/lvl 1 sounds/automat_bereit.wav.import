@@ -1,0 +1,24 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://vkrxgrraqg0n"
+path="res://.godot/imported/automat_bereit.wav-b2583a1f05a2ba857c7d20a8e825b68d.sample"
+
+[deps]
+
+source_file="res://assets/sounds/lvl 1 sounds/automat_bereit.wav"
+dest_files=["res://.godot/imported/automat_bereit.wav-b2583a1f05a2ba857c7d20a8e825b68d.sample"]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=2

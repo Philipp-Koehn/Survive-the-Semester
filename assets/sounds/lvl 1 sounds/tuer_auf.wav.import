@@ -1,0 +1,24 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://bbfdd86vhtj2o"
+path="res://.godot/imported/tuer_auf.wav-7c8584a169e579a7ea4393dfd0aac5ea.sample"
+
+[deps]
+
+source_file="res://assets/sounds/lvl 1 sounds/tuer_auf.wav"
+dest_files=["res://.godot/imported/tuer_auf.wav-7c8584a169e579a7ea4393dfd0aac5ea.sample"]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=2

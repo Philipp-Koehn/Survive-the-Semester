@@ -16,6 +16,11 @@ public partial class SoundManager : Node
 	private const float DurchsageEinblenden = 1.5f;
 	// Wenn der Endboss stirbt: so viele Sekunden wartet das Finale, damit man erst boss_tot hört
 	private const float FinaleNachBossTot = 1.2f;
+	// Level-Sounds (Spinde, Kisten, Automaten, Türen ...) hört man nur in der Nähe:
+	// ab so vielen Pixeln Entfernung zum Spieler ist es still (Bildschirm ist ca. 1150 × 650 Pixel)
+	private const float LevelHoerweite = 700f;
+	// Wie schnell es mit der Entfernung leiser wird (1 = gleichmäßig, größer = schneller leise)
+	private const float LevelLeiserWerden = 1.5f;
 	// ==============================
 
 	// ===== AUTOMATISCHE SPIEL-SOUNDS =====
@@ -75,6 +80,42 @@ public partial class SoundManager : Node
 		// Semester (spielen automatisch)
 		Eintragen("woche_neu", "res://assets/sounds/music/woche_neu.mp3");
 		Eintragen("semester_geschafft", "res://assets/sounds/music/semester_geschafft.wav");
+
+		//-----------------Level Sounds (Merts Level-Elemente, spielen automatisch)-----------------
+		// Datei in den passenden Ordner legen (z. B. assets/sounds/lvl 1 sounds/) und hier das // wegmachen.
+		// Was hier nicht steht, bleibt still. Endung (.wav/.ogg/.mp3) muss zur Datei passen!
+		// --- überall ---
+		Eintragen("pickup", "res://assets/sounds/lvl 1 sounds/pickup.wav");                 // Item eingesammelt (kommt OFT → kurz + leise)
+		Eintragen("item_erscheint", "res://assets/sounds/lvl 1 sounds/item_erscheint.wav"); // ein Item taucht auf
+		Eintragen("kiste_auf", "res://assets/sounds/lvl 1 sounds/kiste_auf.wav");           // Loot-Kiste geht auf
+		// Eintragen("kiste_voll", "res://assets/sounds/level/kiste_voll.ogg");        // Kiste ist wieder bereit
+
+		// --- Gänge ---
+		Eintragen("tuer_auf", "res://assets/sounds/lvl 1 sounds/tuer_auf.wav");             // automatische Tür öffnet
+		Eintragen("tuer_zu", "res://assets/sounds/lvl 1 sounds/tuer_zu.wav");               // automatische Tür schließt
+		Eintragen("spind_auf", "res://assets/sounds/lvl 1 sounds/spind_auf.wav");           // Spind springt auf
+		Eintragen("fundkiste_auf", "res://assets/sounds/lvl 1 sounds/fundkiste_auf.wav");   // Fundkiste springt auf (auch Hörsaal)
+		Eintragen("energydrink", "res://assets/sounds/lvl 1 sounds/energydrink.wav");       // Energydrink gezogen (auch Mensa)
+		Eintragen("automat_bereit", "res://assets/sounds/lvl 1 sounds/automat_bereit.wav"); // Automat wieder bereit
+
+		// --- Outdoor-Campus ---
+		// Eintragen("fahrrad_klingel", "res://assets/sounds/level/fahrrad_klingel.ogg"); // Fahrrad kommt
+		// Eintragen("fahrrad_treffer", "res://assets/sounds/level/fahrrad_treffer.ogg"); // Fahrrad trifft den Spieler
+		// Eintragen("paket_auf", "res://assets/sounds/level/paket_auf.ogg");           // Paketstation springt auf
+
+		// --- Bibliothek ---
+		// Eintragen("ruhezone_warnung", "res://assets/sounds/level/ruhezone_warnung.ogg"); // Ruhezone kündigt sich an ("Psst!")
+		// Eintragen("ruhezone_an", "res://assets/sounds/level/ruhezone_an.ogg");       // Ruhezone aktiv
+		// Eintragen("ruhezone_aus", "res://assets/sounds/level/ruhezone_aus.ogg");     // Ruhezone vorbei
+		// Eintragen("buch_faellt", "res://assets/sounds/level/buch_faellt.ogg");       // Bücherwagen wirft ein Buch aus
+
+		// --- Mensa ---
+		// Eintragen("essen", "res://assets/sounds/level/essen.ogg");                   // Essen an der Theke geholt
+		// Eintragen("essen_bereit", "res://assets/sounds/level/essen_bereit.ogg");     // Theke wieder bereit
+		// Eintragen("tablett", "res://assets/sounds/level/tablett.ogg");               // Tablettwagen springt auf
+
+		// --- Hörsaal ---
+		// Eintragen("tafel_warnung", "res://assets/sounds/level/tafel_warnung.ogg");   // Tafel-Angriff kündigt sich an
 
 		//-----------------Neben bei Sounds-----------------
 		// Spieler (Philipp ruft sie in seinem Code mit SoundManager.Play("...") auf)
@@ -190,6 +231,18 @@ public partial class SoundManager : Node
 		{
 			enemy.Died += _ => PlayWennDa("gegner_tot");
 		}
+		else if (node is LevelElement element)
+		{
+			// Türen, Kisten, Items, Automaten, Fahrräder, Mensa-Theke, Tafel, Ruhezone ...
+			// Der Name des Ereignisses ist gleich der Name des Sounds (z. B. "tuer_auf").
+			// Nur in der Nähe hörbar (siehe LevelHoerweite)
+			element.Triggered += name => PlayInDerNaeheWennDa(name, element);
+		}
+		else if (node is LootDispenser spender)
+		{
+			// Spinde, Paketstation, Bücherwagen, Tablettwagen, Fundkiste – nur in der Nähe hörbar
+			spender.Triggered += name => PlayInDerNaeheWennDa(name, spender);
+		}
 		else if (node is WaveManager wellen)
 		{
 			// Gong und Semester-Ende sind "Durchsagen": Musik pausiert, solange sie laufen
@@ -217,11 +270,39 @@ public partial class SoundManager : Node
 		node.SetMeta("hat_sound", true);
 	}
 
-	// Spielt einen Sound nur, wenn er eingetragen ist (für die automatischen Sounds)
-	private static void PlayWennDa(string name)
+	// Spielt einen Sound nur, wenn er eingetragen ist – fehlende Sounds werden still übersprungen.
+	// Öffentlich, damit z. B. Philipp schon SoundManager.PlayWennDa("xp") einbauen kann,
+	// bevor es die Datei gibt.
+	public static void PlayWennDa(string name)
 	{
 		if (_instance != null && _instance._sounds.ContainsKey(name))
 			Play(name);
+	}
+
+	// Spielt einen Level-Sound an der Stelle, wo er passiert:
+	// nah am Spieler = laut, weiter weg = leiser, weiter als LevelHoerweite = gar nicht zu hören.
+	// (Godot rechnet die Entfernung zur Kamera, und die Kamera folgt dem Spieler.)
+	private static void PlayInDerNaeheWennDa(string name, Node2D quelle)
+	{
+		if (_instance == null || !_instance._sounds.TryGetValue(name, out var stream) || !IsInstanceValid(quelle))
+			return;
+
+		// Derselbe Sound nicht zigmal im selben Moment
+		var jetzt = Time.GetTicksMsec();
+		if (_instance._zuletztGespielt.TryGetValue(name, out var zuletzt) && jetzt - zuletzt < MindestAbstandMs)
+			return;
+		_instance._zuletztGespielt[name] = jetzt;
+
+		var player = new AudioStreamPlayer2D();
+		player.Stream = stream;
+		player.VolumeDb = EffektLautstaerke;
+		player.PitchScale = (float)GD.RandRange(0.95, 1.05);
+		player.MaxDistance = LevelHoerweite;
+		player.Attenuation = LevelLeiserWerden;
+		_instance.AddChild(player);
+		player.GlobalPosition = quelle.GlobalPosition;
+		player.Play();
+		player.Finished += player.QueueFree;
 	}
 
 	private static void PlayDurchsageWennDa(string name)
