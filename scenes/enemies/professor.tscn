@@ -22,6 +22,10 @@ AimedShots = 3
 AimedSpreadDegrees = 24.0
 RingInterval = 3.5
 RingCount = 14
+ReinforcementScene = ExtResource("1_base")
+ReinforcementInterval = 8.0
+ReinforcementCount = 2
+ReinforcementMaxAlive = 3
 
 [sub_resource type="Resource" id="Phase2_Programmieren"]
 script = ExtResource("4_phase")
@@ -42,8 +46,10 @@ DashWindup = 0.8
 DashSpeed = 520.0
 DashDuration = 0.6
 MinionScene = ExtResource("3_minion")
-SummonInterval = 6.0
-MinionsPerSummon = 4
+SummonInterval = 8.0
+MinionsPerSummon = 2
+MinionMaxAlive = 4
+EntryMinionCount = 2
 
 [sub_resource type="Resource" id="Phase3_Professor"]
 script = ExtResource("4_phase")
@@ -68,9 +74,8 @@ GroundLineStagger = 0.15
 GroundRadius = 80.0
 GroundWarningTime = 1.0
 GroundDamage = 18
-MinionScene = ExtResource("3_minion")
-SummonInterval = 6.0
-MinionsPerSummon = 3
+MinionMaxAlive = 0
+DissolveSmallEnemiesOnEnter = true
 
 [node name="Professor" unique_id=971391848 instance=ExtResource("1_base")]
 script = ExtResource("2_script")
@@ -81,7 +86,6 @@ Phases = Array[Resource]([SubResource("Phase1_Mathe"), SubResource("Phase2_Progr
 PhaseThresholds = PackedFloat32Array(0.66, 0.33)
 PhaseTransitionTime = 1.75
 TransitionMinionScene = ExtResource("3_minion")
-TransitionMinionCount = 3
 Speed = 60.0
 MaxHealth = 3000
 ContactDamage = 25

@@ -13,12 +13,16 @@ using Godot;
 // - Phasen (optional): Phases + PhaseThresholds. Unter jeder Schwelle (Anteil der Leben) beginnt die nächste
 //   Phase mit eigenen Angriffswerten (BossPhase). Beim Wechsel eine kurze Pause ohne Angriffe und ohne Schaden,
 //   laufende Geschosse und Bodenangriffe verschwinden, am Ende kommen Helfer. Schaden endet an der Schwelle.
+// - Nachschub (pro Phase): einzelne kleine Gegner über den Spawner, nur solange wenige leben. Die Prüfungsphase
+//   selbst spawnt nichts mehr (WaveManager), der Nachschub kommt nur noch vom Endboss.
 public partial class ExamBoss : Boss
 {
 	// Für Sound (Tim) und UI (Fabian): Nummer der Phase, die beginnt (1 beim Erscheinen)
 	[Signal] public delegate void PhaseChangedEventHandler(int phase);
 	// Wechselpause beginnt (true) bzw. endet (false)
 	[Signal] public delegate void PhaseTransitionEventHandler(bool active);
+	// Für Sound (Tim, optional): so viele kleine Gegner haben sich beim Phasenwechsel aufgelöst
+	[Signal] public delegate void SmallEnemiesDissolvedEventHandler(int count);
 
 	[ExportGroup("Bewegung")]
 	[Export] public float PreferredDistance = 0f; // 0 = direkt verfolgen, sonst Abstand halten und seitlich kreisen
@@ -59,8 +63,15 @@ public partial class ExamBoss : Boss
 	[Export] public Godot.Collections.Array<BossPhase> Phases = new();  // leer = keine Phasen (Werte direkt am Boss)
 	[Export] public float[] PhaseThresholds = { 0.66f, 0.33f };          // Anteil der Leben, ab dem Phase 2, 3, … beginnt
 	[Export] public double PhaseTransitionTime = 1.75;                  // Pause beim Wechsel: keine Angriffe, kein Schaden
-	[Export] public PackedScene TransitionMinionScene;                  // Helfer am Ende der Pause (leer = keine)
-	[Export] public int TransitionMinionCount = 3;
+	[Export] public PackedScene TransitionMinionScene;                  // Helfer am Ende der Pause (leer = keine),
+	                                                                    // Anzahl pro Phase: BossPhase.EntryMinionCount
+
+	[ExportGroup("Nachschub")]
+	// Werte kommen aus der aktuellen Phase (BossPhase), ohne Phasen direkt hier. 0 = kein Nachschub.
+	[Export] public PackedScene ReinforcementScene;  // leer = enemy.tscn
+	[Export] public double ReinforcementInterval = 0;
+	[Export] public int ReinforcementCount = 2;
+	[Export] public int ReinforcementMaxAlive = 3;
 
 	public int CurrentPhase { get; private set; } = 1;
 	public bool IsTransitioning { get; private set; }
@@ -72,7 +83,8 @@ public partial class ExamBoss : Boss
 	private DashState _dash = DashState.None;
 	private double _dashTime;
 	private Vector2 _dashDirection;
-	private double _aimedLeft, _ringLeft, _groundLeft, _dashLeft, _strafeLeft;
+	private double _aimedLeft, _ringLeft, _groundLeft, _dashLeft, _strafeLeft, _reinforcementLeft;
+	private int _entryMinionCount;
 	private float _ringRotation;
 	private float _strafeSign = 1f;
 	private Sprite2D _sprite;
@@ -81,6 +93,9 @@ public partial class ExamBoss : Boss
 
 	// In der Wechselpause keine Helfer, keine Umwege, kein Kontaktschaden
 	protected override bool CanSummon => !IsTransitioning;
+
+	// Mit Phasen gilt MinionMaxAlive der Phase für alle kleinen Gegner zusammen (Helfer und übrige Gegner)
+	protected override int SummonRoom => Phases.Count > 0 ? MaxMinionsAlive - SmallEnemyCount() : int.MaxValue;
 
 	// Im Sturmangriff kein Umweg: der Boss stürmt geradeaus
 	protected override bool UsesDetours => _dash == DashState.None && !IsTransitioning;
@@ -96,6 +111,7 @@ public partial class ExamBoss : Boss
 		_rng.Randomize();
 		ProjectileScene ??= GD.Load<PackedScene>("res://scenes/enemies/enemy_projectile.tscn");
 		GroundAttackScene ??= GD.Load<PackedScene>("res://scenes/enemies/ground_attack.tscn");
+		ReinforcementScene ??= GD.Load<PackedScene>("res://scenes/enemies/enemy.tscn");
 
 		_sprite = GetNodeOrNull<Sprite2D>("Sprite2D");
 		if (_sprite != null) _baseColor = _sprite.Modulate;
@@ -111,6 +127,7 @@ public partial class ExamBoss : Boss
 		_ringLeft = RingInterval * 1.3;
 		_groundLeft = GroundInterval * 0.8;
 		_dashLeft = DashInterval;
+		_reinforcementLeft = ReinforcementInterval;
 		_strafeLeft = 4.0;
 	}
 
@@ -127,6 +144,7 @@ public partial class ExamBoss : Boss
 		}
 
 		UpdateDash(delta);
+		UpdateReinforcements(delta);
 
 		_strafeLeft -= delta;
 		if (_strafeLeft <= 0)
@@ -143,6 +161,42 @@ public partial class ExamBoss : Boss
 		if (Tick(ref _ringLeft, RingInterval, delta)) FireRing();
 		if (Tick(ref _groundLeft, GroundInterval, delta)) SpawnGroundAttacks();
 		if (Tick(ref _dashLeft, DashInterval, delta)) StartDash();
+	}
+
+	// ---------- Nachschub ----------
+
+	// Kleine Gegner = alles in "enemies" außer Bossen (Helfer mitgezählt)
+	public int SmallEnemyCount()
+	{
+		int count = 0;
+		foreach (Node node in GetTree().GetNodesInGroup("enemies"))
+			if (!node.IsInGroup("bosses") && !node.IsQueuedForDeletion()) count++;
+		return count;
+	}
+
+	// Läuft auch außerhalb der Angriffsreichweite, aber nicht in der Wechselpause
+	private void UpdateReinforcements(double delta)
+	{
+		if (!Tick(ref _reinforcementLeft, ReinforcementInterval, delta)) return;
+		int count = Mathf.Min(ReinforcementCount, ReinforcementMaxAlive - SmallEnemyCount());
+		if (count <= 0 || ReinforcementScene == null) return;
+		if (GetTree().GetFirstNodeInGroup("enemy_spawner") is not EnemySpawner spawner) return;
+		for (int i = 0; i < count; i++)
+			spawner.SpawnScene(ReinforcementScene);
+	}
+
+	// Alle kleinen Gegner lösen sich auf (ohne XP, ohne Died)
+	private void DissolveSmallEnemies()
+	{
+		int count = 0;
+		foreach (Node node in GetTree().GetNodesInGroup("enemies"))
+		{
+			if (node.IsInGroup("bosses") || node is not Enemy enemy || enemy.IsDissolving) continue;
+			enemy.Dissolve();
+			count++;
+		}
+		GD.Print($"{BossName}: {count} kleine Gegner lösen sich auf.");
+		EmitSignal(SignalName.SmallEnemiesDissolved, count);
 	}
 
 	// Zählt einen Angriffs-Timer herunter. true = Angriff jetzt auslösen.
@@ -323,6 +377,11 @@ public partial class ExamBoss : Boss
 		foreach (Node attack in GetTree().GetNodesInGroup("enemy_attacks"))
 			attack.QueueFree();
 
+		// z. B. Phase 3: Boss und Spieler allein, kleine Gegner lösen sich auf
+		BossPhase entering = Phases[CurrentPhase - 1];
+		if (entering != null && entering.DissolveSmallEnemiesOnEnter)
+			DissolveSmallEnemies();
+
 		// sichtbarer Wechsel: weiß blinken, kurz größer werden, neue Farbe
 		if (_sprite != null)
 		{
@@ -348,7 +407,7 @@ public partial class ExamBoss : Boss
 	{
 		ApplyPhase(CurrentPhase - 1);
 		IsTransitioning = false;
-		SummonNow(TransitionMinionScene, TransitionMinionCount);
+		SummonNow(TransitionMinionScene, _entryMinionCount);
 		EmitSignal(SignalName.PhaseTransition, false);
 	}
 
@@ -384,6 +443,12 @@ public partial class ExamBoss : Boss
 		MinionScene = p.MinionScene;
 		SummonInterval = p.SummonInterval;
 		MinionsPerSummon = p.MinionsPerSummon;
+		MaxMinionsAlive = p.MinionMaxAlive;
+		_entryMinionCount = p.EntryMinionCount;
+		if (p.ReinforcementScene != null) ReinforcementScene = p.ReinforcementScene;
+		ReinforcementInterval = p.ReinforcementInterval;
+		ReinforcementCount = p.ReinforcementCount;
+		ReinforcementMaxAlive = p.ReinforcementMaxAlive;
 
 		_baseColor = p.Tint;
 		if (_sprite != null) _sprite.Modulate = _baseColor;
@@ -393,6 +458,7 @@ public partial class ExamBoss : Boss
 		_ringLeft = RingInterval * 1.3;
 		_groundLeft = GroundInterval * 0.8;
 		_dashLeft = DashInterval;
+		_reinforcementLeft = ReinforcementInterval;
 		ResetSummonTimer();
 	}
 }

@@ -294,7 +294,7 @@ public partial class WaveManager : Node
 	private void StartExamPhase()
 	{
 		InExamPhase = true;
-		Spawner.StartQuota(-1); // in der Prüfungsphase spawnen Gegner bis zum Endboss
+		Spawner.StartQuota(0); // kein Dauer-Spawn: Nachschub kommt nur noch vom Endboss (pro Phase, BossPhase)
 		// eigene Werte für die Bosskämpfe (etwas mehr Luft), Gegnermix wie in der letzten Woche
 		ApplyBalance(Balance?.ExamPhase ?? Balance?.ForWeek(TotalWeeks), TotalWeeks + 1);
 		GD.Print("Prüfungsphase beginnt!");

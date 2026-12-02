@@ -301,7 +301,7 @@ public partial class Enemy : CharacterBody2D
 
 	public virtual void TakeDamage(int amount)
 	{
-		if (Health <= 0) return; // schon tot, nicht doppelt sterben
+		if (Health <= 0 || IsDissolving) return; // schon tot oder am Auflösen, nicht doppelt sterben
 		Health -= amount;
 		if (Health <= 0)
 			Die();
@@ -312,4 +312,30 @@ public partial class Enemy : CharacterBody2D
 		EmitSignal(SignalName.Died, this);
 		QueueFree();
 	}
+
+	// ---------- Auflösen ----------
+
+	public bool IsDissolving { get; private set; }
+
+	// Verschwindet ohne Kampf (z. B. beim Wechsel in die letzte Phase des Endbosses): verblasst und schrumpft
+	// in duration Sekunden, dann weg. Kein Died-Signal, also keine Kill-XP und kein Tod-Sound.
+	// Sofort aus der Gruppe "enemies", ohne Kollision und ohne Kontaktschaden.
+	public void Dissolve(double duration = 0.4)
+	{
+		if (IsDissolving || Health <= 0 || IsQueuedForDeletion()) return;
+		IsDissolving = true;
+		OnDissolve();
+		RemoveFromGroup("enemies");
+		SetPhysicsProcess(false);
+		SetDeferred(CollisionObject2D.PropertyName.CollisionLayer, 0);
+		SetDeferred(CollisionObject2D.PropertyName.CollisionMask, 0);
+
+		Tween tween = CreateTween().SetParallel();
+		tween.TweenProperty(this, "modulate:a", 0f, duration);
+		tween.TweenProperty(this, "scale", Scale * 0.3f, duration);
+		tween.Chain().TweenCallback(Callable.From(QueueFree));
+	}
+
+	// Für Typen mit eigenem Zustand (z. B. Trittbrettfahrer gibt geklaute XP zurück)
+	protected virtual void OnDissolve() { }
 }

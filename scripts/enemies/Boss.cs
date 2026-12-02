@@ -24,6 +24,9 @@ public partial class Boss : Enemy
 	// Darf der Boss gerade Helfer rufen? (ExamBoss z. B. erst in Phase 2)
 	protected virtual bool CanSummon => true;
 
+	// Weitere Grenze für eine Beschwörung (ExamBoss mit Phasen: alle kleinen Gegner zusammen)
+	protected virtual int SummonRoom => int.MaxValue;
+
 	public override void _Ready()
 	{
 		base._Ready();
@@ -64,8 +67,8 @@ public partial class Boss : Enemy
 	private void SummonMinions()
 	{
 		// Besiegte oder entfernte Helfer austragen, dann nur bis zur Obergrenze auffüllen
-		_minions.RemoveAll(m => !IsInstanceValid(m) || m.IsQueuedForDeletion());
-		int count = Mathf.Min(MinionsPerSummon, MaxMinionsAlive - _minions.Count);
+		int count = Mathf.Min(MinionsPerSummon, MaxMinionsAlive - AliveMinionCount());
+		count = Mathf.Min(count, SummonRoom);
 		if (count <= 0) return;
 
 		for (int i = 0; i < count; i++)
@@ -82,6 +85,13 @@ public partial class Boss : Enemy
 			_minions.Add(minion);
 			minion.GlobalPosition = pos;
 		}
+	}
+
+	// Zahl der lebenden eigenen Helfer
+	protected int AliveMinionCount()
+	{
+		_minions.RemoveAll(m => !IsInstanceValid(m) || m.IsQueuedForDeletion() || !m.IsInGroup("enemies"));
+		return _minions.Count;
 	}
 
 	public override void TakeDamage(int amount)

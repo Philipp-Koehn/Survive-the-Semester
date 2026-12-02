@@ -45,4 +45,15 @@ public partial class BossPhase : Resource
 	[Export] public PackedScene MinionScene;              // leer = keine Helfer in dieser Phase
 	[Export] public double SummonInterval = 6.0;
 	[Export] public int MinionsPerSummon = 3;
+	[Export] public int MinionMaxAlive = 12;              // höchstens so viele eigene Helfer gleichzeitig
+	[Export] public int EntryMinionCount = 0;             // Helfer am Ende der Wechselpause in diese Phase
+
+	[ExportGroup("Nachschub")]
+	// Kleine Gegner, die der Boss über den Spawner (außerhalb des Bildes) nachkommen lässt.
+	// Nur solange höchstens ReinforcementMaxAlive kleine Gegner leben (alle außer Bossen, Helfer mitgezählt).
+	[Export] public PackedScene ReinforcementScene;       // leer = Standard-Gegner (enemy.tscn)
+	[Export] public double ReinforcementInterval = 0;     // 0 = kein Nachschub
+	[Export] public int ReinforcementCount = 2;
+	[Export] public int ReinforcementMaxAlive = 3;
+	[Export] public bool DissolveSmallEnemiesOnEnter;     // beim Wechsel in diese Phase lösen sich alle kleinen Gegner auf
 }

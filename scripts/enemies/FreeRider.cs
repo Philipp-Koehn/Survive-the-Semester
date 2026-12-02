@@ -67,6 +67,14 @@ public partial class FreeRider : Enemy
 		QueueFree();
 	}
 
+	// Löst er sich auf (Endboss Phase 3), bekommt der Spieler die geklaute XP zurück, aber keine Kill-XP
+	protected override void OnDissolve()
+	{
+		if (StolenXp > 0 && Player != null && IsInstanceValid(Player))
+			PlayerBridge.AddXp(Player, StolenXp);
+		StolenXp = 0;
+	}
+
 	protected override void Die()
 	{
 		if (StolenXp > 0 && Player != null && IsInstanceValid(Player))

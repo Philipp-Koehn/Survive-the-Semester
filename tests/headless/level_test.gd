@@ -96,7 +96,8 @@ func _initialize():
 			eb_boss = b
 			b.connect("PhaseChanged", func(ph): eb_events.append(["phase", ph]))
 			b.connect("PhaseTransition", func(on): eb_events.append(["pause_an" if on else "pause_aus", snappedf(t, 0.01)]))
-			b.connect("HealthChanged", func(hp, mx): eb_health.append(hp)))
+			b.connect("HealthChanged", func(hp, mx): eb_health.append(hp))
+			b.connect("SmallEnemiesDissolved", func(n): eb_events.append(["aufgeloest", n])))
 	elif mode == "items":
 		wm.set("TestStartWeek", LOCATION_WEEKS[args[1]])
 		wm.set("MaxWeekDuration", 0.0)
@@ -227,6 +228,10 @@ func soak_test() -> bool:
 		for s in samples:
 			peak = max(peak, s["nodes"])
 		print("[RESULT] Nodes Mitte ", mid, " Ende ", last, " Maximum ", peak, " Trigger ", triggers)
+		if week >= 15:
+			var most := 0
+			for s in samples: most = max(most, s["gegner"])
+			check(most <= 5, "Prüfungsphase: höchstens 5 Gegner gleichzeitig, Boss mitgezählt (%d)" % most)
 		return clean_exit()
 	return false
 
@@ -1336,6 +1341,14 @@ var eb_events := []
 var eb_health := []
 var eb_seen := {}        # je Phase: maximale Anzahl Geschosse / Bodenangriffe, Sturmangriff gesehen
 var eb_mark := 0.0
+var eb_small := {}       # je Phase (ohne Wechselpause): höchstens so viele kleine Gegner gleichzeitig, gesehene Gegner
+var eb_dissolving := []  # kleine Gegner beim Wechsel in Phase 3
+var eb_died_dissolved := 0
+
+func eb_small_enemies() -> Array:
+	var out := []
+	for e in get_nodes_in_group("enemies"): if not e.is_in_group("bosses"): out.append(e)
+	return out
 
 func eb_observe():
 	if not is_instance_valid(eb_boss) or eb_boss.get("IsTransitioning"): return
@@ -1344,6 +1357,10 @@ func eb_observe():
 	eb_seen[ph]["geschosse"] = max(eb_seen[ph]["geschosse"], count_class("enemy_attacks", "EnemyProjectile.cs"))
 	eb_seen[ph]["boden"] = max(eb_seen[ph]["boden"], count_class("enemy_attacks", "GroundAttack.cs"))
 	if eb_boss.velocity.length() > 400.0: eb_seen[ph]["sturm"] = true
+	if not eb_small.has(ph): eb_small[ph] = {"max": 0, "gesehen": {}}
+	var small := eb_small_enemies()
+	eb_small[ph]["max"] = max(eb_small[ph]["max"], small.size())
+	for e in small: eb_small[ph]["gesehen"][e.get_instance_id()] = e.scene_file_path.get_file()
 
 func eb_phases() -> Array:
 	var out := []
@@ -1359,10 +1376,19 @@ func endboss_test() -> bool:
 			if not is_instance_valid(eb_boss): return timed_out(5.0, "Professor erscheint")
 			check(get_nodes_in_group("bosses").size() == 1 and eb_boss.get("BossName") == "Der Professor", "Prüfungsphase: nur ein Boss, der Professor")
 			check(int(eb_boss.get("MaxHealth")) == 3000 and int(eb_boss.get("CurrentPhase")) == 1, "3000 HP, startet in Phase 1")
+			var spawner = get_first_node_in_group("enemy_spawner")
+			check(int(spawner.get("SpawnQuota")) == 0, "Prüfungsphase: Spawner ohne Dauer-Spawn (Kontingent %d)" % int(spawner.get("SpawnQuota")))
 			eb_mark = t
 			step = 1
 		1:
-			if t < eb_mark + 7.0: return false # Phase 1 beobachten
+			if t < eb_mark + 18.0: return false # Phase 1 beobachten (Nachschub alle 8 s)
+			var p1: Dictionary = eb_small.get(1, {"max": 0, "gesehen": {}})
+			var std := 0
+			for f in p1["gesehen"].values(): if f == "enemy.tscn": std += 1
+			print("[ENDBOSS] Phase 1 kleine Gegner: ", p1)
+			check(std > 0, "Phase 1: Nachschub kommt (%d Standard-Gegner gesehen)" % std)
+			check(p1["gesehen"].size() == std, "Phase 1: Nachschub nur Standard-Gegner, keine Helfer (%s)" % str(p1["gesehen"].values()))
+			check(p1["max"] <= 3, "Phase 1: höchstens 3 kleine Gegner gleichzeitig (%d)" % p1["max"])
 			var ex_before := count("enemy_attacks")
 			eb_boss.call("TakeDamage", 1500) # 3000 -> wäre 1500, endet an der Schwelle 1980
 			check(int(eb_boss.get("Health")) == 1980, "Schaden endet an der Schwelle 66 %% (%d HP statt 1500)" % int(eb_boss.get("Health")))
@@ -1376,6 +1402,8 @@ func endboss_test() -> bool:
 			var n_health := eb_health.size()
 			eb_boss.call("TakeDamage", 500)
 			check(int(eb_boss.get("Health")) == 1980 and eb_health.size() == n_health, "In der Wechselpause kein Schaden und kein HealthChanged")
+			# Spieler räumt die übrigen Gegner aus Phase 1 ab, damit die Helfer von Phase 2 Platz haben
+			for e in eb_small_enemies(): e.call("TakeDamage", 100000)
 			step = 3
 		3:
 			if eb_boss.get("IsTransitioning"): return false
@@ -1385,16 +1413,46 @@ func endboss_test() -> bool:
 				if e[0] == "pause_aus": pause += e[1]; break
 			check(pause >= 1.6 and pause <= 1.9, "Wechselpause dauert %.2f s (1,75 s)" % pause)
 			var minions := 0
-			for e in get_nodes_in_group("enemies"): if not e.is_in_group("bosses"): minions += 1
-			check(minions >= 3, "Am Ende der Pause 3 Deadlines (%d Helfer)" % minions)
+			for e in eb_small_enemies(): if e.scene_file_path.ends_with("deadline.tscn"): minions += 1
+			var small := eb_small_enemies().size()
+			check(minions == 2 and small == 2, "Am Ende der Pause 2 Deadlines (%d Helfer, %d kleine Gegner)" % [minions, small])
 			eb_mark = t
 			step = 4
 		4:
-			if t < eb_mark + 9.0: return false # Phase 2 beobachten
+			if t < eb_mark + 18.0: return false # Phase 2 beobachten
+			var p2: Dictionary = eb_small.get(2, {"max": 0, "gesehen": {}})
+			var deadlines := 0
+			for f in p2["gesehen"].values(): if f == "deadline.tscn": deadlines += 1
+			print("[ENDBOSS] Phase 2 kleine Gegner: ", p2)
+			check(p2["max"] <= 4, "Phase 2: höchstens 4 kleine Gegner gleichzeitig (%d)" % p2["max"])
+			check(deadlines >= 2, "Phase 2: Boss ruft Deadlines (%d gesehen)" % deadlines)
+			var new_std := 0
+			for id in p2["gesehen"]:
+				if p2["gesehen"][id] == "enemy.tscn" and not eb_small.get(1, {"gesehen": {}})["gesehen"].has(id): new_std += 1
+			check(new_std == 0, "Phase 2: kein Nachschub an Standard-Gegnern (%d neue)" % new_std)
+			# Vor dem Wechsel in Phase 3 sicher kleine Gegner da (auch Trittbrettfahrer mit Beute)
+			for i in 3:
+				var e = load("res://scenes/enemies/enemy.tscn" if i < 2 else "res://scenes/enemies/free_rider.tscn").instantiate()
+				main.add_child(e)
+				e.global_position = eb_boss.global_position + Vector2(0, 250).rotated(i * 2.0)
+			eb_dissolving = eb_small_enemies()
+			for e in eb_dissolving: e.connect("Died", func(_x): eb_died_dissolved += 1)
 			eb_boss.call("TakeDamage", 2000) # endet an der Schwelle 33 % = 990
 			check(int(eb_boss.get("Health")) == 990 and eb_phases() == [2, 3], "Schwelle 33 %%: Phase 3 (%d HP, %s)" % [int(eb_boss.get("Health")), str(eb_phases())])
 			step = 5
 		5:
+			if eb_dissolving.size() > 0 and eb_dissolving.any(func(e): return is_instance_valid(e)):
+				if not eb_boss.get("IsTransitioning"):
+					check(false, "Kleine Gegner beim Wechsel in Phase 3 innerhalb der Pause aufgelöst")
+					eb_dissolving.clear()
+				return false
+			if eb_dissolving.size() > 0:
+				var n_aufg := 0
+				for e in eb_events: if e[0] == "aufgeloest": n_aufg = e[1]
+				check(eb_small_enemies().size() == 0, "Wechsel in Phase 3: alle kleinen Gegner aufgelöst (%d gemeldet)" % n_aufg)
+				check(n_aufg >= 3 and eb_died_dissolved == 0, "Aufgelöste Gegner ohne Died, also ohne XP und Tod-Sound (%d Died)" % eb_died_dissolved)
+				check(eb_boss.get("IsTransitioning") == true, "Aufgelöst noch in der Wechselpause")
+				eb_dissolving.clear()
 			if eb_boss.get("IsTransitioning"): return false
 			eb_mark = t
 			step = 6
@@ -1405,6 +1463,8 @@ func endboss_test() -> bool:
 			check(s1.get("geschosse", 0) > 0 and s1.get("boden", 0) == 0 and not s1.get("sturm", true), "Phase 1 (Mathe): nur Geschosse")
 			check(s2.get("geschosse", 1) == 0 and s2.get("boden", 0) > 0 and s2.get("sturm", false), "Phase 2 (Programmieren): Bomben und Sturmangriff, keine Geschosse")
 			check(s3.get("geschosse", 0) > 0 and s3.get("boden", 0) > 0, "Phase 3 (Professor): Geschosse und Bodenausbrüche")
+			var p3: Dictionary = eb_small.get(3, {"max": 0, "gesehen": {}})
+			check(p3["max"] == 0 and p3["gesehen"].is_empty(), "Phase 3: keine kleinen Gegner, kein Nachschub, keine Helfer (%s)" % str(p3))
 			check(s3.get("geschosse", 0) > s1.get("geschosse", 0), "Phase 3 aggressiver als Phase 1 (%d statt %d Geschosse gleichzeitig)" % [s3.get("geschosse", 0), s1.get("geschosse", 0)])
 			var finished_early := false
 			for e in eb_events: if e[0] == "semester_geschafft": finished_early = true

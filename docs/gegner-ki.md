@@ -1791,6 +1791,11 @@ gelöscht: `scenes/enemies/exam_math.tscn`, `scenes/enemies/exam_programming.tsc
 | Helfer | – | 4 Deadlines alle 6 s | 3 Deadlines alle 6 s |
 | Farbe (Platzhalter) | hellblau | dunkelblau | dunkelrot |
 
+> **Hinweis (02.12.2026, Abschnitt 42):** Helfer, Nachschub und Wechsel sind geändert. Die Prüfungsphase spawnt
+> keine normalen Gegner mehr. Phase 1 bekommt wenig Nachschub, Phase 2 hat 2 Deadlines alle 8 s (höchstens 4 kleine
+> Gegner), Phase 3 hat keine kleinen Gegner: Sie lösen sich beim Wechsel auf. `TransitionMinionCount` ist durch
+> `BossPhase.EntryMinionCount` ersetzt.
+
 ### Phasenwechsel
 - **Pause 1,75 s:** Der Boss steht still, greift nicht an, macht keinen Kontaktschaden und **nimmt keinen Schaden**
   (in der Zeit auch kein `HealthChanged`).
@@ -1888,3 +1893,67 @@ Von Philipp: `scripts/Player/ExperienceSystem.cs`, `PlayerStats.cs`, `PlayerCont
 
 ### Test
 - Komplette Suite grün, siehe Commit-Nachricht.
+
+## 42. Prüfungsphase ohne Gegnerflut
+
+**Datum:** 02.12.2026
+**Dateien:** `scripts/enemies/BossPhase.cs`, `scripts/enemies/ExamBoss.cs`, `scripts/enemies/Boss.cs`,
+`scripts/enemies/Enemy.cs`, `scripts/enemies/FreeRider.cs`, `scripts/enemies/WaveManager.cs`,
+`scenes/enemies/professor.tscn`, `tests/headless/level_test.gd`
+
+### Problem
+Beim Testen spawnten in der Prüfungsphase endlos normale Gegner, zusätzlich zu den Helfern des Professors.
+Ursache: `StartExamPhase` startete den Spawner ohne Ende (`StartQuota(-1)`) mit den Werten der Prüfungsphase
+(alle 1,6 s 2 Gegner aus dem Mix von Woche 14, bis zu 50 gleichzeitig). Dazu kamen die Helfer des Bosses
+(Phase 2: 4 alle 6 s, Phase 3: 3 alle 6 s, bei jedem Wechsel noch einmal 3).
+
+### Umsetzung
+- **Kein Dauer-Spawn mehr:** In der Prüfungsphase hat der Spawner das Kontingent 0. Der Leben-Faktor der
+  Prüfungsphase (×1,78) gilt weiter für alles, was noch kommt.
+- **Nachschub kommt vom Boss, Werte pro Phase in `BossPhase`** (neu, Gruppe „Nachschub“):
+  - `ReinforcementScene`: welcher Gegner (leer = Standard-Gegner `enemy.tscn`, der schwächste),
+  - `ReinforcementInterval` (0 = keiner), `ReinforcementCount`, `ReinforcementMaxAlive`: Nachschub nur, solange weniger
+    als `ReinforcementMaxAlive` kleine Gegner leben, und nur bis zu dieser Grenze. Er erscheint über den Spawner
+    (`SpawnScene`), also außerhalb des Bildes an einer freien Stelle.
+  - `MinionMaxAlive`: Mit Phasen gilt diese Grenze für **alle kleinen Gegner zusammen** (Helfer und übrige Gegner).
+    So kommen in Phase 2 nicht 4 Deadlines zu 3 übrig gebliebenen Gegnern aus Phase 1 dazu.
+  - `EntryMinionCount`: Helfer am Ende der Wechselpause in diese Phase (ersetzt das feste `TransitionMinionCount`).
+  - `DissolveSmallEnemiesOnEnter`: Beim Wechsel in diese Phase lösen sich alle kleinen Gegner auf.
+  - „Kleine Gegner“ = alles in der Group `"enemies"` außer `"bosses"`.
+- **Auflösen:** Neu in `Enemy`: `Dissolve()` (und `IsDissolving`). Der Gegner verlässt sofort die Group `"enemies"`,
+  hat keine Kollision und keinen Kontaktschaden mehr, nimmt keinen Schaden, verblasst und schrumpft 0,4 s lang und
+  verschwindet dann. **Kein `Died`**: keine Kill-XP, kein Tod-Sound, nicht als besiegt gezählt (wie der entkommene
+  Trittbrettfahrer). Ein Trittbrettfahrer mit Beute gibt beim Auflösen die geklaute XP zurück.
+- **Neues Signal** `ExamBoss.SmallEnemiesDissolved(int count)` beim Wechsel in Phase 3 (optional für einen Sound).
+
+### Werte des Professors
+| | Phase 1 „Mathe“ | Phase 2 „Programmieren“ | Phase 3 „Professor“ |
+|---|---|---|---|
+| Nachschub (Standard-Gegner) | alle 8 s bis zu 2, nur solange höchstens 3 kleine Gegner leben | keiner | keiner |
+| Helfer des Bosses | – | 2 Deadlines alle 8 s (vorher 4 alle 6 s) | keine (vorher 3 alle 6 s) |
+| Helfer am Ende der Wechselpause | – | 2 Deadlines (vorher 3) | keine (vorher 3) |
+| Beim Eintritt | – | – | alle kleinen Gegner lösen sich auf |
+| höchstens kleine Gegner gleichzeitig | 3 | 4 | 0 |
+
+- **Phase 2:** Pop-Quiz-Bomben und Sturmangriff fordern schon genug, deshalb dort kein Nachschub und nur halb so viele Helfer.
+- **Phase 3:** Spieler und Professor allein. Die Wechselpause (1,75 s, keine Angriffe) ist die Atempause.
+- **Unverändert:** Zwischenprüfungen (Woche 5 und 10), normale Wochen, Schwellen, Wechselpause, Marker und alle
+  Angriffe des Professors. Bosse ohne Phasen (Zwischenprüfungen) nutzen weiter `MaxMinionsAlive` wie bisher.
+
+### Test
+- **`endboss`** erweitert, alle bestanden:
+  - Spawner in der Prüfungsphase mit Kontingent 0,
+  - Phase 1: Nachschub kommt (nur Standard-Gegner), höchstens 3 kleine Gegner gleichzeitig,
+  - am Ende der Pause zu Phase 2 genau 2 Deadlines, in Phase 2 höchstens 4 kleine Gegner, Deadlines kommen,
+    kein Nachschub an Standard-Gegnern,
+  - Wechsel in Phase 3: alle kleinen Gegner (auch ein Trittbrettfahrer) aufgelöst, noch in der Pause, ohne `Died`,
+  - Phase 3: keine kleinen Gegner, kein Nachschub, keine Helfer,
+  - alle bisherigen Prüfungen (Schwellen, Pause, Angriffe je Phase, `SemesterFinished`).
+- **Dauerlauf Prüfungsphase (`soak 15 60`)** prüft jetzt: höchstens 5 Gegner gleichzeitig, Boss mitgezählt.
+  Gemessen: **höchstens 3** (vorher bis zu 50).
+- Komplette Suite grün, siehe Commit-Nachricht.
+
+### Braucht Abstimmung mit dem Team
+- **Philipp:** In der Prüfungsphase gibt es deutlich weniger Kill-XP (vorher bis zu 50 Gegner gleichzeitig, jetzt
+  wenige). Das betrifft seine Level-Kurve (Story 011).
+- **Tim (optional):** Sound beim Auflösen über `ExamBoss.SmallEnemiesDissolved(count)`.
