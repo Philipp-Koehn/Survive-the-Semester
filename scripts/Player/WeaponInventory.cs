@@ -3,7 +3,7 @@ using Godot;
 
 /// <summary>
 /// The player's weapon slots. Holds up to <see cref="MaxSlots"/> weapons and selects which one is active.
-/// Only the active weapon fires. Keys 1-4 select a slot; the mouse wheel steps through them.
+/// Only the active weapon fires. Keys 1-3 select a slot; the mouse wheel steps through them.
 /// </summary>
 /// <example>
 /// Add weapon scenes as children, or call <see cref="TryAddWeapon"/> with a weapon scene at runtime.
@@ -12,7 +12,7 @@ public partial class WeaponInventory : Node2D
 {
     /// <summary>Maximum number of weapons the player can carry.</summary>
     [Export]
-    public int MaxSlots { get; set; } = 4;
+    public int MaxSlots { get; set; } = 3;
 
     private readonly List<Weapon> _slots = new();
 
@@ -144,7 +144,6 @@ public partial class WeaponInventory : Node2D
         if (@event.IsActionPressed("weapon_1")) Select(0);
         else if (@event.IsActionPressed("weapon_2")) Select(1);
         else if (@event.IsActionPressed("weapon_3")) Select(2);
-        else if (@event.IsActionPressed("weapon_4")) Select(3);
         else if (@event.IsActionPressed("weapon_next")) SelectNext();
         else if (@event.IsActionPressed("weapon_prev")) SelectPrevious();
     }

@@ -25,7 +25,7 @@ Stand 11.11.2026, umgesetzt im Epic `spieler-waffen`:
 
 - **Bewegung:** WASD und Pfeiltasten, Tempo 300 (im Inspektor einstellbar), Kamera folgt dem Spieler.
 - **Waffen:** Schulsachen mit eigenem Schaden und eigener Abklingzeit: Stift (Startwaffe, 5 Schaden, 0,6 s), Taschenrechner (3, 1,2 s), Laptop (12, 1,6 s). Zwei Typen: Einzelziel (Stift, Laptop: trifft den nächsten Gegner in Reichweite) und Fläche (Taschenrechner: trifft alle Gegner im Radius von 120 px).
-- **Waffen-Slots:** bis zu 4 Waffen im Run. Wechsel mit den Tasten 1 bis 4 und dem Mausrad, nur die aktive Waffe schießt.
+- **Waffen-Slots:** bis zu 3 Waffen im Run. Wechsel mit den Tasten 1 bis 3 und dem Mausrad, nur die aktive Waffe schießt.
 - **Level-Up:** Der `UpgradeManager` bietet bis zu 3 zufällige Optionen an (Waffen-Level, ultimatives Upgrade, neue Waffe). Neue Waffen kommen nur, solange ein Slot frei ist. Das Spiel pausiert während der Wahl.
 - **Upgrades:** Jede Waffe hat bis zu 4 Level (u. a. kürzere Abklingzeit), danach ein ultimatives Upgrade.
 - **Spieler-Werte:** Leben 100, Schild 25 (fängt Schaden zuerst ab), Schadens-Multiplikator, Krit-Chance 10 % mit Faktor 2. Alles im Inspektor einstellbar.
@@ -44,7 +44,7 @@ Stand 11.11.2026, umgesetzt im Epic `spieler-waffen`:
 
 1. Spielerbewegung und Kamera (Top-down).
 2. Startwaffe (ein Schulsachen-Gegenstand) mit Grundschaden.
-3. Waffen-Slots (bis 4) mit Wechsel im Spiel.
+3. Waffen-Slots (bis 3) mit Wechsel im Spiel.
 4. Upgrade-Auswahl pro Level (bis Level 4 pro Waffe, dann ultimatives Upgrade).
 5. Gegnerkontakt reduziert Leben; Schild und Krit-Chance wirken.
 6. Tod: Spielende, Rückkehr ins Hauptmenü.

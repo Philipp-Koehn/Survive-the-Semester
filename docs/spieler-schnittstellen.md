@@ -44,7 +44,7 @@ In `scripts/audio/SoundManager.cs` die Zeile `MusikFuerSzene("hauptmenue", "menu
 
 ## Waffen-Slots
 
-- `WeaponInventory` (Kind des Spielers): `Weapons`, `ActiveIndex`, `Count`, `MaxSlots` (4).
+- `WeaponInventory` (Kind des Spielers): `Weapons`, `ActiveIndex`, `Count`, `MaxSlots` (3).
 - Jede `Weapon`: `WeaponName`, `Level`, `HasUltimate`.
 
 ## Eingaben
@@ -52,7 +52,7 @@ In `scripts/audio/SoundManager.cs` die Zeile `MusikFuerSzene("hauptmenue", "menu
 | Aktion | Taste |
 |---|---|
 | `move_left`, `move_right`, `move_up`, `move_down` | WASD und Pfeiltasten |
-| `weapon_1` bis `weapon_4` | Zahlentasten 1 bis 4 |
+| `weapon_1` bis `weapon_3` | Zahlentasten 1 bis 3 |
 | `weapon_next`, `weapon_prev` | Mausrad |
 | `upgrade_pick_1` bis `upgrade_pick_3` | Zahlentasten 1 bis 3, nur während der Auswahl |
 | `debug_level_up` | Taste 9, nur zum Testen |
