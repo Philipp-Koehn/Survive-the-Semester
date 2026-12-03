@@ -2,48 +2,53 @@ using System.Collections.Generic;
 using Godot;
 
 /// <summary>
-/// Laptop, "Absturz" (Story 017, design/waffen-konzept.md, 3.3): schießt auf einen Gegner in Reichweite
-/// und friert ihn ein. Gegner, die noch nicht eingefroren sind, kommen zuerst, der nächste zuerst.
-/// Der Absturz springt vom Ziel auf alle Gegner im Umkreis, der mit jedem Level wächst.
-/// Die übersprungenen Gegner werden eingefroren, Schaden nimmt nur das Ziel.
-/// Bosse (Group "bosses") werden nur gebremst.
-/// Ultimate "Netzwerk-Absturz": der Umkreis wird deutlich größer.
+/// Laptop, "Absturz" (Story 023, design/waffen-konzept.md, 3.3): schießt auf einen Gegner in Reichweite und
+/// legt an der Trefferstelle eine Slow-Zone (<see cref="CrashZoneChain"/>), deren Radius mit jedem Level
+/// wächst. Gegner, die in keiner dieser Zonen stehen, kommen zuerst, der nächste zuerst.
+/// Schaden nimmt nur das Ziel.
+/// Ultimate "Netzwerk-Absturz": die Zone springt auf Gegner knapp außerhalb weiter und bildet eine Kette.
 /// </summary>
 public partial class LaptopWeapon : Weapon
 {
-    // "Eingefroren" heißt Stillstand, das ist keine Balance-Stellschraube.
-    private const float FrozenSpeedFactor = 0.0f;
-
-    /// <summary>So viele Sekunden hält der Absturz. Erneutes Treffen verlängert wieder auf diese Zeit.</summary>
+    /// <summary>So viele Sekunden bleibt eine Zone liegen.</summary>
     [Export]
-    public double FreezeDuration { get; set; } = 1.5;
+    public double ZoneDuration { get; set; } = 2.0;
 
-    /// <summary>Tempo-Faktor für Bosse während des Absturzes.</summary>
+    /// <summary>Tempo-Faktor für Gegner in einer Zone.</summary>
     [Export(PropertyHint.Range, "0,1,0.05")]
-    public float BossSpeedFactor { get; set; } = 0.5f;
+    public float ZoneSpeedFactor { get; set; } = 0.5f;
 
-    /// <summary>Umkreis um das Ziel in Pixeln auf Level 1.</summary>
-    [Export]
-    public float CrashRadius { get; set; } = 80.0f;
+    /// <summary>Tempo-Faktor für Bosse in einer Zone.</summary>
+    [Export(PropertyHint.Range, "0,1,0.05")]
+    public float BossSpeedFactor { get; set; } = 0.75f;
 
-    /// <summary>So viele Pixel wächst der Umkreis je weiterem Level.</summary>
+    /// <summary>Radius der Zone in Pixeln auf Level 1.</summary>
     [Export]
-    public float CrashRadiusPerLevel { get; set; } = 20.0f;
+    public float ZoneRadius { get; set; } = 80.0f;
 
-    /// <summary>Netzwerk-Absturz: Umkreis mit Ultimate in Pixeln. Wächst nicht mit der Reichweite.</summary>
+    /// <summary>So viele Pixel wächst der Radius je weiterem Level. Wächst nicht mit der Reichweite.</summary>
     [Export]
-    public float NetworkCrashRadius { get; set; } = 250.0f;
+    public float ZoneRadiusPerLevel { get; set; } = 20.0f;
 
-    /// <summary>So viele Sekunden sind Umkreis und Verbindungen zu sehen.</summary>
+    /// <summary>Netzwerk-Absturz: so weit (Pixel ab dem Zonenrand) darf der nächste Gegner entfernt sein.</summary>
     [Export]
-    public double NetworkCrashVisualDuration { get; set; } = 0.35;
+    public float JumpRange { get; set; } = 120.0f;
+
+    /// <summary>Netzwerk-Absturz: höchstens so viele Sprünge pro Schuss, also eine Zone mehr.</summary>
+    [Export]
+    public int MaxJumps { get; set; } = 3;
+
+    // Die Zonen früherer Schüsse, solange sie liegen.
+    private readonly List<CrashZoneChain> _zones = new();
 
     private Vector2 _lastShotEndGlobal;
 
     /// <inheritdoc/>
     protected override bool TryFire()
     {
-        Node2D target = FindNearestEnemy(enemy => !FreezeEffect.IsOn(enemy)) ?? FindNearestEnemy();
+        _zones.RemoveAll(zone => !IsInstanceValid(zone) || zone.IsQueuedForDeletion());
+
+        Node2D target = FindNearestEnemy(enemy => !IsInZone(enemy.GlobalPosition)) ?? FindNearestEnemy();
         if (target == null)
         {
             return false;
@@ -55,8 +60,7 @@ public partial class LaptopWeapon : Weapon
             target.Call("TakeDamage", RollHitDamage());
         }
 
-        Crash(target);
-        SpreadCrash(target, hitPosition);
+        PlaceZones(hitPosition);
 
         _lastShotEndGlobal = hitPosition;
         ShowFlash();
@@ -68,46 +72,72 @@ public partial class LaptopWeapon : Weapon
     {
         if (IsFlashing)
         {
-            DrawLine(Vector2.Zero, ToLocal(_lastShotEndGlobal), FreezeEffect.CrashColor, 5.0f);
+            DrawLine(Vector2.Zero, ToLocal(_lastShotEndGlobal), CrashZoneChain.CrashColor, 5.0f);
         }
     }
 
-    // Friert einen Gegner ein. Ein durch den Treffer besiegter Gegner wird übersprungen.
-    private void Crash(Node node)
+    private bool IsInZone(Vector2 point)
     {
-        if (node is not Enemy enemy || enemy.IsQueuedForDeletion())
+        foreach (CrashZoneChain zone in _zones)
         {
-            return;
-        }
-
-        float speedFactor = enemy.IsInGroup("bosses") ? BossSpeedFactor : FrozenSpeedFactor;
-        FreezeEffect.Apply(enemy, speedFactor, FreezeDuration);
-    }
-
-    // Ein Sprung vom Ziel aus, keine Kette. Gilt auch, wenn das Ziel am Treffer gestorben ist.
-    private void SpreadCrash(Node2D target, Vector2 hitPosition)
-    {
-        float radius = HasUltimate ? NetworkCrashRadius : CrashRadius + CrashRadiusPerLevel * (Level - 1);
-        var linked = new List<Vector2>();
-        foreach (Node node in GetTree().GetNodesInGroup("enemies"))
-        {
-            if (node != target
-                && node is Enemy enemy
-                && !enemy.IsQueuedForDeletion()
-                && hitPosition.DistanceTo(enemy.GlobalPosition) <= radius)
+            if (zone.Covers(point))
             {
-                Crash(enemy);
-                linked.Add(enemy.GlobalPosition);
+                return true;
             }
         }
 
-        AddChild(new NetworkCrashVisual
+        return false;
+    }
+
+    // Auch wenn das Ziel am Treffer gestorben ist, liegt die Zone an der Trefferstelle.
+    private void PlaceZones(Vector2 hitPosition)
+    {
+        float radius = ZoneRadius + ZoneRadiusPerLevel * (Level - 1);
+        var centers = new List<Vector2> { hitPosition };
+        int jumps = HasUltimate ? MaxJumps : 0;
+        while (centers.Count <= jumps && FindJumpTarget(centers, radius) is Vector2 next)
+        {
+            centers.Add(next);
+        }
+
+        var zone = new CrashZoneChain
         {
             TopLevel = true,
             Position = hitPosition,
+            Centers = centers,
             Radius = radius,
-            Duration = NetworkCrashVisualDuration,
-            LinkedPositions = linked,
-        });
+            Duration = ZoneDuration,
+            SpeedFactor = ZoneSpeedFactor,
+            BossSpeedFactor = BossSpeedFactor,
+        };
+        AddChild(zone);
+        _zones.Add(zone);
+    }
+
+    // Der Gegner außerhalb aller Zonen der Kette, der der letzten Zone am nächsten und in Sprungweite ist.
+    private Vector2? FindJumpTarget(List<Vector2> centers, float radius)
+    {
+        Vector2 from = centers[^1];
+        Vector2? nearest = null;
+        float nearestDistance = radius + JumpRange;
+
+        foreach (Node node in GetTree().GetNodesInGroup("enemies"))
+        {
+            if (node is not Enemy enemy
+                || enemy.IsQueuedForDeletion()
+                || CrashZoneChain.Covers(centers, radius, enemy.GlobalPosition))
+            {
+                continue;
+            }
+
+            float distance = from.DistanceTo(enemy.GlobalPosition);
+            if (distance <= nearestDistance)
+            {
+                nearest = enemy.GlobalPosition;
+                nearestDistance = distance;
+            }
+        }
+
+        return nearest;
     }
 }

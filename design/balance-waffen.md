@@ -1,6 +1,6 @@
 # Balance: Waffen, Spielerwerte und Fortschritt
 
-Story 009 · Stand 2026-11-16, Waffen Stand 2026-12-03 (Story 018, alle 6 Waffen) · Werte aus den Szenen und Skripten gerechnet, nicht geschätzt.
+Story 009 · Stand 2026-11-16, Waffen Stand 2026-12-03 (Story 018, alle 6 Waffen; Laptop Story 023) · Werte aus den Szenen und Skripten gerechnet, nicht geschätzt.
 Quellen: `Weapon.cs` mit `PenWeapon.cs`, `CalculatorWeapon.cs`, `LaptopWeapon.cs`, `HolePunchWeapon.cs`, `EraserWeapon.cs`, `EraserProjectile.cs`, `CoffeeWeapon.cs`, `PlayerStats.cs`,
 `Pen/Calculator/Laptop/HolePunch/Eraser/Coffee.tscn`, `ExperienceSystem.cs`,
 `PassiveUpgrades.tres`, `RunManager.cs`, Gegner nur gelesen (`scenes/enemies/*.tscn`, `WaveManager.cs`).
@@ -25,35 +25,36 @@ Krit (10 % × Faktor 2) erhöht den Erwartungswert um ×1,10, Schadens-Multiplik
 
 - Rollen: Der Stift ist der Boss-Töter, aus der Entfernung ab Level 2 die stärkste Waffe gegen ein einzelnes Ziel (direkt am Gegner ist der Locher stärker). Er tötet einen Standardgegner (10 HP) mit einem Treffer, einen Hausaufgaben-Stapel (40 HP) mit 4 (L2 und L3 mit 2, L4 mit 1), jeweils ohne die Wochen-Skalierung der Gegner. Er schafft aber nur etwa 0,5 Kills pro Sekunde und liegt damit schon ab Woche 1 unter der Spawnrate (0,67 pro Sekunde). Stehenbleiben reicht also nicht, Flächenschaden wird früh gebraucht.
 - Der Taschenrechner ist die Waffe gegen Schwärme: Standardgegner nach 2 Pulsen, Deadline nach 1 Puls. Er schlägt den Stift schon ab 2 Gegnern im Radius, auf jeder Stufe.
-- Der Laptop ist die Support-Waffe: bewusst wenig Schaden, dafür hält er Gegner fest. Das gilt auch, wenn er die Startwaffe ist. Auf L1 braucht er 2 Treffer für einen Standardgegner, der zweite folgt nach 2,5 s.
+- Der Laptop ist die Support-Waffe: bewusst wenig Schaden, dafür bremst er Gegner. Das gilt auch, wenn er die Startwaffe ist. Auf L1 braucht er 2 Treffer für einen Standardgegner, der zweite folgt nach 2,5 s.
 
-### Laptop „Absturz“ (Story 017, Stand 2026-12-03)
+### Laptop „Absturz“ (Story 023, Stand 2026-12-03)
 
-Quellen: `LaptopWeapon.cs`, `FreezeEffect.cs`, `NetworkCrashVisual.cs`, `Laptop.tscn`.
+Quellen: `LaptopWeapon.cs`, `CrashZoneChain.cs`, `Laptop.tscn`. Startwerte, noch nicht erprobt. Das Einfrieren aus Story 017 ist entfallen.
 
-- Schießt auf einen Gegner in Reichweite und friert ihn `FreezeDuration` = 1,5 s ein (Tempo 0, auch im Sturmangriff). Schießen und Helfer rufen kann er weiter.
-- Ziel: zuerst Gegner ohne laufenden Absturz, davon der nächste. Sind alle in Reichweite eingefroren, der nächste.
-- Bosse (Group `"bosses"`) werden nur auf `BossSpeedFactor` = 0,5 gebremst.
-- Erneutes Treffen setzt die Restzeit wieder auf 1,5 s, es wird nicht addiert.
-- Die Bremse läuft über `Enemy.SetSpeedModifier` als eigene Quelle. Bremsen von Zonen bleiben bestehen, der kleinste Faktor gilt.
-- Der Effekt hängt am Gegner: Er läuft auch nach einem Waffenwechsel ab und steht in der Level-Up-Pause still.
+- Schießt auf einen Gegner in Reichweite und legt an der Trefferstelle eine Zone, die `ZoneDuration` = 2,0 s liegen bleibt. Sie bewegt sich nicht und entsteht auch, wenn das Ziel am Treffer stirbt.
+- Gegner, deren Mittelpunkt in der Zone liegt, laufen mit `ZoneSpeedFactor` = 0,5 (auch im Sturmangriff), Bosse (Group `"bosses"`) mit `BossSpeedFactor` = 0,75. Wer die Zone verlässt, ist wieder normal schnell. Schießen und Helfer rufen kann er weiter.
+- Ziel: zuerst Gegner, die in keiner Zone des Laptops stehen, davon der nächste. Stehen alle in Reichweite in einer Zone, der nächste. Zonen am Campus zählen dabei nicht.
+- Die Bremse läuft über `Enemy.SetSpeedModifier`, Quelle ist ein Knoten je Schuss. Mehrere Zonen bremsen nicht doppelt, der kleinste Faktor gilt, auch gegenüber Zonen am Campus.
+- Die Zonen sind Kinder der Waffe: Sie bleiben nach einem Waffenwechsel liegen und stehen in der Level-Up-Pause still.
 
 | | L1 | L2 | L3 | L4 | Ultimate |
 |---|---|---|---|---|---|
 | Schaden | 5 | 7 | 9 | 11 | 22 |
 | Cooldown | 2,50 s | 2,45 s | 2,40 s | 2,35 s | 2,35 s |
 | Reichweite | 350 px | 350 px | 350 px | 350 px | 525 px |
-| Umkreis des Sprungs | 80 px | 100 px | 120 px | 140 px | 250 px |
-| Anteil der Zeit, den ein Dauerziel steht (1,5 s / Cooldown) | 60 % | 61 % | 63 % | 64 % | 64 % |
-| Durchschnittstempo eines Bosses als Dauerziel | 70 % | 69 % | 69 % | 68 % | 68 % |
+| Zonenradius | 80 px | 100 px | 120 px | 140 px | 140 px |
+| Zonen pro Schuss, höchstens | 1 | 1 | 1 | 1 | 4 |
+| Anteil der Zeit, in der eine Zone liegt (2,0 s / Cooldown) | 80 % | 82 % | 83 % | 85 % | 85 % |
+| Durchschnittstempo eines Bosses, der in jeder Zone stehen bleibt | 80 % | 80 % | 79 % | 79 % | 79 % |
 
-- Die Einfrierdauer (1,5 s) ist kürzer als jeder Cooldown. Ein einzelner Laptop trifft deshalb nie auf sein eigenes, noch laufendes Ziel. Die Regel „uneingefrorene zuerst“ wirkt erst, wenn die Werte sich ändern.
+- Die letzten beiden Zeilen sind Obergrenzen der Wirkung: Gegner laufen aus der Zone heraus. Bei 120 px/s und halbem Tempo braucht ein Standardgegner von der Mitte bis zum Rand 1,3 s (L1) bis 2,3 s (L4), wenn er geradeaus läuft.
+- Die Zonendauer (2,0 s) ist kürzer als jeder Cooldown ohne Buff. Beim nächsten Schuss liegt dann keine Zone mehr, die Regel „Gegner außerhalb zuerst“ wirkt also erst, wenn der Cooldown unter 2,0 s fällt (mit Kaffee-Buff ab L2: 1,96 bis 1,88 s).
 
-**Sprung.** Auf jeder Stufe springt der Absturz vom Ziel auf alle Gegner im Umkreis (Mittelpunkt zu Mittelpunkt) und friert sie ein, Bosse darunter nur gebremst. Umkreis: `CrashRadius` = 80 px plus `CrashRadiusPerLevel` = 20 px je Level. Ein Sprung, keine Kette. Er springt auch, wenn das Ziel am Treffer stirbt. Der Umkreis wächst nicht mit der Reichweite. **Schaden nimmt nur das Ziel**, die DPS gelten also für einen Gegner.
+**Zone.** Radius `ZoneRadius` = 80 px plus `ZoneRadiusPerLevel` = 20 px je Level. Er wächst nicht mit der Reichweite. **Schaden nimmt nur das Ziel**, die DPS gelten also für einen Gegner.
 
-**Ultimate „Netzwerk-Absturz“.** Der Umkreis wächst auf `NetworkCrashRadius` = 250 px.
+**Ultimate „Netzwerk-Absturz“.** Von der letzten Zone springt die Kette auf den nächsten Gegner (zum Mittelpunkt dieser Zone), dessen Mittelpunkt in keiner Zone der Kette liegt und höchstens `JumpRange` = 120 px vom Zonenrand entfernt ist (bei 140 px Radius also 260 px von der Mitte). Höchstens `MaxJumps` = 3 Sprünge, also 4 Zonen. Alle entstehen gleichzeitig. Die Ultimate gibt weiterhin Schaden × 2 und Reichweite × 1,5.
 
-**Sichtbar (Platzhalter bis zur Grafik):** blaue Linie zum Ziel, blaue Scheibe auf eingefrorenen Gegnern, unterbrochener blauer Ring auf gebremsten Bossen, dazu der Kreis des Sprungs und Linien zu den mitgerissenen Gegnern für `NetworkCrashVisualDuration` = 0,35 s.
+**Sichtbar (Platzhalter bis zur Grafik):** kurze blaue Linie zum Ziel, blaue durchscheinende Kreise unter den Gegnern für die Dauer der Zone, bei der Kette Linien zwischen den Zonenmitten.
 
 ### Locher, Radiergummi, Kaffeebecher (Story 018, Stand 2026-12-03)
 
@@ -217,6 +218,18 @@ Story 018 (2026-12-03, Werte aus `waffen-konzept.md`, noch nicht erprobt):
 | Kaffeebecher | `scenes/Player/Weapons/Coffee.tscn` | neu | Selbst-Buff ohne Schaden. |
 | `StarterWeaponPrices` | `data/Player/PassiveUpgrades.tres` | 0/150/300 → 0/150/300/450/600 | Radiergummi und Locher als Startwaffen. |
 
+Story 023 (2026-12-03, vom Nutzer geändert, noch nicht erprobt). Schaden, Cooldown und Reichweite des Laptops bleiben.
+
+| Wert | Datei | alt → neu | Begründung |
+|---|---|---|---|
+| `FreezeDuration` → `ZoneDuration` | `Laptop.tscn` | 1,5 → 2,0 s | Liegende Slow-Zone statt Einfrieren. |
+| `ZoneSpeedFactor` | `Laptop.tscn` | neu: 0,5 (vorher Stillstand) | Gegner in der Zone laufen mit halbem Tempo. |
+| `BossSpeedFactor` | `Laptop.tscn` | 0,5 → 0,75 | Bosse schwächer gebremst als normale Gegner. |
+| `CrashRadius` / `CrashRadiusPerLevel` → `ZoneRadius` / `ZoneRadiusPerLevel` | `Laptop.tscn` | 80 px / +20 px, unverändert | Jetzt Radius der Zone. |
+| `NetworkCrashRadius` | `Laptop.tscn` | 250 px → entfällt | Die Ultimate bildet eine Kette aus 140-px-Zonen. |
+| `JumpRange` / `MaxJumps` | `Laptop.tscn` | neu: 120 px / 3 | Ultimate „Netzwerk-Absturz“. |
+| `NetworkCrashVisualDuration` | `Laptop.tscn` | 0,35 s → entfällt | Die Zonen sind für ihre ganze Dauer zu sehen. |
+
 ## 6. Probelauf bis mindestens Woche 7
 
 Noch offen. Eintragen, sobald gespielt:
@@ -239,11 +252,13 @@ Wenn diese Upgrades da sind, wird die Balance aus diesem Dokument erneut geprüf
 
 ## 8. Vorschläge an Mert (Gegnerwerte, nicht von mir geändert)
 
-Stand Story 017:
+Stand Story 023:
+
+- `HomeworkStack` prüft den Sturmweg mit dem Tempo-Faktor beim Sturmbeginn (`DashSpeed * SpeedFactor`). Verlässt er die Laptop-Zone oder endet sie während des Sturms, läuft er weiter als geprüft. Vorschlag: den Weg ohne Tempo-Faktor prüfen.
+
+Stand Story 017 (die beiden Punkte zum Einfrieren sind seit Story 023 hinfällig, der Laptop friert nicht mehr ein):
 
 - Der Stift ist gegen Bosse deutlich stärker (Ultimate 43 statt 24 DPS). Die Werte des Professors beruhen auf 24 bis 32 DPS je Waffe (`docs/gegner-ki.md`).
-- Eingefrorene Gegner, die sich mit anderen überlappen, werden weiter auseinandergeschoben (`EnemySeparation` kommt zum Tempo dazu, gemessen 23 px in 1,5 s bei zwei übereinander stehenden Gegnern). Vorschlag: kein Schub, wenn `SpeedFactor` 0 ist.
-- `HomeworkStack` kann im eingefrorenen Zustand einen Sturm beginnen. Die Wegprüfung rechnet dann mit Länge 0 (`DashSpeed * SpeedFactor`). Läuft das Einfrieren vor dem Sturm ab, stürmt er ungeprüft. Vorschlag: kein Sturmbeginn bei `SpeedFactor` 0.
 
 Älter (Story 009, die Zahlen gelten für die damaligen Werte):
 

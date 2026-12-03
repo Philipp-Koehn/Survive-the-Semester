@@ -1,0 +1,5 @@
+Reviewed-Content-Hash: scripts/Player/Weapons/CrashZoneChain.cs fa4bfa3e312e02ad836c5fbb5b92eec84c5a7c9e
+Reviewed-Content-Hash: scripts/Player/Weapons/LaptopWeapon.cs 99912ac6e1486629c5d598ac4272f98a256da312
+Reviewed-Content-Hash: scenes/Player/Weapons/Laptop.tscn 28d35aabb9d6f766ad58270f1bb341dcf3c28da5
+Reviewed-Content-Hash: design/waffen-konzept.md 3398e2f266ceb31c688a02dd0a589162475e071b
+Reviewed-Content-Hash: design/balance-waffen.md 9d0288cd749f7a0d48ef57d44504857d26144a2c

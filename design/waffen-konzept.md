@@ -12,7 +12,7 @@ Der Charakter trägt höchstens **3 von 6 Waffen**. Nur die aktive Waffe wirkt, 
 |---|---|---|---|
 | Stift | Mitschreiben | Boss-Töter | Einzeltreffer auf den nächsten Gegner |
 | Taschenrechner | Rechnen in der Klausur | Schwarm um den Spieler | Puls rundum |
-| Laptop | Programmieren, alles stürzt ab | Support: Gegner festhalten | friert ein Ziel und die Gegner daneben ein |
+| Laptop | Programmieren, alles stürzt ab | Support: Gegner bremsen | trifft ein Ziel und legt dort eine Slow-Zone |
 | Locher | Unterlagen abheften | Schrotflinte: hoher Schaden ganz nah | Konfetti-Kegel |
 | Radiergummi | Fehler wegradieren | ferne und verstreute Ziele | springt zwischen Gegnern |
 | Kaffeebecher | Lernnacht | Support: Selbst-Buff | wird getrunken, kein Schaden |
@@ -23,7 +23,7 @@ Der Charakter trägt höchstens **3 von 6 Waffen**. Nur die aktive Waffe wirkt, 
 |---|---|---|
 | Einzelner Boss | Stift | höchster Schaden auf ein Ziel aus sicherer Entfernung; nur der Locher direkt am Boss macht mehr |
 | Schwarm rund um den Spieler | Taschenrechner | trifft alle Seiten gleichzeitig |
-| Verfolger, Sturmangriff, eingekreist | Laptop | einzige Waffe, die Gegner festhält |
+| Verfolger, Sturmangriff, eingekreist | Laptop | einzige Waffe, die Gegner bremst |
 | Dichter Pulk direkt vor dem Spieler | Locher | viel mehr Schaden je Gegner als der Taschenrechner, tötet Standardgegner ganz nah mit einem Schuss |
 | Fliehender Trittbrettfahrer, schießende Müdigkeit, verstreute Gegner | Radiergummi | größte Reichweite, erreicht mehrere Ziele nacheinander |
 | Kurz vor Boss oder Welle | Kaffeebecher | verstärkt die beiden anderen Waffen und füllt den Schild auf |
@@ -67,18 +67,26 @@ DPS = Schaden pro Sekunde je getroffenem Gegner, ohne Krit, Schadens-Multiplikat
 
 ### 3.3 Laptop (eigene Funktion: „Absturz“)
 
-- Schießt auf einen Gegner in Reichweite und **friert ihn 1,5 s ein**.
-- Bevorzugt Gegner, die noch nicht eingefroren sind, den nächsten zuerst.
-- Normale Gegner stehen still, auch im Sturmangriff. Schießen und Helfer rufen können sie weiterhin.
-- **Bosse** werden nur auf halbes Tempo gebremst.
-- Der Absturz **springt vom Ziel auf alle Gegner im Umkreis** und friert sie mit ein. Der Umkreis wächst mit dem Level:
-  80 / 100 / 120 / 140 px. Schaden nimmt nur das Ziel. (Am 03.12.2026 ergänzt: vorher sprang erst die Ultimate.)
-- **Ultimate „Netzwerk-Absturz“**: Der Umkreis wächst auf 250 px.
+(Am 03.12.2026 geändert, Story 023: Die liegenden Slow-Zonen ersetzen das Einfrieren aus Story 017.)
+
+- Schießt auf einen Gegner in Reichweite. Der Treffer legt an der Trefferstelle eine **Slow-Zone**, die 2 s liegen
+  bleibt. Sie bewegt sich nicht mit dem Ziel und entsteht auch, wenn das Ziel am Treffer stirbt.
+- Bevorzugt Gegner, die in keiner Zone des Laptops stehen, den nächsten zuerst.
+- Jeder Gegner in der Zone läuft mit **halbem Tempo**, auch wenn er erst später hineinläuft, auch im Sturmangriff.
+  Wer sie verlässt, ist wieder normal schnell. Eingefroren wird nicht mehr. Schießen und Helfer rufen geht weiterhin.
+- **Bosse** werden nur auf 75 % Tempo gebremst.
+- „In der Zone“ heißt: Der Mittelpunkt des Gegners liegt darin.
+- Der Zonenradius wächst mit dem Level: 80 / 100 / 120 / 140 px. Schaden nimmt nur das Ziel.
+- Zonen verlangsamen nicht doppelt, es gilt der kleinste Faktor.
+- **Ultimate „Netzwerk-Absturz“** (Kette): Steht ein Gegner außerhalb, aber höchstens 120 px vom Zonenrand entfernt,
+  entsteht um ihn eine weitere Zone, und von dort wird genauso weitergesucht. Genommen wird immer der Gegner, der der
+  zuletzt entstandenen Zone am nächsten ist. Höchstens 3 Sprünge, also 4 Zonen pro Schuss, alle 140 px groß und
+  gleichzeitig. Ohne passenden Gegner endet die Kette.
 - Bewusst wenig Schaden: Der Laptop ist eine Support-Waffe. Das gilt auch, wenn er als Startwaffe gewählt wird.
 
-| Schaden | Cooldown | Reichweite | Einfrieren | L1 | L2 | L3 | L4 | Ultimate |
+| Schaden | Cooldown | Reichweite | Zonendauer | L1 | L2 | L3 | L4 | Ultimate |
 |---|---|---|---|---|---|---|---|---|
-| 5 (+2) | 2,5 s | 350 px | 1,5 s | 2,0 | 2,9 | 3,8 | 4,7 | 9,4 |
+| 5 (+2) | 2,5 s | 350 px | 2,0 s | 2,0 | 2,9 | 3,8 | 4,7 | 9,4 |
 
 ### 3.4 Locher
 
@@ -150,10 +158,10 @@ Bestehende Freischaltungen und Credits bleiben erhalten.
 
 ## 6. Bedarf bei den Kollegen
 
-**Tim (Sounds):** Kaffee trinken, Locher-Salve, Radiergummi-Wurf, Radiergummi-Abprall, Einfrieren (Laptop).
+**Tim (Sounds):** Kaffee trinken, Locher-Salve, Radiergummi-Wurf, Radiergummi-Abprall, Slow-Zone (Laptop).
 
-**Fabian (Grafik):** Icons für alle 6 Waffen, Radiergummi als Geschoss, Konfetti, Markierung für eingefrorene
-Gegner, Icon für den Kaffee-Buff.
+**Fabian (Grafik):** Icons für alle 6 Waffen, Radiergummi als Geschoss, Konfetti, Slow-Zone des Laptops mit
+Verbindung zwischen den Zonen, Icon für den Kaffee-Buff.
 
 **Anzeigen (Philipp, UI):** Buff-Anzeige mit Restdauer, Cooldown des Kaffeebechers, nur noch 3 Waffenplätze.
 
@@ -168,6 +176,7 @@ Gegner, Icon für den Kaffee-Buff.
 
 - **Story 017:** Stift `DamagePerLevel` auf 10, Laptop auf die Werte aus 3.3 und mit Absturz. Bosse sind an der
   Group `"bosses"` erkennbar.
+- **Story 023:** Laptop auf Slow-Zonen und Sprungkette aus 3.3 umgestellt. Das Einfrieren ist damit entfallen.
 - **Story 018:** Locher, Radiergummi, Kaffeebecher. Bestehende Szenen nicht umbenennen, `MetaProgress` speichert den Szenenpfad.
 - **Nachleuchten mit Kaffee:** Der Cooldown des Taschenrechners (0,84 s auf Level 4) liegt dann unter der
   Felddauer (1,0 s), Felder überlappen sich. Beim Balancing prüfen.
