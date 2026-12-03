@@ -54,7 +54,7 @@ func _run() -> void:
 	await _frames(10)
 	_check("Menü: Mausklick auf Upgrades öffnet den Shop", current_scene.scene_file_path == SHOP)
 	_check("Shop: 200 Credits", _text("Credits") == "200 Credits")
-	_check("Shop: drei Upgrades und drei Startwaffen", _rows("Passives").size() == 3 and _rows("Starters").size() == 3)
+	_check("Shop: drei Upgrades und fünf Startwaffen", _rows("Passives").size() == 3 and _rows("Starters").size() == 5)
 	_check("Shop: Professor ist da", current_scene.find_child("Professor", true, false).texture != null)
 	_check("Shop: erster Kauf-Knopf hat den Fokus", _button("Passives", 0).has_focus())
 	_check("Shop: Preis aus den Daten", _button("Passives", 0).text == "Kaufen: 20")
