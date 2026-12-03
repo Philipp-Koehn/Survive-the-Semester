@@ -50,11 +50,11 @@ public partial class WaveManager : Node
 
 	// Test-Option: in dieser Woche starten (und damit am passenden Ort). 1 = normales Spiel.
 	// Größer als TotalWeeks = direkt in die Prüfungsphase.
-	[Export] public int TestStartWeek = 13;
+	[Export] public int TestStartWeek = 1;
 	// Test-Option: Gegnerzahl pro Woche mit diesem Faktor (1 = normales Spiel, 0 = Wochen sofort geschafft)
 	[Export] public float TestEnemyCountFactor = 1f;
 
-	[Export] public int TotalWeeks = 1;
+	[Export] public int TotalWeeks = 14;
 
 	// Orte im Semester: gleicher Index = gleicher Ort
 	[Export] public string[] LocationNames = { "Gänge", "Outdoor-Campus", "Bibliothek", "Mensa", "Hörsaal" };
