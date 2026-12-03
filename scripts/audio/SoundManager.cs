@@ -33,6 +33,39 @@ public partial class SoundManager : Node
 	private const float FahrradRand = 150f;
 	// ==============================
 
+	// ===== LAUTSTÄRKE PRO SOUND (in dB: + = lauter, - = leiser) =====
+	// Damit alle Sounds zueinander passen. Gemessen am 03.12. (alle Dateien auf GitHub).
+	// Sounds, die hier nicht stehen, bleiben so, wie sie sind. Einfach Zahlen ändern zum Ausprobieren.
+	private static readonly Dictionary<string, float> Anpassung = new()
+	{
+		// Musik (Ziel: alle Lieder etwa gleich laut, Boss etwas lauter)
+		{ "menu_musik", -5f },      // war 6 dB lauter als die Spielmusik
+		{ "mensa_musik", -1.5f },   // ein bisschen lauter als die Spielmusik
+		{ "boss_musik", -11.5f },   // die Datei ist SEHR laut (12 dB lauter als die Spielmusik)
+		// Durchsagen
+		{ "boss_kommt", -6f },      // war der lauteste Sound im ganzen Spiel
+		{ "woche_neu", -1f },
+		// Spieler
+		{ "level_up", -6f },        // war 10 dB lauter als die anderen Effekte
+		{ "schaden", 3f },          // war zu leise für so eine wichtige Rückmeldung
+		{ "xp", 5f },               // war so leise, dass man ihn unter der Musik kaum hört
+		// Waffen (Ziel: alle drei gleich laut, leise, weil sie ständig kommen)
+		{ "stift", 5f },
+		{ "laptop", 5f },
+		{ "taschenrechner", -2f },
+		// Gegner
+		{ "gegner_tot", -3f },      // kommt bei JEDEM Kill → etwas leiser, damit es nicht nervt
+		// Menü und Level
+		{ "hover", -8f },           // war viel lauter als "klick"
+		{ "pickup", 2f },
+		{ "essen", -2f },
+	};
+	// Diese Sounds werden nicht in der Tonhöhe verändert (Melodien klingen sonst schief)
+	private static readonly HashSet<string> OhneTonhoehe = new() { "level_up" };
+	// Derselbe Sound höchstens so oft gleichzeitig (z. B. wenn 20 Gegner auf einmal sterben)
+	private const int MaxGleichzeitig = 4;
+	// ==============================
+
 	// ===== AUTOMATISCHE SPIEL-SOUNDS =====
 	// Hier sind die Sounds die immer automatisch abgespielt wwerden 
 	//   "gegner_tot"          – ein normaler Gegner stirbt
@@ -63,6 +96,10 @@ public partial class SoundManager : Node
 	private bool _bossKampf;             // läuft gerade die Endboss-Musik? (dann keine Map-Musik)
 	private bool _musikEndet;            // Musik wird gerade ausgeblendet und gestoppt
 	private AudioStreamPlayer _durchsage; // läuft gerade ein Gong o. Ä.? (dann ist die Musik pausiert)
+	private string _durchsageName;        // welche Durchsage gerade läuft
+	private string _musikName;            // welches Lied gerade läuft (für die Lautstärke pro Lied)
+	private string _naechsteMusikName;    // Lied, zu dem gerade sanft gewechselt wird
+	private readonly Dictionary<string, int> _laeuftGerade = new(); // wie oft läuft ein Sound gerade gleichzeitig
 	private const float StilleDb = -60f;
 
 	public override void _Ready()
@@ -306,11 +343,12 @@ public partial class SoundManager : Node
 		}
 
 		_naechsteMusik = stream;
+		_naechsteMusikName = name;
 		_musikTween?.Kill();
 		_musikTween = CreateTween();
 		_musikTween.TweenProperty(_musik, "volume_db", StilleDb, MusikWechselZeit);
 		_musikTween.TweenCallback(Callable.From(NaechsteMusikStarten));
-		_musikTween.TweenProperty(_musik, "volume_db", MusikLautstaerke, MusikWechselZeit);
+		_musikTween.TweenProperty(_musik, "volume_db", Lautstaerke(name, MusikLautstaerke), MusikWechselZeit);
 	}
 
 	// Startet das Lied, zu dem gerade gewechselt wird (erst leise, es wird danach eingeblendet)
@@ -320,6 +358,7 @@ public partial class SoundManager : Node
 			return;
 		ImmerWiederholen(_naechsteMusik);
 		_musik.Stream = _naechsteMusik;
+		_musikName = _naechsteMusikName;
 		_naechsteMusik = null;
 		_musik.VolumeDb = StilleDb;
 		_musik.Play();
@@ -386,7 +425,7 @@ public partial class SoundManager : Node
 
 		if (node is BaseButton button)
 		{
-			button.MouseEntered += () => Play("hover", musikKurzLeiser: true);
+			button.MouseEntered += () => Play("hover"); // Hover kommt sehr oft → Musik dabei nicht leiser machen
 			button.Pressed += () => Play("klick", musikKurzLeiser: true);
 		}
 		else if (node is Boss boss)
@@ -494,13 +533,17 @@ public partial class SoundManager : Node
 			return;
 		_instance._zuletztGespielt[name] = jetzt;
 
+		if (!_instance.NochPlatz(name))
+			return; // läuft schon oft genug gleichzeitig
+
 		var player = new AudioStreamPlayer2D();
 		player.Stream = stream;
-		player.VolumeDb = EffektLautstaerke;
-		player.PitchScale = (float)GD.RandRange(0.95, 1.05);
+		player.VolumeDb = Lautstaerke(name, EffektLautstaerke);
+		player.PitchScale = Tonhoehe(name);
 		player.MaxDistance = LevelHoerweite;
 		player.Attenuation = LevelLeiserWerden;
 		_instance.AddChild(player);
+		_instance.Merken(name, player);
 		player.GlobalPosition = quelle.GlobalPosition;
 		player.Play();
 		player.Finished += player.QueueFree;
@@ -537,7 +580,7 @@ public partial class SoundManager : Node
 		Vector2 halberBildschirm = GetViewport().GetVisibleRect().Size / kamera.Zoom / 2f;
 		float rand = FahrradRand + radweg.Width / 2f;
 		bool sichtbar = Mathf.Abs(naechsterPunkt.X - mitte.X) <= halberBildschirm.X + rand
-		             && Mathf.Abs(naechsterPunkt.Y - mitte.Y) <= halberBildschirm.Y + rand;
+					 && Mathf.Abs(naechsterPunkt.Y - mitte.Y) <= halberBildschirm.Y + rand;
 		if (sichtbar)
 			PlayWennDa(name);
 	}
@@ -562,6 +605,14 @@ public partial class SoundManager : Node
 		}
 
 		var musik = _instance._musik;
+
+		// Der Tod-Sound darf nicht abgeschnitten werden (z. B. vom Gong, wenn das Spiel neu startet)
+		if (_instance._durchsage != null && IsInstanceValid(_instance._durchsage)
+			&& _instance._durchsageName == "spieler_tot" && name != "spieler_tot")
+		{
+			GD.Print($"SoundManager: '{name}' übersprungen, der Tod-Sound läuft noch");
+			return;
+		}
 
 		if (_instance._durchsage != null && IsInstanceValid(_instance._durchsage))
 		{
@@ -590,23 +641,25 @@ public partial class SoundManager : Node
 
 		var player = new AudioStreamPlayer();
 		player.Stream = stream;
-		player.VolumeDb = EffektLautstaerke;
+		player.VolumeDb = Lautstaerke(name, EffektLautstaerke);
 		// Keine Tonhöhen-Variation wie bei Play(): bei einer Melodie klingt das sonst schief
 		_instance.AddChild(player);
 		_instance._durchsage = player;
+		_instance._durchsageName = name;
 		player.Finished += () =>
 		{
 			player.QueueFree();
 			if (_instance._durchsage != player)
 				return; // wurde schon durch eine neuere Durchsage ersetzt
 			_instance._durchsage = null;
+			_instance._durchsageName = null;
 
 			_instance._musikTween?.Kill();
 			if (musik.Playing || musik.StreamPaused)
 			{
 				musik.StreamPaused = false;
 				_instance._musikTween = _instance.CreateTween();
-				_instance._musikTween.TweenProperty(musik, "volume_db", MusikLautstaerke, DurchsageEinblenden);
+				_instance._musikTween.TweenProperty(musik, "volume_db", _instance.MusikZiel, DurchsageEinblenden);
 			}
 		};
 		player.Play();
@@ -620,9 +673,9 @@ public partial class SoundManager : Node
 
 		_musikTween?.Kill();
 		_musikTween = CreateTween();
-		_musikTween.TweenProperty(_musik, "volume_db", MusikLautstaerke - MusikKurzLeiserUm, 0.05);
+		_musikTween.TweenProperty(_musik, "volume_db", MusikZiel - MusikKurzLeiserUm, 0.05);
 		_musikTween.TweenInterval(0.4);
-		_musikTween.TweenProperty(_musik, "volume_db", MusikLautstaerke, 0.6);
+		_musikTween.TweenProperty(_musik, "volume_db", MusikZiel, 0.6);
 	}
 
 	// Spielt einen kurzen Sound ab (mehrere gleichzeitig möglich)
@@ -640,17 +693,51 @@ public partial class SoundManager : Node
 			return;
 		_instance._zuletztGespielt[name] = jetzt;
 
+		if (!_instance.NochPlatz(name))
+			return; // läuft schon oft genug gleichzeitig
+
 		if (musikKurzLeiser)
 			_instance.MusikKurzLeiser();
 
 		var player = new AudioStreamPlayer();
 		player.Stream = stream;
-		player.VolumeDb = EffektLautstaerke;
-		player.PitchScale = (float)GD.RandRange(0.95, 1.05); // leicht variieren, damit es nicht nervt
+		player.VolumeDb = Lautstaerke(name, EffektLautstaerke);
+		player.PitchScale = Tonhoehe(name); // leicht variieren, damit es nicht nervt
 		_instance.AddChild(player);
+		_instance.Merken(name, player);
 		player.Play();
 		player.Finished += player.QueueFree;
 	}
+
+	// ===== HILFEN FÜR LAUTSTÄRKE, TONHÖHE UND "NICHT ZU OFT GLEICHZEITIG" =====
+	// Lautstärke eines Sounds = Grundlautstärke + Anpassung aus der Liste oben
+	private static float Lautstaerke(string name, float basis)
+	{
+		return basis + (name != null && Anpassung.TryGetValue(name, out var db) ? db : 0f);
+	}
+
+	// Ziel-Lautstärke für das Lied, das gerade läuft
+	private float MusikZiel => Lautstaerke(_musikName, MusikLautstaerke);
+
+	// Tonhöhe leicht zufällig (außer bei Melodien wie level_up)
+	private static float Tonhoehe(string name)
+	{
+		return OhneTonhoehe.Contains(name) ? 1f : (float)GD.RandRange(0.95, 1.05);
+	}
+
+	// Läuft dieser Sound schon zu oft gleichzeitig?
+	private bool NochPlatz(string name)
+	{
+		return !_laeuftGerade.TryGetValue(name, out var anzahl) || anzahl < MaxGleichzeitig;
+	}
+
+	// Zählt mit, wie oft ein Sound gerade läuft (wird wieder weniger, wenn er fertig ist)
+	private void Merken(string name, Node player)
+	{
+		_laeuftGerade[name] = (_laeuftGerade.TryGetValue(name, out var anzahl) ? anzahl : 0) + 1;
+		player.TreeExiting += () => _laeuftGerade[name] = Mathf.Max(0, _laeuftGerade[name] - 1);
+	}
+	// ======================================================================
 
 	// Musik soll sich immer wiederholen – so muss man in Godot beim Import nicht extra "Loop" anhaken
 	private static void ImmerWiederholen(AudioStream stream)
@@ -678,6 +765,7 @@ public partial class SoundManager : Node
 		_instance._musikEndet = false;
 		ImmerWiederholen(stream);
 		_instance._musik.Stream = stream;
+		_instance._musikName = name;
 
 		// Läuft gerade der Gong? Dann startet die Musik erst, wenn er fertig ist
 		if (_instance._durchsage != null)
@@ -690,9 +778,9 @@ public partial class SoundManager : Node
 		}
 
 		_instance._musik.StreamPaused = false;
-		_instance._musik.VolumeDb = MusikLautstaerke;
+		_instance._musik.VolumeDb = _instance.MusikZiel;
 		_instance._musik.Play();
-		GD.Print($"SoundManager: Musik '{name}' läuft (Lautstärke {MusikLautstaerke} dB)");
+		GD.Print($"SoundManager: Musik '{name}' läuft (Lautstärke {_instance.MusikZiel} dB)");
 	}
 
 	public static void StopMusic()
