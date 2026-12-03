@@ -1,7 +1,7 @@
 using Godot;
 
 /// <summary>
-/// Story 014: the field an area weapon with <see cref="UltimateEffect.Afterglow"/> leaves behind after a pulse.
+/// Story 014: the field a <see cref="CalculatorWeapon"/> with its ultimate leaves behind after a pulse.
 /// It damages every enemy inside its radius once per tick and removes itself when its duration is over.
 /// The weapon sets all values; they are exported there.
 /// </summary>

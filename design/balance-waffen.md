@@ -1,7 +1,7 @@
 # Balance: Waffen, Spielerwerte und Fortschritt
 
-Story 009 · Stand 2026-11-16 · Werte aus den Szenen und Skripten gerechnet, nicht geschätzt.
-Quellen: `Weapon.cs`, `PlayerStats.cs`, `Pen/Calculator/Laptop.tscn`, `ExperienceSystem.cs`,
+Story 009 · Stand 2026-11-16, Waffen Stand 2026-12-03 (Story 017) · Werte aus den Szenen und Skripten gerechnet, nicht geschätzt.
+Quellen: `Weapon.cs` mit `PenWeapon.cs`, `CalculatorWeapon.cs`, `LaptopWeapon.cs`, `PlayerStats.cs`, `Pen/Calculator/Laptop.tscn`, `ExperienceSystem.cs`,
 `PassiveUpgrades.tres`, `RunManager.cs`, Gegner nur gelesen (`scenes/enemies/*.tscn`, `WaveManager.cs`).
 
 ## 1. Waffen-DPS (Level 1 bis 4 und Ultimate)
@@ -12,25 +12,53 @@ Krit (10 % × Faktor 2) erhöht den Erwartungswert um ×1,10, Schadens-Multiplik
 
 | Waffe | L1 | L2 | L3 | L4 | Ultimate |
 |---|---|---|---|---|---|
-| Stift (10, +4 pro Level, 2,0 s) | 10 / 2,00 = 5,00 | 14 / 1,95 = 7,18 | 18 / 1,90 = 9,47 | 22 / 1,85 = 11,89 | 44 / 1,85 = 23,78 |
+| Stift (10, +10 pro Level, 2,0 s) | 10 / 2,00 = 5,00 | 20 / 1,95 = 10,26 | 30 / 1,90 = 15,79 | 40 / 1,85 = 21,62 | 80 / 1,85 = 43,24 |
 | Taschenrechner (5, +2, 1,2 s), pro Gegner im Radius 120 px | 5 / 1,20 = 4,17 | 7 / 1,15 = 6,09 | 9 / 1,10 = 8,18 | 11 / 1,05 = 10,48 | 22 / 1,05 = 20,95 |
-| Laptop (12, +2, 1,6 s), Platzhalter | 7,50 | 9,03 | 10,67 | 12,41 | 24,83 |
+| Laptop (5, +2, 2,5 s), nur das Ziel, 350 px | 5 / 2,50 = 2,00 | 7 / 2,45 = 2,86 | 9 / 2,40 = 3,75 | 11 / 2,35 = 4,68 | 22 / 2,35 = 9,36 |
 
-- Rollen: Der Stift ist Einzelziel. Er tötet einen Standardgegner (10 HP) mit einem Treffer, einen Hausaufgaben-Stapel (40 HP) mit 4 (auf L4 mit 2). Er schafft aber nur 0,5 Kills pro Sekunde und liegt damit schon ab Woche 1 unter der Spawnrate (0,67 pro Sekunde). Stehenbleiben reicht also nicht, Flächenschaden wird früh gebraucht.
+- Rollen: Der Stift ist der Boss-Töter, ab Level 2 die stärkste Waffe gegen ein einzelnes Ziel. Er tötet einen Standardgegner (10 HP) mit einem Treffer, einen Hausaufgaben-Stapel (40 HP) mit 4 (L2 und L3 mit 2, L4 mit 1), jeweils ohne die Wochen-Skalierung der Gegner. Er schafft aber nur etwa 0,5 Kills pro Sekunde und liegt damit schon ab Woche 1 unter der Spawnrate (0,67 pro Sekunde). Stehenbleiben reicht also nicht, Flächenschaden wird früh gebraucht.
 - Der Taschenrechner ist die Waffe gegen Schwärme: Standardgegner nach 2 Pulsen, Deadline nach 1 Puls. Er schlägt den Stift schon ab 2 Gegnern im Radius, auf jeder Stufe.
-- Laptop ist ein Platzhalter und bekommt später Zusatzeffekte. Er wird deshalb hier nicht abgestimmt. Aktuell ist er auf jeder Stufe schwächer als der Stift und nur durch die Reichweite (350 px) interessant.
+- Der Laptop ist die Support-Waffe: bewusst wenig Schaden, dafür hält er Gegner fest. Das gilt auch, wenn er die Startwaffe ist. Auf L1 braucht er 2 Treffer für einen Standardgegner, der zweite folgt nach 2,5 s.
+
+### Laptop „Absturz“ (Story 017, Stand 2026-12-03)
+
+Quellen: `LaptopWeapon.cs`, `FreezeEffect.cs`, `NetworkCrashVisual.cs`, `Laptop.tscn`.
+
+- Schießt auf einen Gegner in Reichweite und friert ihn `FreezeDuration` = 1,5 s ein (Tempo 0, auch im Sturmangriff). Schießen und Helfer rufen kann er weiter.
+- Ziel: zuerst Gegner ohne laufenden Absturz, davon der nächste. Sind alle in Reichweite eingefroren, der nächste.
+- Bosse (Group `"bosses"`) werden nur auf `BossSpeedFactor` = 0,5 gebremst.
+- Erneutes Treffen setzt die Restzeit wieder auf 1,5 s, es wird nicht addiert.
+- Die Bremse läuft über `Enemy.SetSpeedModifier` als eigene Quelle. Bremsen von Zonen bleiben bestehen, der kleinste Faktor gilt.
+- Der Effekt hängt am Gegner: Er läuft auch nach einem Waffenwechsel ab und steht in der Level-Up-Pause still.
+
+| | L1 | L2 | L3 | L4 | Ultimate |
+|---|---|---|---|---|---|
+| Schaden | 5 | 7 | 9 | 11 | 22 |
+| Cooldown | 2,50 s | 2,45 s | 2,40 s | 2,35 s | 2,35 s |
+| Reichweite | 350 px | 350 px | 350 px | 350 px | 525 px |
+| Umkreis des Sprungs | 80 px | 100 px | 120 px | 140 px | 250 px |
+| Anteil der Zeit, den ein Dauerziel steht (1,5 s / Cooldown) | 60 % | 61 % | 63 % | 64 % | 64 % |
+| Durchschnittstempo eines Bosses als Dauerziel | 70 % | 69 % | 69 % | 68 % | 68 % |
+
+- Die Einfrierdauer (1,5 s) ist kürzer als jeder Cooldown. Ein einzelner Laptop trifft deshalb nie auf sein eigenes, noch laufendes Ziel. Die Regel „uneingefrorene zuerst“ wirkt erst, wenn die Werte sich ändern.
+
+**Sprung.** Auf jeder Stufe springt der Absturz vom Ziel auf alle Gegner im Umkreis (Mittelpunkt zu Mittelpunkt) und friert sie ein, Bosse darunter nur gebremst. Umkreis: `CrashRadius` = 80 px plus `CrashRadiusPerLevel` = 20 px je Level. Ein Sprung, keine Kette. Er springt auch, wenn das Ziel am Treffer stirbt. Der Umkreis wächst nicht mit der Reichweite. **Schaden nimmt nur das Ziel**, die DPS gelten also für einen Gegner.
+
+**Ultimate „Netzwerk-Absturz“.** Der Umkreis wächst auf `NetworkCrashRadius` = 250 px.
+
+**Sichtbar (Platzhalter bis zur Grafik):** blaue Linie zum Ziel, blaue Scheibe auf eingefrorenen Gegnern, unterbrochener blauer Ring auf gebremsten Bossen, dazu der Kreis des Sprungs und Linien zu den mitgerissenen Gegnern für `NetworkCrashVisualDuration` = 0,35 s.
 
 ### Ultimate-Eigenschaften (Story 014, Stand 2026-12-02)
 
-Stift und Taschenrechner bekommen mit der Ultimate zusätzlich zu Schaden × 2 und Reichweite × 1,5 eine Spezialeigenschaft. Der Laptop bleibt unverändert. Die Spalte „Ultimate“ in der Tabelle oben zeigt nur den direkten Treffer auf **einen** Gegner, die Eigenschaften kommen dazu. Die Werte unten sind ohne Krit und mit Schadens-Multiplikator 1,0. Quellen: `Weapon.cs`, `AfterglowField.cs`, `Pen.tscn`, `Calculator.tscn`.
+Stift und Taschenrechner bekommen mit der Ultimate zusätzlich zu Schaden × 2 und Reichweite × 1,5 eine Spezialeigenschaft (der Laptop: siehe oben). Die Spalte „Ultimate“ in der Tabelle oben zeigt nur den direkten Treffer auf **einen** Gegner, die Eigenschaften kommen dazu. Die Werte unten sind ohne Krit und mit Schadens-Multiplikator 1,0. Quellen: `PenWeapon.cs`, `CalculatorWeapon.cs`, `AfterglowField.cs`, `Pen.tscn`, `Calculator.tscn`.
 
 **Durchschlag (Stift).** Ein Schuss trifft alle Gegner auf der Linie vom Spieler durch den nächsten Gegner bis zur vollen Reichweite (375 px). Ein Gegner zählt, wenn sein Mittelpunkt höchstens `PierceHalfWidth` = 20 px neben der Linie liegt, nicht hinter dem Spieler und höchstens 375 px entfernt. Jeder wird pro Schuss genau einmal getroffen, mit demselben Schadenswurf (ein Krit gilt für alle).
 
-DPS = Gegner auf der Linie × 44 / 1,85.
+DPS = Gegner auf der Linie × 80 / 1,85.
 
 | Gegner auf der Linie | 1 | 2 | 3 | 5 |
 |---|---|---|---|---|
-| Gesamt-DPS | 23,78 | 47,57 | 71,35 | 118,92 |
+| Gesamt-DPS | 43,24 | 86,49 | 129,73 | 216,22 |
 
 Gegen ein einzelnes Ziel (Boss) ändert sich nichts.
 
@@ -50,8 +78,8 @@ Ohne Krit: Puls 22, Tick 6 (aus 5,5). DPS pro Gegner = (22 + Ticks × 6) / 1,05.
 
 **Folgen für die Rollen (für Story 011 prüfen):**
 
-- Der Taschenrechner mit Ultimate ist jetzt auch gegen ein **einzelnes** Ziel stärker als der Stift, sobald mindestens ein Tick trifft (26,67 bis 32,38 gegen 23,78 DPS). Vorher lag der Stift vorne (23,78 gegen 20,95). Das widerspricht der Rolle „Stift ist Einzelziel“.
-- Der Stift mit Ultimate kann Gruppen treffen, aber nur, wenn die Gegner in einer Linie stehen. Bei gleich vielen getroffenen Gegnern bleibt der Taschenrechner mit beiden Ticks stärker (32,38 gegen 23,78 DPS pro Gegner). Der Stift hat dafür die größere Reichweite (375 gegen 180 px).
+- Seit Story 017 liegt der Stift gegen ein **einzelnes** Ziel wieder klar vorne (43,24 gegen höchstens 32,38 DPS des Taschenrechners mit Nachleuchten).
+- Der Stift mit Ultimate trifft Gruppen nur, wenn die Gegner in einer Linie stehen, dann aber mit mehr Schaden pro Gegner als der Taschenrechner (43,24 gegen höchstens 32,38 DPS). Reichweite 375 gegen 180 px.
 
 ## 2. Spielerwerte gegen Gegnerschaden pro Woche
 
@@ -93,7 +121,7 @@ Eine Waffe auf Level 4 braucht 3 Level-Ups auf dieselbe Waffe. Mit der aktuellen
 Credits am Run-Ende: Level × 5 + Woche × 10 + besiegte Bosse × 25. Ein Run bis Woche 7 mit Level 8 (Kurve aus Runde 3) bringt etwa 110 Credits (+25 mit Zwischenprüfung).
 
 - Taschenrechner 150: nach etwa 2 Runs.
-- Laptop 300: nach etwa 3–4 Runs.
+- Laptop 300: nach etwa 3–4 Runs. Als Startwaffe macht er seit Story 017 deutlich weniger Schaden (L1 2,0 statt 7,5 DPS).
 - Passive Upgrades unverändert (Basis 20/25/30, Wachstum 10/12/15, max. 10 Stufen): erste Käufe schon nach dem ersten Run.
 
 ## 5. Änderungen (alt → neu)
@@ -134,6 +162,20 @@ Nicht geändert: Laptop (Platzhalter), Taschenrechner (seit Runde 2: 5 Schaden),
 
 Zusätzlich (keine Balance-Änderung): Die Debug-Taste 0 (`scripts/Player/DebugShop.cs`) geht jetzt alle Startwaffen durch, den Stift eingeschlossen. Vorher ließ sie den Stift aus, deshalb war er nach dem ersten Kauf nicht mehr wählbar. Die Logik in `MetaProgress.SelectStarter(0)` war richtig.
 
+Story 017 (2026-12-03, Werte aus `waffen-konzept.md`, noch nicht erprobt):
+
+| Wert | Datei | alt → neu | Begründung |
+|---|---|---|---|
+| `DamagePerLevel` Stift | `Pen.tscn` | 4 → 10 | Boss-Töter. Level 1 unverändert, L4 21,6 statt 11,9 DPS, Ultimate 43,2 statt 23,8. |
+| `Damage` Laptop | `Laptop.tscn` | 12 → 5 | Support-Waffe, bewusst wenig Schaden. |
+| `DamagePerLevel` Laptop | `Laptop.tscn` | 2 (Standard) → 2 | Jetzt in der Szene eingetragen. |
+| `Cooldown` Laptop | `Laptop.tscn` | 1,6 → 2,5 s | L1 2,0 statt 7,5 DPS, L4 4,7 statt 12,4, Ultimate 9,4 statt 24,8. |
+| `FreezeDuration` | `Laptop.tscn` | neu: 1,5 s | Eigene Funktion „Absturz“. |
+| `BossSpeedFactor` | `Laptop.tscn` | neu: 0,5 | Bosse nur gebremst. |
+| `CrashRadius` / `CrashRadiusPerLevel` | `Laptop.tscn` | neu: 80 px / +20 px | Sprung schon ab Level 1, damit der Laptop früh mehrere Gegner festhält (03.12.2026). |
+| `NetworkCrashRadius` | `Laptop.tscn` | neu: 250 px (zuerst 120, am 03.12.2026 vergrößert, damit mehr Gegner einfrieren) | Ultimate „Netzwerk-Absturz“. |
+| `NetworkCrashVisualDuration` | `Laptop.tscn` | neu: 0,35 s | Nur Anzeige. |
+
 ## 6. Probelauf bis mindestens Woche 7
 
 Noch offen. Eintragen, sobald gespielt:
@@ -143,18 +185,27 @@ Noch offen. Eintragen, sobald gespielt:
 | 1 (Werte aus Runde 2) | – | ≥ 7 | 4 in Woche 3 | überlebt bis Woche 7 | Ohne Bewegung möglich, nur Stift-Upgrades genommen, kaum Schaden erhalten. Führte zu Runde 3. |
 | 2 (Werte aus Runde 3) | ca. 4,5–5 min | 10 | 10 | Tod in Woche 10 | Gegen Ende fast nur noch Taschenrechner, weil die Gegnermenge zu groß war. Stift ab etwa Woche 3 kaum noch nützlich. Gewollt so, Werte bleiben. Rückmeldung: „jetzt ist es gut“. |
 
+Die Läufe oben liefen mit den Werten vor Story 017.
+
 Bewertung: Der Stift fällt ab Woche 3 deutlich ab, das ist bewusst so. Er wird später über neue Upgrades wieder gestärkt (Abschnitt 7). Die Werte aus Runde 3 sind der aktuelle Stand.
 
 ## 7. Später geplant (nicht Teil dieser Story)
 
 - **Passive Upgrades beim Level-Up:** Neben Waffen-Upgrades und neuen Waffen kommen passive Upgrades in die Level-Up-Auswahl, zum Beispiel für Schaden oder Abklingzeit.
 - **Passive Waffen:** Waffen, die nicht selbst schießen, sondern andere Waffen verstärken. Sie sollen vor allem den Stift im späteren Run wieder stark machen.
-- **Ultimates mit Spezialeigenschaft:** Jede Ultimate bekommt zusätzlich zu Schaden × 2 und Reichweite × 1,5 eine eigene Spezialeigenschaft. Stift und Taschenrechner sind umgesetzt (Story 014, Abschnitt 1), der Laptop ist noch offen.
-- **Laptop:** Er bleibt Platzhalter und bekommt eigene Zusatzeffekte, damit er sich vom Stift unterscheidet.
+- **Neue Waffen:** Locher, Radiergummi, Kaffeebecher (Story 018, `waffen-konzept.md`).
 
 Wenn diese Upgrades da sind, wird die Balance aus diesem Dokument erneut geprüft, besonders Stift-DPS ab Woche 3.
 
 ## 8. Vorschläge an Mert (Gegnerwerte, nicht von mir geändert)
+
+Stand Story 017:
+
+- Der Stift ist gegen Bosse deutlich stärker (Ultimate 43 statt 24 DPS). Die Werte des Professors beruhen auf 24 bis 32 DPS je Waffe (`docs/gegner-ki.md`).
+- Eingefrorene Gegner, die sich mit anderen überlappen, werden weiter auseinandergeschoben (`EnemySeparation` kommt zum Tempo dazu, gemessen 23 px in 1,5 s bei zwei übereinander stehenden Gegnern). Vorschlag: kein Schub, wenn `SpeedFactor` 0 ist.
+- `HomeworkStack` kann im eingefrorenen Zustand einen Sturm beginnen. Die Wegprüfung rechnet dann mit Länge 0 (`DashSpeed * SpeedFactor`). Läuft das Einfrieren vor dem Sturm ab, stürmt er ungeprüft. Vorschlag: kein Sturmbeginn bei `SpeedFactor` 0.
+
+Älter (Story 009, die Zahlen gelten für die damaligen Werte):
 
 - Die Gegner-HP wachsen nicht mit der Woche: Ein Standardgegner hat das ganze Spiel über 10 HP. Vorschlag: HP pro Woche leicht steigern.
 - Zwischenprüfung (150 HP) fällt mit Stift L4 in etwa 12,6 s, mit Ultimate in 6,3 s. Die Endklausur (400 HP) fällt in etwa 34 s bzw. 17 s. Mit dem Laptop L4 dauern sie 12 s bzw. 32 s. Vorschlag als Richtwert: Zwischenprüfung etwa 500 HP, Endklausur etwa 1500 HP.

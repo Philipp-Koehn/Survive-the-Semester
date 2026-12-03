@@ -1,0 +1,11 @@
+Reviewed-Content-Hash: Survive-the-Semester/scripts/Player/Weapons/Weapon.cs 65bd1795172fe4878c4090f9e80dcdc3acdae132
+Reviewed-Content-Hash: Survive-the-Semester/scripts/Player/Weapons/PenWeapon.cs 9b0b7dce73c53a5adba4a2b50fd7bf58b90e69f5
+Reviewed-Content-Hash: Survive-the-Semester/scripts/Player/Weapons/CalculatorWeapon.cs 839122009a8af4a141c108394893d07c60aff1bb
+Reviewed-Content-Hash: Survive-the-Semester/scripts/Player/Weapons/LaptopWeapon.cs 58cab8c7ad596c1ca63b811ee9c0df24a26849ab
+Reviewed-Content-Hash: Survive-the-Semester/scripts/Player/Weapons/FreezeEffect.cs 1295abdfad5d6e032e867fc1b626354d965b75b0
+Reviewed-Content-Hash: Survive-the-Semester/scripts/Player/Weapons/NetworkCrashVisual.cs f66a74d81559f0de6b531fab5dea44ef59bf030d
+Reviewed-Content-Hash: Survive-the-Semester/scripts/Player/Weapons/AfterglowField.cs 0319abc03531de2b6768613e629a0463b5a72fda
+Reviewed-Content-Hash: Survive-the-Semester/scenes/Player/Weapons/Pen.tscn cb0ccfa3475d95d85ccf50f5d8f17239398cc4eb
+Reviewed-Content-Hash: Survive-the-Semester/scenes/Player/Weapons/Calculator.tscn c5d2c04bee9ab7b981e159ada1f22b416f28ca31
+Reviewed-Content-Hash: Survive-the-Semester/scenes/Player/Weapons/Laptop.tscn 738644135292ff4f595b83f112144125163d63c8
+Reviewed-Content-Hash: Survive-the-Semester/design/balance-waffen.md 015142122f14d0c3a4f071c502c90e2ca5768e5c
