@@ -37,11 +37,6 @@ script = ExtResource("5_entry")
 Scene = ExtResource("8_rider")
 Weight = 1
 
-[sub_resource type="Resource" id="Mix_Standard1"]
-script = ExtResource("5_entry")
-Scene = ExtResource("1_base")
-Weight = 1
-
 [sub_resource type="Resource" id="Phase1_Mathe"]
 script = ExtResource("4_phase")
 PhaseName = "Mathe-Klausur"
@@ -117,12 +112,7 @@ GroundWarningTime = 1.0
 GroundDamage = 22
 MinionMaxAlive = 0
 DissolveSmallEnemiesOnEnter = true
-ReinforcementQuota = 10
-ReinforcementMaxAlive = 3
-ReinforcementInterval = 3.0
-ReinforcementCount = 1
-ReinforcementFirstDelay = 4.0
-ReinforcementMix = Array[ExtResource("5_entry")]([SubResource("Mix_Deadline2"), SubResource("Mix_Standard1")])
+EnterHealth = 1500
 
 [node name="Professor" unique_id=971391848 instance=ExtResource("1_base")]
 script = ExtResource("2_script")

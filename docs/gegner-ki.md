@@ -1971,6 +1971,10 @@ Ursache: `StartExamPhase` startete den Spawner ohne Ende (`StartQuota(-1)`) mit 
 
 ## 43. Endboss mit Kontingent pro Phase, Zwischenprüfungen begrenzt
 
+> **Hinweis (03.12.2026, Abschnitt 45):** Phase 3 hat kein Kontingent mehr (vorher 10 Gegner, max. 3). Sie ist jetzt ein
+> 1-gegen-1, das Leben wird beim Eintritt auf 1500 aufgefüllt (`BossPhase.EnterHealth`). Die Anzeige meldet in Phase 3 0/0.
+> Außerdem: Die Müdigkeit im Nachschub schießt jetzt verlangsamende Geschosse.
+
 **Datum:** 02.12.2026
 **Dateien:** `scripts/enemies/BossPhase.cs`, `scripts/enemies/ExamBoss.cs`, `scripts/enemies/Boss.cs`,
 `scripts/enemies/WaveManager.cs`, `scenes/enemies/professor.tscn`, `scenes/enemies/midterm_exam.tscn`,
@@ -2170,3 +2174,74 @@ Leben (3000), Schwellen, Kontaktschaden und Phase 1 bleiben gleich. In Phase 1 s
   - Die Zwischenprüfungen werden durch die Geschosse etwas schwerer, der Hausaufgabenstapel durch den Sturm (Story 011).
 - **Fabian:** Grafik für das Aufladen des Hausaufgabenstapels. Heute blinkt er nur weiß.
 - **Tim (optional):** Sound für `Enemy.DashStarted`.
+
+## 45. Müdigkeit schießt, Endboss Phase 3 als 1-gegen-1
+
+**Datum:** 03.12.2026
+**Dateien:** `scripts/enemies/Tiredness.cs`, `scripts/enemies/EnemyProjectile.cs`, `scripts/enemies/ExamBoss.cs`,
+`scripts/enemies/BossPhase.cs`, `scripts/enemies/Enemy.cs`, `scenes/enemies/professor.tscn`, `tests/headless/*`
+
+### 1. Müdigkeit schießt ein verlangsamendes Geschoss
+- **`EnemyProjectile`** kann jetzt verlangsamen: `SlowFactor` (1 = keine Verlangsamung) und `SlowDuration`. Bei einem
+  Treffer ruft es `PlayerBridge.ApplySlow` auf. Bei `Damage = 0` gibt es kein `TakeDamage`.
+- **Nur eine Stelle zum Erzeugen:** `EnemyProjectile.Fire(owner, scene, from, direction, speed, damage, color, radius, slowFactor, slowDuration)`.
+  `ExamBoss` nutzt sie ab jetzt ebenfalls. Ein anderer Radius bekommt eine eigene Kollisionsform, die Szene bleibt unverändert.
+- **Neue Signale:**
+  - `Enemy.Shot(enemy)`: einmal pro Schuss bzw. Salve (Müdigkeit, Fächer und Ring der Bosse), für einen Sound.
+  - `EnemyProjectile.HitPlayer(player)`: Treffer am Spieler.
+- **`Tiredness`** (Exports in der Gruppe „Geschoss“). Sie läuft beim Schießen weiter, die Berührung verlangsamt wie bisher
+  (50 % für 2 s, 2 Schaden).
+
+| Wert | Start | |
+|---|---|---|
+| `ShotInterval` ± `ShotIntervalJitter` | 3,5 ± 0,5 s | erster Schuss nach `ShotFirstDelayMin`–`Max` = 1,5–3,5 s |
+| `ShotMinDistance` / `ShotMaxDistance` | 150 / 600 px | im Nahkampf verlangsamt schon die Berührung |
+| Sicht | nur bei freiem Weg | kein Schuss in ein Hindernis |
+| Geschosse pro Schuss | 1 | gezielt auf den Spieler |
+| `ShotSpeed` | 170 px/s | Bosse 200–320, aus 400 px dauert es 2,4 s |
+| `ShotDamage` | 0 | die Verlangsamung ist die Strafe |
+| `ShotSlowFactor` / `ShotSlowDuration` | 65 % für 1,5 s | etwas schwächer als die Berührung. Mehrere Verlangsamungen stapeln sich nicht (Philipp: der stärkste Faktor gilt, die Dauer wird erneuert). |
+| `ShotRadius` / `ShotColor` | 12 / hellblau-violett (0,55/0,55/1,0) | Platzhalter, anders als die Boss-Geschosse |
+
+- **Menge:** In Woche 14 sind rechnerisch etwa 7 von 58 Gegnern Müdigkeit, also bis zu etwa 2 Geschosse pro Sekunde,
+  wenn alle in Reichweite sind. Stellschraube ist `ShotInterval`.
+
+### 2. Endboss Phase 3 als 1-gegen-1
+- **Kein Nachschub, keine Helfer:** Phase 3 hat kein Kontingent mehr. Das Auflösen beim Eintritt bleibt.
+- **Leben auffüllen:** Neues Feld `BossPhase.EnterHealth` (0 = nicht auffüllen), beim Professor in Phase 3 = **1500**.
+  - Zu Beginn der Wechselpause wird `MaxHealth` = 1500, sofort kommt `HealthChanged(990, 1500)`.
+  - In `HealthRefillTime` = 1,2 s läuft das Leben auf voll hoch, etwa alle 0,05 s kommt `HealthChanged(hp, 1500)`. Gemessen: 19 Meldungen.
+  - Dazu leuchtet der Boss golden auf (`HealthRefillGlow`, über `self_modulate`, zusätzlich zum Blinken und Größerwerden).
+  - Am Ende kommt `HealthChanged(1500, 1500)` und das neue Signal **`ExamBoss.HealthRefilled(maxHealth)`**.
+  - In der Pause nimmt der Boss weiterhin keinen Schaden. Endet die Pause vor dem Auffüllen, wird sofort aufgefüllt.
+  - Die Schwellen (66 % und 33 %) rechnen fest mit dem Start-Leben (3000), nicht mit dem neuen Maximum.
+- **Warum 1500 statt 1200:** Laut Philipps Balance-Dokument macht eine voll ausgebaute Waffe 24–32 Einzelziel-DPS, mit
+  drei Waffen am Ende grob 60–90 DPS. 1200 HP wären in 13–20 s erledigt, so kurz wie vorher (990 HP mit Gegnern).
+  1500 HP geben etwa 17–25 s reinen Zweikampf. Die Angriffe von Phase 3 bleiben gleich. Ist das Finale zu schwer, ist der
+  erste Schritt `RingInterval` 2,4 → 2,7 s.
+- **Anzeige „noch X Gegner“ in Phase 3:** `EnemiesRemainingChanged(0, 0)` bzw. `PhaseEnemiesRemainingChanged(0, 0)`.
+  Feste Regel: **total = 0 heißt Gegner-Anzeige ausblenden** (statt „0 von 0“ anzuzeigen).
+
+### Test
+- **Neu `muedigkeit`** (Hindernisse entfernt, Müdigkeit steht still), alle bestanden:
+  - genau 1 Geschoss pro Schuss, `Shot` kommt dazu,
+  - Treffer ohne Schaden und mit Verlangsamung: Der Spieler läuft mit 195 statt 300 px/s, nach 1,5 s wieder mit 300,
+  - Ausweichen nach dem Schuss: verfehlt,
+  - kein Schuss bei 100 px (zu nah), bei 800 px (zu weit) und durch ein Hindernis, je 8 s beobachtet.
+- **`endboss`** angepasst:
+  - Leben auf 1500/1500 aufgefüllt, die erste Meldung ist 990/1500, die Leiste steigt und ist am Ende voll,
+  - `HealthRefilled(1500)` kommt in der Wechselpause,
+  - Phase 3 (12 s beobachtet): keine kleinen Gegner, kein Nachschub, keine Helfer, Anzeige 0/0,
+  - bei 1 HP ist das Semester noch nicht geschafft, `SemesterFinished` kommt erst nach dem Sieg.
+  - Die Geschosse der Müdigkeit im Nachschub zählen nicht als Boss-Geschosse (Prüfung „Phase 2 ohne Geschosse“).
+- **`zwischenpruefung`** und **`hoersaal`** sind nach dem Umbau auf `EnemyProjectile.Fire` unverändert grün.
+- Komplette Suite grün, siehe Commit-Nachricht.
+
+### Braucht Abstimmung mit dem Team
+- **Fabian:**
+  - Die Lebensleiste muss das Maximum aus `HealthChanged` übernehmen (in Phase 3 neu 1500).
+  - total = 0 heißt Gegner-Anzeige ausblenden.
+  - Grafik für das Müdigkeits-Geschoss und das Aufleuchten beim Auffüllen.
+- **Tim:** Sounds für `Enemy.Shot`, `EnemyProjectile.HitPlayer` (optional) und `ExamBoss.HealthRefilled`.
+- **Philipp:** Das Finale dauert länger (Balancing). `ApplySlow` wird jetzt auch aus der Ferne ausgelöst, an seinem Code
+  ändert sich nichts.

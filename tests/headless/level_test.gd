@@ -16,6 +16,7 @@ extends SceneTree
 #   ... -- endboss            Professor mit drei Phasen: Kontingent je Phase, Schwellen, Pause, Auflösen, Signale, SemesterFinished
 #   ... -- durchlaufen        Gegner laufen durch eine Gegner-Mauer, Klumpen wird weich auseinandergeschoben
 #   ... -- dash               Hausaufgabenstapel: lädt auf, sprintet, verfehlt beim Ausweichen, kein Sturm durch Hindernisse
+#   ... -- muedigkeit         Müdigkeit schießt 1 Geschoss: verlangsamt bei Treffer, verfehlt beim Ausweichen, Reichweite, Sicht
 #   ... -- zwischenpruefung <5|10>  Bosswoche: Wochengegner und Helfer insgesamt unter dem Deckel, Woche endet mit dem Boss
 #   ... -- items <ort>        Kisten und Item-Punkte: Anzahl, frei, Loot, Kiste füllt sich pro Woche
 #   ... -- wochenende <fall>  Woche endet durch Besiegen: kills | trittbrett | boss | nachzuegler | notbremse
@@ -101,9 +102,10 @@ func _initialize():
 			eb_boss = b
 			b.connect("PhaseChanged", func(ph): eb_events.append(["phase", ph]))
 			b.connect("PhaseTransition", func(on): eb_events.append(["pause_an" if on else "pause_aus", snappedf(t, 0.01)]))
-			b.connect("HealthChanged", func(hp, mx): eb_health.append(hp))
+			b.connect("HealthChanged", func(hp, mx): eb_health.append(hp); eb_health_max.append(mx))
+			b.connect("HealthRefilled", func(mx): eb_events.append(["aufgefuellt", mx]))
 			b.connect("SmallEnemiesDissolved", func(n): eb_events.append(["aufgeloest", n])))
-	elif mode == "durchlaufen" or mode == "dash":
+	elif mode == "durchlaufen" or mode == "dash" or mode == "muedigkeit":
 		wm.set("TestStartWeek", 3); wm.set("MaxWeekDuration", 0.0)
 	elif mode == "zwischenpruefung":
 		wm.set("TestStartWeek", week); wm.set("MaxWeekDuration", 0.0)
@@ -136,7 +138,7 @@ func _initialize():
 		var w = main.get_node("WaveManager")
 		w.connect("WeekChanged", func(wk): curve_rows.append(spawner_snapshot(wk)))
 		w.connect("ExamPhaseStarted", func(): curve_exam = spawner_snapshot(15))
-	if LOCATION_WEEKS.has(mode) or mode == "spawn" or mode == "ortswechsel" or mode == "items" or mode == "flaeche" or mode == "haengen" or mode == "ruhezone" or mode == "spender" or mode == "bossort" or mode == "endboss" or mode == "durchlaufen" or mode == "dash":
+	if LOCATION_WEEKS.has(mode) or mode == "spawn" or mode == "ortswechsel" or mode == "items" or mode == "flaeche" or mode == "haengen" or mode == "ruhezone" or mode == "spender" or mode == "bossort" or mode == "endboss" or mode == "durchlaufen" or mode == "dash" or mode == "muedigkeit":
 		main.get_node("EnemySpawner").process_mode = Node.PROCESS_MODE_DISABLED
 		player.get_node("WeaponInventory").process_mode = Node.PROCESS_MODE_DISABLED
 	if mode == "zwischenpruefung": # Spieler besiegt die Gegner im Test selbst
@@ -144,6 +146,14 @@ func _initialize():
 	print("[TEST] Modus ", mode, " Woche ", week, " Dauer ", duration)
 
 func _on_node_added(node: Node):
+	if mode == "muedigkeit" and node is Area2D and node.get_script() != null \
+		and node.get_script().resource_path.ends_with("EnemyProjectile.cs"):
+		md_projectiles += 1
+		var f := Engine.get_physics_frames()
+		md_burst = md_burst + 1 if f == md_burst_frame else 1
+		md_burst_frame = f
+		md_max_burst = max(md_max_burst, md_burst)
+		node.connect("HitPlayer", func(_p): md_hits += 1)
 	if mode == "zwischenpruefung" and node is Area2D and node.get_script() != null \
 		and node.get_script().resource_path.ends_with("EnemyProjectile.cs") and zp_boss != null and step == 0:
 		zp_projectiles += 1
@@ -226,6 +236,7 @@ func _process(delta):
 		"zwischenpruefung": return midterm_test()
 		"durchlaufen": return pass_through_test()
 		"dash": return dash_test()
+		"muedigkeit": return tiredness_test()
 	return soak_test()
 
 func soak_test() -> bool:
@@ -1374,6 +1385,8 @@ var eb_events := []
 var eb_health := []
 var eb_seen := {}        # je Phase: maximale Anzahl Geschosse / Bodenangriffe, Sturmangriff gesehen
 var eb_mark := 0.0
+var eb_health_max := []
+var eb_refill_start := 0
 var eb_small := {}       # je Phase (ohne Wechselpause): höchstens so viele kleine Gegner gleichzeitig, gesehene Gegner
 var eb_dissolving := []  # kleine Gegner beim Wechsel in Phase 3
 var eb_died_dissolved := 0
@@ -1387,13 +1400,21 @@ func eb_observe():
 	if not is_instance_valid(eb_boss) or eb_boss.get("IsTransitioning"): return
 	var ph := int(eb_boss.get("CurrentPhase"))
 	if not eb_seen.has(ph): eb_seen[ph] = {"geschosse": 0, "boden": 0, "sturm": false}
-	eb_seen[ph]["geschosse"] = max(eb_seen[ph]["geschosse"], count_class("enemy_attacks", "EnemyProjectile.cs"))
+	eb_seen[ph]["geschosse"] = max(eb_seen[ph]["geschosse"], count_boss_projectiles())
 	eb_seen[ph]["boden"] = max(eb_seen[ph]["boden"], count_class("enemy_attacks", "GroundAttack.cs"))
 	if eb_boss.velocity.length() > 400.0: eb_seen[ph]["sturm"] = true
 	if not eb_small.has(ph): eb_small[ph] = {"max": 0, "gesehen": {}}
 	var small := eb_small_enemies()
 	eb_small[ph]["max"] = max(eb_small[ph]["max"], small.size())
 	for e in small: eb_small[ph]["gesehen"][e.get_instance_id()] = e.scene_file_path.get_file()
+
+# Geschosse des Bosses (ohne die verlangsamenden der Müdigkeit aus dem Nachschub)
+func count_boss_projectiles() -> int:
+	var n := 0
+	for node in get_nodes_in_group("enemy_attacks"):
+		var sc = node.get_script()
+		if sc and sc.resource_path.ends_with("EnemyProjectile.cs") and float(node.get("SlowFactor")) >= 1.0: n += 1
+	return n
 
 func eb_phases() -> Array:
 	var out := []
@@ -1494,8 +1515,9 @@ func endboss_test() -> bool:
 				e.global_position = eb_boss.global_position + Vector2(0, 250).rotated(i * 2.0)
 			eb_dissolving = eb_small_enemies()
 			for e in eb_dissolving: e.connect("Died", func(_x): eb_died_dissolved += 1)
+			eb_refill_start = eb_health.size() + 1 # erste Meldung nach dem Treffer
 			eb_boss.call("TakeDamage", 2000) # endet an der Schwelle 33 % = 990
-			check(int(eb_boss.get("Health")) == 990 and eb_phases() == [2, 3], "Schwelle 33 %%: Phase 3 (%d HP, %s)" % [int(eb_boss.get("Health")), str(eb_phases())])
+			check(int(eb_boss.get("Health")) <= 990 and eb_phases() == [2, 3], "Schwelle 33 %%: Phase 3 (%d HP, %s)" % [int(eb_boss.get("Health")), str(eb_phases())])
 			step = 5
 		5:
 			if eb_dissolving.size() > 0 and eb_dissolving.any(func(e): return is_instance_valid(e)):
@@ -1511,10 +1533,27 @@ func endboss_test() -> bool:
 				check(eb_boss.get("IsTransitioning") == true, "Aufgelöst noch in der Wechselpause")
 				eb_dissolving.clear()
 			if eb_boss.get("IsTransitioning"): return false
-			eb_mark = t; eb_kill_at = t + 6.0; eb_exhausted = -1.0
+			# Leben aufgefüllt: neues Maximum sofort, dann hochlaufend, am Ende voll
+			var hs: Array = eb_health.slice(eb_refill_start)
+			var ms: Array = eb_health_max.slice(eb_refill_start)
+			print("[ENDBOSS] Auffüllen: %d Meldungen, erste %s/%s, letzte %s/%s" % [hs.size(), str(hs[0]) if hs.size() > 0 else "-", str(ms[0]) if ms.size() > 0 else "-", str(hs.back()) if hs.size() > 0 else "-", str(ms.back()) if ms.size() > 0 else "-"])
+			var rising := hs.size() >= 5
+			for i in range(1, hs.size()): if hs[i] < hs[i - 1]: rising = false
+			check(int(eb_boss.get("MaxHealth")) == 1500 and int(eb_boss.get("Health")) == 1500, "Phase 3: Leben aufgefüllt auf 1500 (%d/%d)" % [int(eb_boss.get("Health")), int(eb_boss.get("MaxHealth"))])
+			check(ms.size() > 0 and ms.all(func(m): return m == 1500) and hs[0] == 990, "HealthChanged meldet sofort das neue Maximum 1500 (erste Meldung %s)" % (str(hs[0]) + "/" + str(ms[0]) if hs.size() > 0 else "-"))
+			check(rising and hs.back() == 1500, "Leiste läuft sichtbar hoch und ist am Ende voll (%d Meldungen bis %s)" % [hs.size(), str(hs.back()) if hs.size() > 0 else "-"])
+			var refilled := false
+			for e in eb_events: if e[0] == "aufgefuellt" and e[1] == 1500: refilled = true
+			check(refilled, "HealthRefilled(1500) kommt")
+			eb_mark = t
 			step = 6
 		6:
-			if not eb_run_phase(3, 10, 3, 0, ["enemy.tscn", "deadline.tscn"], 2): return false
+			if t < eb_mark + 12.0: return false # Phase 3 beobachten: 1-gegen-1
+			var p3: Dictionary = eb_small.get(3, {"max": 0, "gesehen": {}})
+			check(p3["max"] == 0 and p3["gesehen"].is_empty() and int(eb_boss.get("MinionsSummonedTotal")) == 0 and int(eb_boss.get("PhaseEnemiesSpawned")) == 0,
+				"Phase 3: keine kleinen Gegner, kein Nachschub, keine Helfer (%s)" % str(p3))
+			check(eb_remaining == [0, 0], "Anzeige Phase 3: 0 von 0, also ausblenden (%s)" % str(eb_remaining))
+			check(int(eb_boss.get("Health")) == 1500, "Phase 3: Professor nimmt ohne Treffer keinen Schaden (%d)" % int(eb_boss.get("Health")))
 			var s1: Dictionary = eb_seen.get(1, {}); var s2: Dictionary = eb_seen.get(2, {}); var s3: Dictionary = eb_seen.get(3, {})
 			print("[ENDBOSS] beobachtet: ", eb_seen)
 			check(s1.get("geschosse", 0) > 0 and s1.get("boden", 0) == 0 and not s1.get("sturm", true), "Phase 1 (Mathe): nur Geschosse")
@@ -1524,7 +1563,9 @@ func endboss_test() -> bool:
 			var finished_early := false
 			for e in eb_events: if e[0] == "semester_geschafft": finished_early = true
 			check(not finished_early, "Semester noch nicht geschafft, solange der Professor lebt")
-			eb_boss.call("TakeDamage", 100000) # Phase 3 ist die letzte: kein Begrenzen mehr
+			eb_boss.call("TakeDamage", 1499) # Phase 3 ist die letzte: kein Begrenzen mehr
+			check(int(eb_boss.get("Health")) == 1 and eb_events.all(func(e): return e[0] != "semester_geschafft"), "1 HP übrig: Semester noch nicht geschafft")
+			eb_boss.call("TakeDamage", 1)
 			eb_mark = t
 			step = 7
 		7:
@@ -1827,3 +1868,101 @@ func check_once(key: String, ok: bool, text: String):
 	if _once.has(key): return
 	_once[key] = true
 	check(ok, text)
+
+# ---------------------------------------------------------------- Müdigkeit schießt
+
+var md_enemy: Node2D
+var md_projectiles := 0
+var md_burst := 0
+var md_burst_frame := 0
+var md_max_burst := 0
+var md_hits := 0
+var md_shots := 0
+var md_count := 0
+var md_hp := 0
+
+func tiredness_test() -> bool:
+	match step:
+		0:
+			if t < 0.5: return false
+			clear_obstacles()
+			step = 1
+		1:
+			if t < 0.7: return false
+			player.global_position = Vector2(400, 0) # zuerst weg, sonst Kontakt beim Erscheinen
+			step = 11
+		11:
+			if t < 0.8: return false # neue Spielerposition erst im nächsten Physikschritt wirksam
+			md_enemy = spawn_enemy_at("res://scenes/enemies/tiredness.tscn", Vector2(0, 0),
+				{"Speed": 0.0, "ShotFirstDelayMin": 0.3, "ShotFirstDelayMax": 0.3, "ShotIntervalJitter": 0.0})
+			md_enemy.connect("Shot", func(_e): md_shots += 1)
+			md_hp = player_hp()
+			eb_mark = t
+			step = 2
+		2:
+			if md_hits == 0: return timed_out(eb_mark + 6.0, "Geschoss der Müdigkeit trifft")
+			check(md_max_burst == 1 and md_projectiles == md_shots, "Genau 1 Geschoss pro Schuss (%d Geschosse, %d Schüsse, größte Salve %d)" % [md_projectiles, md_shots, md_max_burst])
+			check(player_hp() == md_hp, "Treffer ohne Schaden (%d -> %d)" % [md_hp, player_hp()])
+			Input.action_press("move_right")
+			eb_mark = t
+			step = 3
+		3:
+			if t < eb_mark + 0.1: return false
+			var v: float = player.velocity.length()
+			Input.action_release("move_right")
+			var normal: float = player.get("MoveSpeed")
+			check(v > normal * 0.6 and v < normal * 0.7, "Treffer verlangsamt den Spieler auf 65 %% (%.0f von %.0f px/s)" % [v, normal])
+			eb_mark = t
+			step = 4
+		4:
+			if t < eb_mark + 2.0: return false # Verlangsamung läuft aus (1,5 s)
+			Input.action_press("move_right")
+			step = 5; eb_mark = t
+		5:
+			if t < eb_mark + 0.1: return false
+			var v: float = player.velocity.length()
+			Input.action_release("move_right")
+			check(v > float(player.get("MoveSpeed")) * 0.95, "Nach 1,5 s wieder volles Tempo (%.0f px/s)" % v)
+			# Ausweichen: sobald der nächste Schuss fliegt, zur Seite
+			player.global_position = Vector2(400, 0)
+			md_count = md_projectiles
+			step = 6
+		6:
+			if md_projectiles == md_count: return timed_out(eb_mark + 8.0, "Nächster Schuss")
+			player.global_position = Vector2(400, 220)
+			md_count = md_hits
+			eb_mark = t
+			step = 7
+		7:
+			if t < eb_mark + 3.0: return false
+			check(md_hits == md_count, "Ausweichen nach dem Schuss: Geschoss verfehlt")
+			player.global_position = Vector2(100, 0) # zu nah
+			md_count = md_projectiles
+			eb_mark = t
+			step = 8
+		8:
+			if t < eb_mark + 8.0: return false
+			check(md_projectiles == md_count, "Kein Schuss, wenn der Spieler zu nah ist (100 px)")
+			player.global_position = Vector2(800, 0) # zu weit
+			md_count = md_projectiles
+			eb_mark = t
+			step = 9
+		9:
+			if t < eb_mark + 8.0: return false
+			check(md_projectiles == md_count, "Kein Schuss, wenn der Spieler zu weit weg ist (800 px)")
+			var wall := StaticBody2D.new()
+			var cs := CollisionShape2D.new()
+			var shape := RectangleShape2D.new(); shape.size = Vector2(40, 300); cs.shape = shape
+			wall.add_child(cs)
+			wall.add_to_group("obstacles")
+			main.add_child(wall)
+			wall.global_position = Vector2(200, 0)
+			player.global_position = Vector2(400, 0)
+			md_count = md_projectiles
+			eb_mark = t
+			step = 10
+		10:
+			if t < eb_mark + 8.0: return false
+			check(md_projectiles == md_count, "Kein Schuss durch ein Hindernis")
+			return finish()
+	return false

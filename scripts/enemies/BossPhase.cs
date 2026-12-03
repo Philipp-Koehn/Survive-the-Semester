@@ -60,4 +60,9 @@ public partial class BossPhase : Resource
 	[Export] public double ReinforcementFirstDelay = -1;  // erster Nachschub nach so vielen Sekunden (-1 = ein Intervall)
 	[Export] public Godot.Collections.Array<EnemySpawnEntry> ReinforcementMix = new(); // leer = Standard-Gegner
 	[Export] public bool DissolveSmallEnemiesOnEnter;     // beim Wechsel in diese Phase lösen sich alle kleinen Gegner auf
+
+	[ExportGroup("Leben")]
+	// > 0: Beim Wechsel in diese Phase wird das Leben auf diesen Wert aufgefüllt (neues Maximum), sichtbar
+	// während der Wechselpause. 0 = Leben bleibt, wie es ist.
+	[Export] public int EnterHealth = 0;
 }

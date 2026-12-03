@@ -26,6 +26,8 @@ public partial class ExamBoss : Boss
 	// Für UI (Fabian): Gegner der aktuellen Phase, die noch übrig sind (noch nicht erschienen + noch am Leben).
 	// Der WaveManager gibt das in der Prüfungsphase auch als EnemiesRemainingChanged weiter.
 	[Signal] public delegate void PhaseEnemiesRemainingChangedEventHandler(int remaining, int total);
+	// Leben wurde beim Phasenwechsel aufgefüllt (BossPhase.EnterHealth), z. B. für Effekt und Sound
+	[Signal] public delegate void HealthRefilledEventHandler(int maxHealth);
 
 	[ExportGroup("Bewegung")]
 	[Export] public float PreferredDistance = 0f; // 0 = direkt verfolgen, sonst Abstand halten und seitlich kreisen
@@ -87,6 +89,12 @@ public partial class ExamBoss : Boss
 	public int CurrentPhase { get; private set; } = 1;
 	public bool IsTransitioning { get; private set; }
 	private double _transitionLeft;
+	[Export] public double HealthRefillTime = 1.2;  // so lange läuft das Leben beim Auffüllen hoch (innerhalb der Pause)
+	[Export] public Color HealthRefillGlow = new(1.6f, 1.35f, 0.5f); // Platzhalter: goldenes Aufleuchten
+	private int _startMaxHealth;        // Schwellen rechnen immer mit dem Start-Leben
+	private bool _refilling;
+	private int _refillFrom;
+	private double _refillTime, _refillEmitLeft;
 	private Tween _transitionTween;
 
 	private readonly DashAttack _dash = new();
@@ -115,6 +123,7 @@ public partial class ExamBoss : Boss
 	public override void _Ready()
 	{
 		base._Ready();
+		_startMaxHealth = MaxHealth;
 		_rng.Randomize();
 		ProjectileScene ??= GD.Load<PackedScene>("res://scenes/enemies/enemy_projectile.tscn");
 		GroundAttackScene ??= GD.Load<PackedScene>("res://scenes/enemies/ground_attack.tscn");
@@ -146,6 +155,7 @@ public partial class ExamBoss : Boss
 		if (IsTransitioning)
 		{
 			_transitionLeft -= delta;
+			if (_refilling) UpdateRefill(delta);
 			if (_transitionLeft <= 0) EndTransition();
 			return; // in der Pause keine Angriffe
 		}
@@ -306,6 +316,7 @@ public partial class ExamBoss : Boss
 			float offset = AimedShots == 1 ? 0f : -spread / 2f + spread * i / (AimedShots - 1);
 			SpawnProjectile(Vector2.FromAngle(baseAngle + offset));
 		}
+		EmitSignal(Enemy.SignalName.Shot, this);
 	}
 
 	private void FireRing()
@@ -315,17 +326,12 @@ public partial class ExamBoss : Boss
 
 		// nächste Salve um eine halbe Lücke gedreht, damit man nicht an derselben Stelle stehen bleiben kann
 		_ringRotation += Mathf.Pi / RingCount;
+		EmitSignal(Enemy.SignalName.Shot, this);
 	}
 
 	private void SpawnProjectile(Vector2 direction)
 	{
-		if (ProjectileScene?.Instantiate() is not EnemyProjectile projectile) return;
-		projectile.Direction = direction;
-		projectile.Speed = ProjectileSpeed;
-		projectile.Damage = ProjectileDamage;
-		projectile.Color = ProjectileColor;
-		GetParent().AddChild(projectile);
-		projectile.GlobalPosition = GlobalPosition;
+		EnemyProjectile.Fire(this, ProjectileScene, GlobalPosition, direction, ProjectileSpeed, ProjectileDamage, ProjectileColor);
 	}
 
 	// ---------- Bodenangriffe ----------
@@ -389,7 +395,7 @@ public partial class ExamBoss : Boss
 	{
 		int index = CurrentPhase - 1; // Schwelle für Phase CurrentPhase + 1
 		if (Phases.Count <= CurrentPhase || index >= PhaseThresholds.Length) return 0;
-		return Mathf.RoundToInt(MaxHealth * PhaseThresholds[index]);
+		return Mathf.RoundToInt(_startMaxHealth * PhaseThresholds[index]);
 	}
 
 	private void StartTransition()
@@ -407,6 +413,8 @@ public partial class ExamBoss : Boss
 		BossPhase entering = Phases[CurrentPhase - 1];
 		if (entering != null && entering.DissolveSmallEnemiesOnEnter)
 			DissolveSmallEnemies();
+		if (entering != null && entering.EnterHealth > 0)
+			StartRefill(entering.EnterHealth);
 
 		// sichtbarer Wechsel: weiß blinken, kurz größer werden, neue Farbe
 		if (_sprite != null)
@@ -429,8 +437,50 @@ public partial class ExamBoss : Boss
 		EmitSignal(SignalName.PhaseTransition, true);
 	}
 
+	// Leben auf das Maximum der neuen Phase auffüllen: neues Maximum sofort melden, dann sichtbar hochlaufen
+	private void StartRefill(int maxHealth)
+	{
+		MaxHealth = maxHealth;
+		_refillFrom = Mathf.Min(Health, maxHealth);
+		Health = _refillFrom;
+		_refilling = true;
+		_refillTime = 0;
+		_refillEmitLeft = 0.05;
+		EmitSignal(Boss.SignalName.HealthChanged, Health, MaxHealth);
+		if (_sprite != null)
+		{
+			Tween glow = CreateTween();
+			_sprite.SelfModulate = HealthRefillGlow;
+			glow.TweenProperty(_sprite, "self_modulate", Colors.White, HealthRefillTime);
+		}
+	}
+
+	private void UpdateRefill(double delta)
+	{
+		_refillTime += delta;
+		double t = HealthRefillTime <= 0 ? 1.0 : Mathf.Min(_refillTime / HealthRefillTime, 1.0);
+		Health = Mathf.RoundToInt(Mathf.Lerp(_refillFrom, MaxHealth, (float)t));
+		_refillEmitLeft -= delta;
+		if (t < 1.0)
+		{
+			if (_refillEmitLeft <= 0) { _refillEmitLeft = 0.05; EmitSignal(Boss.SignalName.HealthChanged, Health, MaxHealth); }
+			return;
+		}
+		FinishRefill();
+	}
+
+	private void FinishRefill()
+	{
+		_refilling = false;
+		Health = MaxHealth;
+		EmitSignal(Boss.SignalName.HealthChanged, Health, MaxHealth);
+		EmitSignal(SignalName.HealthRefilled, MaxHealth);
+		GD.Print($"{BossName}: Leben aufgefüllt auf {MaxHealth} HP");
+	}
+
 	private void EndTransition()
 	{
+		if (_refilling) FinishRefill(); // falls die Pause kürzer als das Auffüllen ist
 		ApplyPhase(CurrentPhase - 1);
 		IsTransitioning = false;
 		SummonNow(TransitionMinionScene, _entryMinionCount);

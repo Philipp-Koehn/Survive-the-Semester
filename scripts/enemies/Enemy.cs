@@ -14,6 +14,8 @@ public partial class Enemy : CharacterBody2D
 	[Signal] public delegate void DiedEventHandler(Enemy enemy);
 	// Sturmangriff beginnt (Aufladen startet), z. B. für einen Sound (Tim). Lösen Hausaufgabenstapel und Bosse aus.
 	[Signal] public delegate void DashStartedEventHandler(Enemy enemy);
+	// Schuss bzw. Salve abgefeuert (Müdigkeit, Bosse), z. B. für einen Sound (Tim)
+	[Signal] public delegate void ShotEventHandler(Enemy enemy);
 
 	// Kollisionsebenen: Ebene 1 = Spieler, Hindernisse, Wände, Türen. Ebene 3 = Gegner.
 	public const uint WorldLayer = 1;
