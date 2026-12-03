@@ -1,0 +1,17 @@
+Reviewed-Content-Hash: scripts/Player/Weapons/Weapon.cs 5fbc2a5aeee3e2e4e4e0ad27a6326d27c5cb27b6
+Reviewed-Content-Hash: scripts/Player/Weapons/HolePunchWeapon.cs 2eff77e7d018054730de587c3d3f18d55277e599
+Reviewed-Content-Hash: scripts/Player/Weapons/BurnEffect.cs 563111e3c78b22931c1e8a1e738d71f2e0b98008
+Reviewed-Content-Hash: scripts/Player/Weapons/ConfettiBurst.cs 25ef2b18f1a673b7c0145bb5dd3b8f49bf4ed5e8
+Reviewed-Content-Hash: scripts/Player/Weapons/EraserWeapon.cs beb6a3c382278e15a6741b07ed2db67024f6a55e
+Reviewed-Content-Hash: scripts/Player/Weapons/EraserProjectile.cs a2c4fda43f51339d6216cd5eac495c2c932936a2
+Reviewed-Content-Hash: scripts/Player/Weapons/CoffeeWeapon.cs 617194a1293d841a1f3cfee0c5f1dc51c4850abf
+Reviewed-Content-Hash: scripts/Player/PlayerStats.cs 0afba4873ba7106cb34f3d998e19da45d438e213
+Reviewed-Content-Hash: scripts/Player/PlayerController.cs ddf23a8a272ff4b29e591f623be2f634c652be46
+Reviewed-Content-Hash: scripts/Player/DebugShop.cs 4f7ec21e75d8b4c82f1fdbbecb58ef16f26cfe10
+Reviewed-Content-Hash: scenes/Player/Weapons/HolePunch.tscn af759ca5d19e74be85516dd1286977c5a8c50df4
+Reviewed-Content-Hash: scenes/Player/Weapons/Eraser.tscn 4dfc3db6e8867362a0e2a52b6ababb677b24f58b
+Reviewed-Content-Hash: scenes/Player/Weapons/Coffee.tscn bd2ae17914aab485ce701a0c34b2d200d39f641a
+Reviewed-Content-Hash: scenes/Player/PlayerController.tscn dec9d32d15180f07481664ca2c5d552b34f32771
+Reviewed-Content-Hash: data/Player/PassiveUpgrades.tres 2020643eaafc65da07761ee1b8066544dab80085
+Reviewed-Content-Hash: scenes/ui/shop.tscn 1e6d0361acb35aafef36301253b7a161962f2192
+Reviewed-Content-Hash: design/balance-waffen.md 3cbcc54c3394691728703870f222f61719dee9b4

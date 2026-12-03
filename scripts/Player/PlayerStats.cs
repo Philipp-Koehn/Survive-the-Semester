@@ -48,11 +48,64 @@ public partial class PlayerStats : Node
     /// <summary>True once health has reached 0.</summary>
     public bool IsDead => Health <= 0;
 
+    /// <summary>Seconds left of the temporary buff (story 018, coffee), 0 without one. Time paused does not count.</summary>
+    public double BuffTimeLeft { get; private set; }
+
+    /// <summary>True while a temporary buff runs.</summary>
+    public bool IsBuffActive => BuffTimeLeft > 0;
+
+    /// <summary>Factor on attack cooldowns that begin now. 1.0 without a buff.</summary>
+    public float BuffCooldownFactor => IsBuffActive ? _buffCooldownFactor : 1.0f;
+
+    /// <summary>Factor on the movement speed. 1.0 without a buff.</summary>
+    public float BuffMoveSpeedFactor => IsBuffActive ? _buffMoveSpeedFactor : 1.0f;
+
+    /// <summary>True while a buff protects against slows.</summary>
+    public bool IsSlowImmune => IsBuffActive && _buffSlowImmune;
+
+    private float _buffDamageFactor = 1.0f;
+    private float _buffCooldownFactor = 1.0f;
+    private float _buffMoveSpeedFactor = 1.0f;
+    private bool _buffSlowImmune;
+
     /// <inheritdoc/>
     public override void _Ready()
     {
         Health = MaxHealth;
         Shield = MaxShield;
+    }
+
+    /// <inheritdoc/>
+    public override void _PhysicsProcess(double delta)
+    {
+        // Pausable, so the buff stands still during the level-up choice.
+        if (BuffTimeLeft > 0)
+        {
+            BuffTimeLeft = Mathf.Max(0.0, BuffTimeLeft - delta);
+        }
+    }
+
+    /// <summary>
+    /// Starts a temporary buff. It never stacks: a new call replaces the running buff. The permanent values
+    /// (<see cref="DamageMultiplier"/> and so on) stay unchanged. Ignored for a dead player.
+    /// </summary>
+    /// <param name="duration">Seconds.</param>
+    /// <param name="damageFactor">Factor on the damage of every hit rolled during the buff.</param>
+    /// <param name="cooldownFactor">Factor on attack cooldowns that begin during the buff.</param>
+    /// <param name="moveSpeedFactor">Factor on the movement speed.</param>
+    /// <param name="slowImmune">True: the player cannot be slowed while the buff runs.</param>
+    public void ApplyBuff(double duration, float damageFactor, float cooldownFactor, float moveSpeedFactor, bool slowImmune)
+    {
+        if (duration <= 0 || IsDead)
+        {
+            return;
+        }
+
+        BuffTimeLeft = duration;
+        _buffDamageFactor = damageFactor;
+        _buffCooldownFactor = cooldownFactor;
+        _buffMoveSpeedFactor = moveSpeedFactor;
+        _buffSlowImmune = slowImmune;
     }
 
     /// <summary>
@@ -127,7 +180,10 @@ public partial class PlayerStats : Node
         EmitSignal(SignalName.VitalsChanged);
     }
 
-    /// <summary>Returns the damage of one hit for <paramref name="baseDamage"/>, with the damage multiplier and a random crit.</summary>
+    /// <summary>
+    /// Returns the damage of one hit for <paramref name="baseDamage"/>, with the damage multiplier,
+    /// a running buff and a random crit.
+    /// </summary>
     /// <param name="baseDamage">Damage of the weapon.</param>
     public int RollDamage(int baseDamage)
     {
@@ -141,7 +197,7 @@ public partial class PlayerStats : Node
     /// <param name="critRoll">A random value from 0 to 1.</param>
     public int ResolveDamage(int baseDamage, float critRoll)
     {
-        float damage = baseDamage * DamageMultiplier;
+        float damage = baseDamage * DamageMultiplier * (IsBuffActive ? _buffDamageFactor : 1.0f);
         if (critRoll < CritChance)
         {
             damage *= CritMultiplier;

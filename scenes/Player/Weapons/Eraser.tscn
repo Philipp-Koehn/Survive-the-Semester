@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/Player/Weapons/EraserWeapon.cs" id="1_weapon"]
+
+[node name="Eraser" type="Node2D"]
+script = ExtResource("1_weapon")
+WeaponName = "Radiergummi"
+Damage = 6
+DamagePerLevel = 2
+Cooldown = 1.8
+Range = 400.0
+UltimateDamageMultiplier = 1.0
+FlightSpeed = 450.0
+SearchRadius = 200.0
+Lifetime = 2.5
+HitRadius = 16.0
+MaxHits = 4
+SplitCount = 3
+SplitHits = 3
+SplitSpreadDegrees = 40.0
+ObstacleLayers = 1

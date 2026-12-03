@@ -1,0 +1,86 @@
+using Godot;
+
+/// <summary>
+/// Story 018: Platzhalter-Anzeige einer Locher-Salve. Der Kegel leuchtet kurz auf und bunte Schnipsel
+/// fliegen nach außen. Macht selbst nichts, den Schaden hat die Waffe schon ausgeteilt. Als Kind der
+/// Waffe steht sie in der Level-Up-Pause still.
+/// </summary>
+public partial class ConfettiBurst : Node2D
+{
+    // Über Gegnern, damit die Schnipsel zu sehen sind.
+    private const int ConfettiZ = 5;
+    private const int ArcSteps = 12;
+    private const float PieceSize = 7.0f;
+
+    private static readonly Color[] PieceColors =
+    {
+        new(1.0f, 0.3f, 0.5f), new(0.3f, 0.9f, 0.4f), new(1.0f, 0.85f, 0.2f), new(0.4f, 0.7f, 1.0f), Colors.White,
+    };
+
+    /// <summary>Richtung der Kegelmitte (Länge 1).</summary>
+    public Vector2 Direction { get; init; }
+
+    /// <summary>Länge des Kegels in Pixeln.</summary>
+    public float Radius { get; init; }
+
+    /// <summary>Halber Öffnungswinkel im Bogenmaß.</summary>
+    public float HalfAngle { get; init; }
+
+    /// <summary>So viele Sekunden bleibt die Anzeige.</summary>
+    public double Duration { get; init; }
+
+    /// <summary>Anzahl der Schnipsel.</summary>
+    public int PieceCount { get; init; }
+
+    // Ziel jedes Schnipsels, relativ zur Salve.
+    private Vector2[] _targets;
+    private double _elapsed;
+
+    /// <inheritdoc/>
+    public override void _Ready()
+    {
+        ZIndex = ConfettiZ;
+        _targets = new Vector2[Mathf.Max(0, PieceCount)];
+        for (int i = 0; i < _targets.Length; i++)
+        {
+            float angle = (float)GD.RandRange(-HalfAngle, HalfAngle);
+            _targets[i] = Direction.Rotated(angle) * (Radius * (float)GD.RandRange(0.35, 1.0));
+        }
+    }
+
+    /// <inheritdoc/>
+    public override void _PhysicsProcess(double delta)
+    {
+        _elapsed += delta;
+        if (_elapsed >= Duration)
+        {
+            QueueFree();
+            return;
+        }
+
+        QueueRedraw();
+    }
+
+    /// <inheritdoc/>
+    public override void _Draw()
+    {
+        float progress = (float)(_elapsed / Duration);
+
+        var cone = new Vector2[ArcSteps + 2];
+        for (int i = 0; i <= ArcSteps; i++)
+        {
+            float angle = Mathf.Lerp(-HalfAngle, HalfAngle, (float)i / ArcSteps);
+            cone[i + 1] = Direction.Rotated(angle) * Radius;
+        }
+
+        DrawColoredPolygon(cone, new Color(1.0f, 1.0f, 1.0f, 0.22f * (1.0f - progress)));
+
+        // Schnell raus, dann langsamer.
+        float travel = 1.0f - (1.0f - progress) * (1.0f - progress);
+        for (int i = 0; i < _targets.Length; i++)
+        {
+            var size = new Vector2(PieceSize, PieceSize);
+            DrawRect(new Rect2(_targets[i] * travel - size / 2.0f, size), PieceColors[i % PieceColors.Length]);
+        }
+    }
+}

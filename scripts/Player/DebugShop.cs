@@ -3,7 +3,7 @@ using Godot;
 /// <summary>
 /// Debug-only stand-in for the shop until the shop UI exists (story 008).
 /// Key 8 buys the next passive upgrade (health, damage, crit in turn), key 0 unlocks and selects the next starter weapon
-/// (calculator, laptop, pen, then again from the start; the pen is always free).
+/// (calculator, laptop, eraser, hole punch, pen, then again from the start; the pen is always free).
 /// Bought upgrades and the chosen weapon apply at the start of the next run.
 /// Every action prints its result to the console.
 /// </summary>

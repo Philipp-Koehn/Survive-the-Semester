@@ -13,7 +13,7 @@ Der Charakter trägt höchstens **3 von 6 Waffen**. Nur die aktive Waffe wirkt, 
 | Stift | Mitschreiben | Boss-Töter | Einzeltreffer auf den nächsten Gegner |
 | Taschenrechner | Rechnen in der Klausur | Schwarm um den Spieler | Puls rundum |
 | Laptop | Programmieren, alles stürzt ab | Support: Gegner festhalten | friert ein Ziel und die Gegner daneben ein |
-| Locher | Unterlagen abheften | Nahbereich-Notfall | Konfetti-Kegel |
+| Locher | Unterlagen abheften | Schrotflinte: hoher Schaden ganz nah | Konfetti-Kegel |
 | Radiergummi | Fehler wegradieren | ferne und verstreute Ziele | springt zwischen Gegnern |
 | Kaffeebecher | Lernnacht | Support: Selbst-Buff | wird getrunken, kein Schaden |
 
@@ -21,10 +21,10 @@ Der Charakter trägt höchstens **3 von 6 Waffen**. Nur die aktive Waffe wirkt, 
 
 | Situation | Beste Wahl | Warum keine andere |
 |---|---|---|
-| Einzelner Boss | Stift | höchster Schaden auf ein Ziel ab Level 2 |
+| Einzelner Boss | Stift | höchster Schaden auf ein Ziel aus sicherer Entfernung; nur der Locher direkt am Boss macht mehr |
 | Schwarm rund um den Spieler | Taschenrechner | trifft alle Seiten gleichzeitig |
 | Verfolger, Sturmangriff, eingekreist | Laptop | einzige Waffe, die Gegner festhält |
-| Dichter Pulk direkt vor dem Spieler | Locher | mehr Schaden je Gegner als der Taschenrechner, tötet Standardgegner mit einem Schuss |
+| Dichter Pulk direkt vor dem Spieler | Locher | viel mehr Schaden je Gegner als der Taschenrechner, tötet Standardgegner ganz nah mit einem Schuss |
 | Fliehender Trittbrettfahrer, schießende Müdigkeit, verstreute Gegner | Radiergummi | größte Reichweite, erreicht mehrere Ziele nacheinander |
 | Kurz vor Boss oder Welle | Kaffeebecher | verstärkt die beiden anderen Waffen und füllt den Schild auf |
 
@@ -83,13 +83,19 @@ DPS = Schaden pro Sekunde je getroffenem Gegner, ohne Krit, Schadens-Multiplikat
 ### 3.4 Locher
 
 - Konfetti-Kegel von 60° in Richtung des nächsten Gegners. Jeder Gegner im Kegel wird einmal getroffen.
-- **Ultimate „Doppellochung“**: zwei Salven kurz nacheinander (0,25 s Abstand). Schadensfaktor **1,25** statt 2.
+- **Wirkt wie eine Schrotflinte** (am 03.12.2026 geändert): Voller Schaden bis 45 px zum Rand des Gegners
+  (Berührung = 28 px), danach gleichmäßig weniger, an der Reichweitengrenze noch **30 %**.
+- Reichweite und Entfernung zählen bis zum **Rand** des Gegners, nicht bis zur Mitte. Sonst wären große Bosse nie erreichbar.
+- **Ultimate „Doppellochung“**: zwei Salven kurz nacheinander (0,25 s Abstand). Schadensfaktor **1,0** statt 2.
+  Getroffene Gegner **brennen**: 5 Schaden alle 0,5 s, 3 s lang. Der Brand stapelt nicht, ein neuer Treffer erneuert die Dauer.
 
-| Schaden | Cooldown | Reichweite | L1 | L2 | L3 | L4 | Ultimate (beide Salven) |
-|---|---|---|---|---|---|---|---|
-| 14 (+5) | 2,4 s | 110 px | 5,8 | 8,1 | 10,4 | 12,9 | 32,0 |
+| Schaden | Cooldown | Reichweite | Entfernung | L1 | L2 | L3 | L4 | Ultimate (beide Salven) |
+|---|---|---|---|---|---|---|---|---|
+| 26 (+10) | 2,4 s | 110 px | ganz nah | 10,8 | 15,3 | 20,0 | 24,9 | 49,8 + 10 Brand = 59,8 |
+| | | Ultimate 165 px | am Rand | 3,3 | 4,7 | 6,1 | 7,6 | 15,1 + 10 Brand = 25,1 |
 
-Auf Level 1 liegt der Locher gegen ein einzelnes Ziel knapp über dem Stift (5,8 gegen 5,0), aber nur auf 110 px.
+Ganz nah liegt der Locher auf jeder Stufe über dem Stift (5,0 / 10,3 / 15,8 / 21,6 / 43,2), am Rand klar darunter.
+Dafür muss man direkt an den Gegner heran und riskiert Kontaktschaden.
 
 ### 3.5 Radiergummi
 
@@ -156,6 +162,7 @@ Gegner, Icon für den Kaffee-Buff.
 - Der Laptop nutzt das vorhandene `Enemy.SetSpeedModifier` / `ClearSpeedModifier`. An seinem Code ändert sich nichts.
 - Der Stift wird gegen Bosse deutlich stärker (Ultimate 43 statt 24 DPS). Die Werte des Professors beruhen auf
   24 bis 32 DPS je Waffe (`docs/gegner-ki.md`, Abschnitt 45).
+- Der Locher macht direkt am Gegner noch mehr: 25 DPS auf Level 4, rund 60 DPS mit Ultimate.
 
 ## 7. Hinweise für die Umsetzung
 

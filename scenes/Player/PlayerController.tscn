@@ -11,6 +11,9 @@
 [ext_resource type="Script" path="res://scripts/Player/RunManager.cs" id="9_run"]
 [ext_resource type="Script" path="res://scripts/Player/ExperienceSystem.cs" id="10_xp"]
 [ext_resource type="Script" path="res://scripts/Player/DebugShop.cs" id="11_debugshop"]
+[ext_resource type="PackedScene" path="res://scenes/Player/Weapons/HolePunch.tscn" id="12_punch"]
+[ext_resource type="PackedScene" path="res://scenes/Player/Weapons/Eraser.tscn" id="13_eraser"]
+[ext_resource type="PackedScene" path="res://scenes/Player/Weapons/Coffee.tscn" id="14_coffee"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_body"]
 radius = 28.0
@@ -43,7 +46,7 @@ script = ExtResource("4_inventory")
 
 [node name="UpgradeManager" type="Node" parent="."]
 script = ExtResource("5_upgrades")
-WeaponPool = [ExtResource("3_pen"), ExtResource("6_calc"), ExtResource("7_laptop")]
+WeaponPool = [ExtResource("3_pen"), ExtResource("6_calc"), ExtResource("7_laptop"), ExtResource("12_punch"), ExtResource("13_eraser"), ExtResource("14_coffee")]
 
 [node name="ExperienceSystem" type="Node" parent="."]
 script = ExtResource("10_xp")

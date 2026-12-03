@@ -2,7 +2,8 @@ using Godot;
 
 /// <summary>
 /// Top-down player body. Moves in 8 directions from the move_* input actions at a constant speed,
-/// reduced while a slow is active (<see cref="ApplySlow"/>).
+/// reduced while a slow is active (<see cref="ApplySlow"/>). A buff (<see cref="PlayerStats.ApplyBuff"/>)
+/// can raise the speed and block slows.
 /// Diagonal input is normalized, and the body stops the same frame no key is held.
 /// </summary>
 /// <example>
@@ -38,6 +39,7 @@ public partial class PlayerController : CharacterBody2D
     /// <summary>
     /// Slows the player for a while (the tiredness enemy). Slows do not stack: the strongest factor wins
     /// and the duration starts again. <see cref="MoveSpeed"/> stays unchanged.
+    /// While <see cref="PlayerStats.IsSlowImmune"/> is true, slows have no effect and are dropped.
     /// </summary>
     /// <param name="factor">Share of the normal speed, 0.5 means half as fast.</param>
     /// <param name="duration">Seconds. Time paused does not count.</param>
@@ -56,6 +58,12 @@ public partial class PlayerController : CharacterBody2D
     /// <inheritdoc/>
     public override void _PhysicsProcess(double delta)
     {
+        // Immunity (coffee ultimate) also ends a slow that was already running.
+        if (Stats.IsSlowImmune)
+        {
+            _slowLeft = 0;
+        }
+
         float speedFactor = 1f;
         if (_slowLeft > 0)
         {
@@ -65,7 +73,7 @@ public partial class PlayerController : CharacterBody2D
 
         // GetVector returns a vector of length <= 1, so diagonals are not faster.
         Vector2 direction = Input.GetVector("move_left", "move_right", "move_up", "move_down");
-        Velocity = direction * MoveSpeed * speedFactor;
+        Velocity = direction * MoveSpeed * speedFactor * Stats.BuffMoveSpeedFactor;
         MoveAndSlide();
     }
 }

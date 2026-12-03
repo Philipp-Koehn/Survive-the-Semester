@@ -1,0 +1,20 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/Player/Weapons/CoffeeWeapon.cs" id="1_weapon"]
+
+[node name="Coffee" type="Node2D"]
+script = ExtResource("1_weapon")
+WeaponName = "Kaffeebecher"
+Damage = 0
+DamagePerLevel = 0
+Cooldown = 20.0
+CooldownReductionPerLevel = 1.0
+Range = 0.0
+BuffDuration = 5.0
+BuffDurationPerLevel = 0.5
+UltimateBuffDuration = 8.0
+BuffDamageMultiplier = 1.25
+BuffCooldownMultiplier = 0.8
+ShieldRestore = 8
+ShieldRestorePerLevel = 2
+UltimateMoveSpeedMultiplier = 1.3

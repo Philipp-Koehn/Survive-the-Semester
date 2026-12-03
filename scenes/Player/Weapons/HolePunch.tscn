@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/Player/Weapons/HolePunchWeapon.cs" id="1_weapon"]
+
+[node name="HolePunch" type="Node2D"]
+script = ExtResource("1_weapon")
+WeaponName = "Locher"
+Damage = 26
+DamagePerLevel = 10
+Cooldown = 2.4
+Range = 110.0
+UltimateDamageMultiplier = 1.0
+ConeAngleDegrees = 60.0
+FullDamageDistance = 45.0
+MinDamageFactor = 0.3
+BurnDamage = 5
+BurnInterval = 0.5
+BurnDuration = 3.0
+SecondSalvoDelay = 0.25
+ConfettiDuration = 0.3
+ConfettiCount = 28

@@ -117,7 +117,26 @@ public abstract partial class Weapon : Node2D
 
         if (TryFire())
         {
-            _cooldownLeft = Cooldown;
+            // Der Buff zählt nur für Cooldowns, die während des Buffs beginnen.
+            float factor = UsesAttackCooldownBuff ? Stats?.BuffCooldownFactor ?? 1.0f : 1.0f;
+            _cooldownLeft = Cooldown * factor;
+        }
+    }
+
+    /// <summary>False, wenn der Cooldown dieser Waffe kein Angriffs-Cooldown ist und Buffs ihn nicht verkürzen.</summary>
+    protected virtual bool UsesAttackCooldownBuff => true;
+
+    /// <summary>Die Werte des Spielers, oder null ohne Spieler.</summary>
+    protected PlayerStats Stats
+    {
+        get
+        {
+            if (_stats == null || !IsInstanceValid(_stats))
+            {
+                _stats = (GetTree().GetFirstNodeInGroup("player") as PlayerController)?.Stats;
+            }
+
+            return _stats;
         }
     }
 
@@ -172,12 +191,7 @@ public abstract partial class Weapon : Node2D
     /// </summary>
     protected int RollHitDamage()
     {
-        if (_stats == null || !IsInstanceValid(_stats))
-        {
-            _stats = (GetTree().GetFirstNodeInGroup("player") as PlayerController)?.Stats;
-        }
-
-        return _stats?.RollDamage(Damage) ?? Damage;
+        return Stats?.RollDamage(Damage) ?? Damage;
     }
 
     // Damages every enemy whose position passes isHit, each one once.

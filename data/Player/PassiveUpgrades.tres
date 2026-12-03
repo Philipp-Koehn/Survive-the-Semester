@@ -4,8 +4,10 @@
 [ext_resource type="PackedScene" path="res://scenes/Player/Weapons/Pen.tscn" id="2_pen"]
 [ext_resource type="PackedScene" path="res://scenes/Player/Weapons/Calculator.tscn" id="3_calc"]
 [ext_resource type="PackedScene" path="res://scenes/Player/Weapons/Laptop.tscn" id="4_laptop"]
+[ext_resource type="PackedScene" path="res://scenes/Player/Weapons/Eraser.tscn" id="5_eraser"]
+[ext_resource type="PackedScene" path="res://scenes/Player/Weapons/HolePunch.tscn" id="6_punch"]
 
 [resource]
 script = ExtResource("1_pu")
-StarterWeapons = Array[PackedScene]([ExtResource("2_pen"), ExtResource("3_calc"), ExtResource("4_laptop")])
-StarterWeaponPrices = PackedInt32Array(0, 150, 300)
+StarterWeapons = Array[PackedScene]([ExtResource("2_pen"), ExtResource("3_calc"), ExtResource("4_laptop"), ExtResource("5_eraser"), ExtResource("6_punch")])
+StarterWeaponPrices = PackedInt32Array(0, 150, 300, 450, 600)

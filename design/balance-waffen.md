@@ -1,13 +1,15 @@
 # Balance: Waffen, Spielerwerte und Fortschritt
 
-Story 009 · Stand 2026-11-16, Waffen Stand 2026-12-03 (Story 017) · Werte aus den Szenen und Skripten gerechnet, nicht geschätzt.
-Quellen: `Weapon.cs` mit `PenWeapon.cs`, `CalculatorWeapon.cs`, `LaptopWeapon.cs`, `PlayerStats.cs`, `Pen/Calculator/Laptop.tscn`, `ExperienceSystem.cs`,
+Story 009 · Stand 2026-11-16, Waffen Stand 2026-12-03 (Story 018, alle 6 Waffen) · Werte aus den Szenen und Skripten gerechnet, nicht geschätzt.
+Quellen: `Weapon.cs` mit `PenWeapon.cs`, `CalculatorWeapon.cs`, `LaptopWeapon.cs`, `HolePunchWeapon.cs`, `EraserWeapon.cs`, `EraserProjectile.cs`, `CoffeeWeapon.cs`, `PlayerStats.cs`,
+`Pen/Calculator/Laptop/HolePunch/Eraser/Coffee.tscn`, `ExperienceSystem.cs`,
 `PassiveUpgrades.tres`, `RunManager.cs`, Gegner nur gelesen (`scenes/enemies/*.tscn`, `WaveManager.cs`).
 
 ## 1. Waffen-DPS (Level 1 bis 4 und Ultimate)
 
 Formel: Schaden = Basis + `DamagePerLevel` × (L − 1). Abklingzeit = max(0,15; Basis − 0,05 × (L − 1)).
 Ultimate (nur auf Level 4): Schaden × 2, Reichweite × 1,5. DPS = Schaden / Abklingzeit.
+Ausnahmen beim Schadensfaktor der Ultimate: Locher × 1,0 (dafür zwei Salven und Brand), Radiergummi × 1,0 (dafür Teilung).
 Krit (10 % × Faktor 2) erhöht den Erwartungswert um ×1,10, Schadens-Multiplikator 1,0.
 
 | Waffe | L1 | L2 | L3 | L4 | Ultimate |
@@ -15,8 +17,13 @@ Krit (10 % × Faktor 2) erhöht den Erwartungswert um ×1,10, Schadens-Multiplik
 | Stift (10, +10 pro Level, 2,0 s) | 10 / 2,00 = 5,00 | 20 / 1,95 = 10,26 | 30 / 1,90 = 15,79 | 40 / 1,85 = 21,62 | 80 / 1,85 = 43,24 |
 | Taschenrechner (5, +2, 1,2 s), pro Gegner im Radius 120 px | 5 / 1,20 = 4,17 | 7 / 1,15 = 6,09 | 9 / 1,10 = 8,18 | 11 / 1,05 = 10,48 | 22 / 1,05 = 20,95 |
 | Laptop (5, +2, 2,5 s), nur das Ziel, 350 px | 5 / 2,50 = 2,00 | 7 / 2,45 = 2,86 | 9 / 2,40 = 3,75 | 11 / 2,35 = 4,68 | 22 / 2,35 = 9,36 |
+| Locher ganz nah (26, +10, 2,4 s), pro Gegner im Kegel 60° | 26 / 2,40 = 10,83 | 36 / 2,35 = 15,32 | 46 / 2,30 = 20,00 | 56 / 2,25 = 24,89 | 2 × 56 / 2,25 = 49,78, mit Brand 59,78 |
+| Locher am Rand der Reichweite (30 %) | 8 / 2,40 = 3,33 | 11 / 2,35 = 4,68 | 14 / 2,30 = 6,09 | 17 / 2,25 = 7,56 | 2 × 17 / 2,25 = 15,11, mit Brand 25,11 |
+| Radiergummi (6, +2, 1,8 s), pro getroffenem Gegner, 400 px | 6 / 1,80 = 3,33 | 8 / 1,75 = 4,57 | 10 / 1,70 = 5,88 | 12 / 1,65 = 7,27 | 12 / 1,65 = 7,27 |
+| Radiergummi, gesamt bei vollen Treffern (4, Ultimate 10) | 13,33 | 18,29 | 23,53 | 29,09 | 72,73 |
+| Kaffeebecher | kein Schaden | kein Schaden | kein Schaden | kein Schaden | kein Schaden |
 
-- Rollen: Der Stift ist der Boss-Töter, ab Level 2 die stärkste Waffe gegen ein einzelnes Ziel. Er tötet einen Standardgegner (10 HP) mit einem Treffer, einen Hausaufgaben-Stapel (40 HP) mit 4 (L2 und L3 mit 2, L4 mit 1), jeweils ohne die Wochen-Skalierung der Gegner. Er schafft aber nur etwa 0,5 Kills pro Sekunde und liegt damit schon ab Woche 1 unter der Spawnrate (0,67 pro Sekunde). Stehenbleiben reicht also nicht, Flächenschaden wird früh gebraucht.
+- Rollen: Der Stift ist der Boss-Töter, aus der Entfernung ab Level 2 die stärkste Waffe gegen ein einzelnes Ziel (direkt am Gegner ist der Locher stärker). Er tötet einen Standardgegner (10 HP) mit einem Treffer, einen Hausaufgaben-Stapel (40 HP) mit 4 (L2 und L3 mit 2, L4 mit 1), jeweils ohne die Wochen-Skalierung der Gegner. Er schafft aber nur etwa 0,5 Kills pro Sekunde und liegt damit schon ab Woche 1 unter der Spawnrate (0,67 pro Sekunde). Stehenbleiben reicht also nicht, Flächenschaden wird früh gebraucht.
 - Der Taschenrechner ist die Waffe gegen Schwärme: Standardgegner nach 2 Pulsen, Deadline nach 1 Puls. Er schlägt den Stift schon ab 2 Gegnern im Radius, auf jeder Stufe.
 - Der Laptop ist die Support-Waffe: bewusst wenig Schaden, dafür hält er Gegner fest. Das gilt auch, wenn er die Startwaffe ist. Auf L1 braucht er 2 Treffer für einen Standardgegner, der zweite folgt nach 2,5 s.
 
@@ -48,6 +55,29 @@ Quellen: `LaptopWeapon.cs`, `FreezeEffect.cs`, `NetworkCrashVisual.cs`, `Laptop.
 
 **Sichtbar (Platzhalter bis zur Grafik):** blaue Linie zum Ziel, blaue Scheibe auf eingefrorenen Gegnern, unterbrochener blauer Ring auf gebremsten Bossen, dazu der Kreis des Sprungs und Linien zu den mitgerissenen Gegnern für `NetworkCrashVisualDuration` = 0,35 s.
 
+### Locher, Radiergummi, Kaffeebecher (Story 018, Stand 2026-12-03)
+
+Startwerte aus `waffen-konzept.md`, noch nicht erprobt.
+
+**Locher (Schrotflinte, geändert am 03.12.2026).** Konfetti-Kegel von `ConeAngleDegrees` = 60° in Richtung des nächsten Gegners. Jeder Gegner, dessen Mittelpunkt im Kegel liegt, wird einmal getroffen, ein Schadenswurf pro Salve. Alle Entfernungen zählen vom Spieler bis zum Gegnerrand (Mittelpunktabstand minus Körperradius). Reichweite 110 px, Ultimate 165 px. Voller Schaden bis `FullDamageDistance` = 45 px (Berührung = 28 px), dann linear bis `MinDamageFactor` = 0,3 an der Reichweitengrenze. Ultimate „Doppellochung“: zweite Salve nach `SecondSalvoDelay` = 0,25 s in dieselbe Richtung, mit eigenem Schadenswurf. Sie entfällt, wenn bis dahin eine andere Waffe gewählt ist. Die Ultimate-Werte gelten, wenn beide Salven treffen.
+
+**Brand (nur Ultimate).** `BurnDamage` = 5 alle `BurnInterval` = 0,5 s, `BurnDuration` = 3 s (6 Ticks), Quellen `BurnEffect.cs`, `HolePunchWeapon.cs`. Der Brandschaden wird je Salve mit Schadens-Multiplikator, Buff und Krit gewürfelt. Er fällt nicht mit der Entfernung ab und stapelt nicht. Solange der Abstand zwischen zwei Treffern unter 3 s liegt, brennt das Ziel dauerhaft (10 DPS).
+
+**Radiergummi.** Zuerst der am weitesten entfernte Gegner in Reichweite (400 px, Ultimate 600 px), dann der nächste im Umkreis `SearchRadius` = 200 px. `FlightSpeed` 450 px/s, `Lifetime` 2,5 s, `HitRadius` 16 px, höchstens `MaxHits` = 4 Treffer, jeder Gegner einmal pro Wurf, ein Schadenswurf pro Wurf. Ohne nächstes Ziel fliegt es geradeaus, prallt von Wänden und Hindernissen ab und sucht weiter. Ultimate „Krümel-Teilung“: beim ersten Treffer `SplitCount` = 3 Teilstücke (`SplitSpreadDegrees` = 40°), je `SplitHits` = 3 Treffer, mit neuer Lebensdauer. Höchstens 10 Treffer pro Wurf.
+
+**Kaffeebecher.** Wird getrunken, wenn er gewählt und bereit ist. Schaden × `BuffDamageMultiplier` 1,25, Angriffs-Cooldown × `BuffCooldownMultiplier` 0,8 (nur für Cooldowns, die im Buff beginnen), Ultimate zusätzlich Lauftempo × 1,3 und keine Verlangsamung. Der eigene Cooldown wird nicht verkürzt.
+
+| | L1 | L2 | L3 | L4 | Ultimate |
+|---|---|---|---|---|---|
+| Buff-Dauer | 5 s | 5,5 s | 6 s | 6,5 s | 8 s |
+| Cooldown | 20 s | 19 s | 18 s | 17 s | 17 s |
+| Schild zurück (von 25) | 8 | 10 | 12 | 14 | 14 |
+| Ø mehr Schaden, immer sofort getrunken | 14,1 % | 16,3 % | 18,8 % | 21,5 % | 26,5 % |
+
+- Formel für die letzte Zeile: Dauer / Cooldown × (1,25 / 0,8 − 1).
+- **Rundung:** Treffer sind ganze Zahlen, bei ,5 wird zur geraden Zahl gerundet. Bei kleinen Werten weicht der echte Faktor deshalb von 1,25 ab, ohne Krit und passive Upgrades zum Beispiel Stift 10 → 12 (+20 %), Radiergummi 6 → 8 (+33 %), Taschenrechner 5 → 6 (+20 %), Locher 26 → 32 (+23 %). Die letzte Zeile ist der Rechenwert ohne Rundung.
+- Mit Buff liegt der Cooldown des Taschenrechners auf Level 4 bei 0,84 s und damit unter der Felddauer des Nachleuchtens (1,0 s). Die Felder überlappen sich dann kurz (für Story 011 prüfen).
+
 ### Ultimate-Eigenschaften (Story 014, Stand 2026-12-02)
 
 Stift und Taschenrechner bekommen mit der Ultimate zusätzlich zu Schaden × 2 und Reichweite × 1,5 eine Spezialeigenschaft (der Laptop: siehe oben). Die Spalte „Ultimate“ in der Tabelle oben zeigt nur den direkten Treffer auf **einen** Gegner, die Eigenschaften kommen dazu. Die Werte unten sind ohne Krit und mit Schadens-Multiplikator 1,0. Quellen: `PenWeapon.cs`, `CalculatorWeapon.cs`, `AfterglowField.cs`, `Pen.tscn`, `Calculator.tscn`.
@@ -74,7 +104,7 @@ Ohne Krit: Puls 22, Tick 6 (aus 5,5). DPS pro Gegner = (22 + Ticks × 6) / 1,05.
 
 - Mit Krit (10 %: Puls 44, Tick 11, zusammen 66) ist der Erwartungswert bei beiden Ticks (0,9 × 34 + 0,1 × 66) / 1,05 = 35,43 statt 23,05 ohne Nachleuchten.
 - Mehrere Gegner: der Wert gilt pro Gegner, bei 3 Gegnern mit beiden Ticks 97,14 DPS, bei 5 Gegnern 161,90.
-- Die Abklingzeit (1,05 s) ist länger als die Felddauer (1,0 s), Felder überlappen sich deshalb nicht. Wird die Abklingzeit kürzer als die Dauer, addiert sich der Schaden mehrerer Felder.
+- Die Abklingzeit (1,05 s) ist länger als die Felddauer (1,0 s), Felder überlappen sich deshalb ohne Kaffee-Buff nicht. Wird die Abklingzeit kürzer als die Dauer, addiert sich der Schaden mehrerer Felder.
 
 **Folgen für die Rollen (für Story 011 prüfen):**
 
@@ -122,6 +152,8 @@ Credits am Run-Ende: Level × 5 + Woche × 10 + besiegte Bosse × 25. Ein Run bi
 
 - Taschenrechner 150: nach etwa 2 Runs.
 - Laptop 300: nach etwa 3–4 Runs. Als Startwaffe macht er seit Story 017 deutlich weniger Schaden (L1 2,0 statt 7,5 DPS).
+- Radiergummi 450: nach etwa 4 Runs. Locher 600: nach etwa 5–6 Runs.
+- Der Kaffeebecher ist keine Startwaffe, er kommt nur beim Level-Up.
 - Passive Upgrades unverändert (Basis 20/25/30, Wachstum 10/12/15, max. 10 Stufen): erste Käufe schon nach dem ersten Run.
 
 ## 5. Änderungen (alt → neu)
@@ -176,6 +208,15 @@ Story 017 (2026-12-03, Werte aus `waffen-konzept.md`, noch nicht erprobt):
 | `NetworkCrashRadius` | `Laptop.tscn` | neu: 250 px (zuerst 120, am 03.12.2026 vergrößert, damit mehr Gegner einfrieren) | Ultimate „Netzwerk-Absturz“. |
 | `NetworkCrashVisualDuration` | `Laptop.tscn` | neu: 0,35 s | Nur Anzeige. |
 
+Story 018 (2026-12-03, Werte aus `waffen-konzept.md`, noch nicht erprobt):
+
+| Wert | Datei | alt → neu | Begründung |
+|---|---|---|---|
+| Locher | `scenes/Player/Weapons/HolePunch.tscn` | neu: Schaden 26 (+10), Ultimate-Faktor 1,0, Abfall ab 45 px auf 30 %, Brand 5 je 0,5 s für 3 s | Erste Werte (14 +5, ohne Abfall) waren zu schwach. Jetzt Schrotflinte mit Brand-Ultimate. |
+| Radiergummi | `scenes/Player/Weapons/Eraser.tscn` | neu | Ferne und verstreute Ziele. |
+| Kaffeebecher | `scenes/Player/Weapons/Coffee.tscn` | neu | Selbst-Buff ohne Schaden. |
+| `StarterWeaponPrices` | `data/Player/PassiveUpgrades.tres` | 0/150/300 → 0/150/300/450/600 | Radiergummi und Locher als Startwaffen. |
+
 ## 6. Probelauf bis mindestens Woche 7
 
 Noch offen. Eintragen, sobald gespielt:
@@ -193,7 +234,6 @@ Bewertung: Der Stift fällt ab Woche 3 deutlich ab, das ist bewusst so. Er wird 
 
 - **Passive Upgrades beim Level-Up:** Neben Waffen-Upgrades und neuen Waffen kommen passive Upgrades in die Level-Up-Auswahl, zum Beispiel für Schaden oder Abklingzeit.
 - **Passive Waffen:** Waffen, die nicht selbst schießen, sondern andere Waffen verstärken. Sie sollen vor allem den Stift im späteren Run wieder stark machen.
-- **Neue Waffen:** Locher, Radiergummi, Kaffeebecher (Story 018, `waffen-konzept.md`).
 
 Wenn diese Upgrades da sind, wird die Balance aus diesem Dokument erneut geprüft, besonders Stift-DPS ab Woche 3.
 
