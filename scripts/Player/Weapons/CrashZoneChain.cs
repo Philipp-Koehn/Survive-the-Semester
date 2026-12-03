@@ -25,8 +25,7 @@ public partial class CrashZoneChain : Node2D
     // Nur Aussehen.
     private const float FillAlpha = 0.18f;
     private const float OutlineWidth = 3.0f;
-    private const float LinkWidth = 5.0f;
-    private const float LinkNodeRadius = 7.0f;
+    private const float LinkDigitSpacing = 16.0f;
 
     // Einmal angelegt, damit nicht jeder Frame neue StringNames erzeugt.
     private static readonly StringName EnemyGroup = "enemies";
@@ -81,6 +80,12 @@ public partial class CrashZoneChain : Node2D
     public override void _PhysicsProcess(double delta)
     {
         _elapsed += delta;
+        // Die Zahlen der Verbindungen wechseln.
+        if (Centers.Count > 1)
+        {
+            QueueRedraw();
+        }
+
         if (_elapsed >= Duration)
         {
             // Die Bremsen löst _ExitTree.
@@ -113,11 +118,16 @@ public partial class CrashZoneChain : Node2D
             DrawArc(local, Radius, 0.0f, Mathf.Tau, 64, CrashColor, OutlineWidth);
         }
 
-        // Die Sprünge als Verbindung von Mitte zu Mitte, über den Flächen.
+        // Die Sprünge als Kette aus Zahlen von Mitte zu Mitte, über den Flächen.
         for (int i = 1; i < Centers.Count; i++)
         {
-            DrawLine(Centers[i - 1] - Position, Centers[i] - Position, CrashColor, LinkWidth);
-            DrawCircle(Centers[i] - Position, LinkNodeRadius, CrashColor);
+            Vector2 from = Centers[i - 1] - Position;
+            Vector2 to = Centers[i] - Position;
+            int count = Mathf.Max(1, (int)(from.DistanceTo(to) / LinkDigitSpacing));
+            for (int d = 0; d <= count; d++)
+            {
+                DigitProjectile.DrawDigit(this, from.Lerp(to, (float)d / count), d, _elapsed, 1.0f);
+            }
         }
     }
 

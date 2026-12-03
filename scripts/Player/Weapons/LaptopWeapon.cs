@@ -3,7 +3,7 @@ using Godot;
 
 /// <summary>
 /// Laptop, "Absturz" (Story 023, design/waffen-konzept.md, 3.3): schießt auf einen Gegner in Reichweite und
-/// legt an der Trefferstelle eine Slow-Zone (<see cref="CrashZoneChain"/>), deren Radius mit jedem Level
+/// legt beim Einschlag seiner Hacker-Zahlen (Story 024) an der Trefferstelle eine Slow-Zone (<see cref="CrashZoneChain"/>), deren Radius mit jedem Level
 /// wächst. Gegner, die in keiner dieser Zonen stehen, kommen zuerst, der nächste zuerst.
 /// Schaden nimmt nur das Ziel.
 /// Ultimate "Netzwerk-Absturz": die Zone springt auf Gegner knapp außerhalb weiter und bildet eine Kette.
@@ -38,10 +38,16 @@ public partial class LaptopWeapon : Weapon
     [Export]
     public int MaxJumps { get; set; } = 3;
 
+    /// <summary>Flugtempo der Zahlen in Pixeln pro Sekunde.</summary>
+    [Export]
+    public float ProjectileSpeed { get; set; } = 600.0f;
+
+    /// <summary>Abstand zur Gegnermitte, ab dem die Zahlen treffen.</summary>
+    [Export]
+    public float ProjectileHitRadius { get; set; } = 16.0f;
+
     // Die Zonen früherer Schüsse, solange sie liegen.
     private readonly List<CrashZoneChain> _zones = new();
-
-    private Vector2 _lastShotEndGlobal;
 
     /// <inheritdoc/>
     protected override bool TryFire()
@@ -54,26 +60,27 @@ public partial class LaptopWeapon : Weapon
             return false;
         }
 
-        Vector2 hitPosition = target.GlobalPosition;
-        if (target.HasMethod("TakeDamage"))
+        // Ein Schadenswurf pro Schuss, beim Abschuss.
+        int damage = RollHitDamage();
+        AddChild(new DigitProjectile
         {
-            target.Call("TakeDamage", RollHitDamage());
-        }
+            TopLevel = true,
+            Position = GlobalPosition,
+            Speed = ProjectileSpeed,
+            HitRadius = ProjectileHitRadius,
+            Target = target,
+            Impact = (hit, position) =>
+            {
+                if (hit != null && hit.HasMethod("TakeDamage"))
+                {
+                    hit.Call("TakeDamage", damage);
+                }
 
-        PlaceZones(hitPosition);
-
-        _lastShotEndGlobal = hitPosition;
-        ShowFlash();
+                PlaceZones(position);
+            },
+        });
+        SoundManager.PlayWennDa("laptop");
         return true;
-    }
-
-    /// <inheritdoc/>
-    public override void _Draw()
-    {
-        if (IsFlashing)
-        {
-            DrawLine(Vector2.Zero, ToLocal(_lastShotEndGlobal), CrashZoneChain.CrashColor, 5.0f);
-        }
     }
 
     private bool IsInZone(Vector2 point)

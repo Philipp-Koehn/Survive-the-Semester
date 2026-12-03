@@ -34,6 +34,7 @@ public partial class CalculatorWeapon : Weapon
             LeaveAfterglow(hitDamage);
         }
 
+        SoundManager.PlayWennDa("taschenrechner");
         ShowFlash();
         return true;
     }

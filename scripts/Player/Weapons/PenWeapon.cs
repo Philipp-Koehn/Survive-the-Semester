@@ -1,8 +1,9 @@
 using Godot;
 
 /// <summary>
-/// Stift (design/waffen-konzept.md, 3.1): trifft den nächsten Gegner in Reichweite.
-/// Ultimate "Durchschlag" (Story 014): trifft alle Gegner auf der Linie bis zur vollen Reichweite.
+/// Stift (design/waffen-konzept.md, 3.1): schießt auf den nächsten Gegner in Reichweite, der Schaden kommt
+/// beim Einschlag (Story 024).
+/// Ultimate "Durchschlag" (Story 014): das Projektil trifft alle Gegner auf der Linie bis zur vollen Reichweite.
 /// </summary>
 public partial class PenWeapon : Weapon
 {
@@ -10,7 +11,17 @@ public partial class PenWeapon : Weapon
     [Export]
     public float PierceHalfWidth { get; set; } = 20.0f;
 
-    private Vector2 _lastShotEndGlobal;
+    /// <summary>Flugtempo des Stifts in Pixeln pro Sekunde.</summary>
+    [Export]
+    public float ProjectileSpeed { get; set; } = 700.0f;
+
+    /// <summary>Abstand zur Gegnermitte, ab dem der Stift trifft.</summary>
+    [Export]
+    public float ProjectileHitRadius { get; set; } = 16.0f;
+
+    /// <summary>Grafik des Stifts, Spitze nach rechts. Leer = Platzhalter.</summary>
+    [Export]
+    public Texture2D ProjectileTexture { get; set; }
 
     /// <inheritdoc/>
     protected override bool TryFire()
@@ -21,51 +32,29 @@ public partial class PenWeapon : Weapon
             return false;
         }
 
-        if (HasUltimate)
+        // Ein Schadenswurf pro Schuss, beim Abschuss.
+        int damage = RollHitDamage();
+        AddChild(new PenProjectile
         {
-            FirePierce(target);
-        }
-        else
-        {
-            if (target.HasMethod("TakeDamage"))
+            TopLevel = true,
+            Position = GlobalPosition,
+            Speed = ProjectileSpeed,
+            HitRadius = ProjectileHitRadius,
+            Texture = ProjectileTexture,
+            Target = target,
+            Impact = (hit, _) =>
             {
-                target.Call("TakeDamage", RollHitDamage());
-            }
-
-            _lastShotEndGlobal = target.GlobalPosition;
-        }
-
-        ShowFlash();
-        return true;
-    }
-
-    /// <inheritdoc/>
-    public override void _Draw()
-    {
-        if (IsFlashing)
-        {
-            DrawLine(Vector2.Zero, ToLocal(_lastShotEndGlobal), Colors.Yellow, 3.0f);
-        }
-    }
-
-    // Ein Schadenswurf pro Schuss. Gegner hinter dem Spieler werden nicht getroffen.
-    private void FirePierce(Node2D target)
-    {
-        Vector2 origin = GlobalPosition;
-        Vector2 direction = origin.DirectionTo(target.GlobalPosition);
-
-        DamageEnemies(
-            GetTree(),
-            position =>
-            {
-                Vector2 offset = position - origin;
-                float along = offset.Dot(direction);
-                return along >= 0
-                    && origin.DistanceTo(position) <= Range
-                    && (offset - direction * along).Length() <= PierceHalfWidth;
+                if (hit != null && hit.HasMethod("TakeDamage"))
+                {
+                    hit.Call("TakeDamage", damage);
+                }
             },
-            RollHitDamage());
-
-        _lastShotEndGlobal = origin + direction * Range;
+            PierceRange = HasUltimate ? Range : 0.0f,
+            PierceHalfWidth = PierceHalfWidth,
+            PierceDirection = GlobalPosition.DirectionTo(target.GlobalPosition),
+            PierceDamage = damage,
+        });
+        SoundManager.PlayWennDa("stift");
+        return true;
     }
 }

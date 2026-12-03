@@ -1,0 +1,8 @@
+Reviewed-Content-Hash: scripts/Player/Weapons/HomingProjectile.cs 008e30978a08dc3e878c52b61bac137caff8f3cd
+Reviewed-Content-Hash: scripts/Player/Weapons/PenProjectile.cs 88a70fd48b0f857fdced5f5e529d96be99ab9298
+Reviewed-Content-Hash: scripts/Player/Weapons/DigitProjectile.cs 37b995a26d3d2bb2979e3d319c6c79b534bc1923
+Reviewed-Content-Hash: scripts/Player/Weapons/PenWeapon.cs 12a6c4624847e35008cd8fb7bbe16bf690fd56a2
+Reviewed-Content-Hash: scripts/Player/Weapons/LaptopWeapon.cs 93d32532e6152f283245aea184a54274c5c70f28
+Reviewed-Content-Hash: scripts/Player/Weapons/CrashZoneChain.cs 2a87663864c124b9a0d05ac8bf5c8ecbe1d63707
+Reviewed-Content-Hash: scripts/Player/Weapons/CalculatorWeapon.cs 836b065b71a374204ade2442a9cbdc57d1f50b74
+Reviewed-Content-Hash: design/waffen-konzept.md 3b573fb074ccac89c11846c72a0faf1cfc9da16a

@@ -47,7 +47,7 @@ DPS = Schaden pro Sekunde je getroffenem Gegner, ohne Krit, Schadens-Multiplikat
 
 ### 3.1 Stift
 
-- Trifft den nächsten Gegner in Reichweite.
+- Schießt ein Projektil auf den nächsten Gegner in Reichweite; es folgt ihm, der Schaden kommt beim Einschlag (Story 024, 700 px/s).
 - **Ultimate „Durchschlag“** (schon gebaut, Story 014): trifft alle Gegner auf der Linie.
 - Neu: `DamagePerLevel` 4 → **10**. Level 1 bleibt unverändert. So ist der Stift der Boss-Töter.
 
@@ -69,7 +69,8 @@ DPS = Schaden pro Sekunde je getroffenem Gegner, ohne Krit, Schadens-Multiplikat
 
 (Am 03.12.2026 geändert, Story 023: Die liegenden Slow-Zonen ersetzen das Einfrieren aus Story 017.)
 
-- Schießt auf einen Gegner in Reichweite. Der Treffer legt an der Trefferstelle eine **Slow-Zone**, die 2 s liegen
+- Schießt einen Schwarm grüner 0 und 1 auf einen Gegner in Reichweite (Story 024, 600 px/s); der Schaden kommt beim
+  Einschlag. Der Treffer legt an der Trefferstelle eine **Slow-Zone**, die 2 s liegen
   bleibt. Sie bewegt sich nicht mit dem Ziel und entsteht auch, wenn das Ziel am Treffer stirbt.
 - Bevorzugt Gegner, die in keiner Zone des Laptops stehen, den nächsten zuerst.
 - Jeder Gegner in der Zone läuft mit **halbem Tempo**, auch wenn er erst später hineinläuft, auch im Sturmangriff.
@@ -78,7 +79,7 @@ DPS = Schaden pro Sekunde je getroffenem Gegner, ohne Krit, Schadens-Multiplikat
 - „In der Zone“ heißt: Der Mittelpunkt des Gegners liegt darin.
 - Der Zonenradius wächst mit dem Level: 80 / 100 / 120 / 140 px. Schaden nimmt nur das Ziel.
 - Zonen verlangsamen nicht doppelt, es gilt der kleinste Faktor.
-- **Ultimate „Netzwerk-Absturz“** (Kette): Steht ein Gegner außerhalb, aber höchstens 120 px vom Zonenrand entfernt,
+- **Ultimate „Netzwerk-Absturz“** (Kette, die Sprünge als Ketten aus 0 und 1): Steht ein Gegner außerhalb, aber höchstens 120 px vom Zonenrand entfernt,
   entsteht um ihn eine weitere Zone, und von dort wird genauso weitergesucht. Genommen wird immer der Gegner, der der
   zuletzt entstandenen Zone am nächsten ist. Höchstens 3 Sprünge, also 4 Zonen pro Schuss, alle 140 px groß und
   gleichzeitig. Ohne passenden Gegner endet die Kette.
