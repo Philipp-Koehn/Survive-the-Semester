@@ -3,12 +3,12 @@
 importer="mp3"
 type="AudioStreamMP3"
 uid="uid://481m53kby2sp"
-path="res://.godot/imported/level_up.mp3-53d5c5bdd060f78e9b3209c693a2fdf7.mp3str"
+path="res://.godot/imported/level_up.mp3-0b2b1aff149676d0b3e9e7bcb1a3b5fc.mp3str"
 
 [deps]
 
-source_file="res://assets/sounds/Spieler/level_up.mp3"
-dest_files=["res://.godot/imported/level_up.mp3-53d5c5bdd060f78e9b3209c693a2fdf7.mp3str"]
+source_file="res://assets/sounds/spieler/level_up.mp3"
+dest_files=["res://.godot/imported/level_up.mp3-0b2b1aff149676d0b3e9e7bcb1a3b5fc.mp3str"]
 
 [params]
 

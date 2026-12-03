@@ -69,10 +69,10 @@ public partial class SoundManager : Node
 		//-------------------Spieler und Waffen Sounds-------------------
 		// Philipp ruft "schaden", "xp" und die Waffen in seinem Code mit SoundManager.PlayWennDa("...") auf.
 		// "spieler_tot" und "level_up" spielen automatisch (siehe OnNodeAdded).
-		Eintragen("schaden", "res://assets/sounds/Spieler/schaden.wav");         // Spieler wird getroffen (OFT → kurz)
-		Eintragen("xp", "res://assets/sounds/Spieler/xp.wav");                   // Spieler bekommt XP (SEHR OFT → winzig + leise)
-		Eintragen("level_up", "res://assets/sounds/Spieler/level_up.mp3");       // Level-Up
-		Eintragen("spieler_tot", "res://assets/sounds/Spieler/spieler_tot.mp3"); // Spieler stirbt (automatisch)
+		Eintragen("schaden", "res://assets/sounds/spieler/schaden.wav");         // Spieler wird getroffen (OFT → kurz)
+		Eintragen("xp", "res://assets/sounds/spieler/xp.wav");                   // Spieler bekommt XP (SEHR OFT → winzig + leise)
+		Eintragen("level_up", "res://assets/sounds/spieler/level_up.mp3");       // Level-Up
+		Eintragen("spieler_tot", "res://assets/sounds/spieler/spieler_tot.mp3"); // Spieler stirbt (automatisch)
 		Eintragen("stift", "res://assets/sounds/waffen/stift.wav");            // Waffe Stift schießt (STÄNDIG → kaum hörbar)
 		Eintragen("taschenrechner", "res://assets/sounds/waffen/taschenrechner.wav"); // Waffe Taschenrechner
 		Eintragen("laptop", "res://assets/sounds/waffen/laptop.wav");                 // Waffe Laptop
@@ -106,19 +106,19 @@ public partial class SoundManager : Node
 		Eintragen("automat_bereit", "res://assets/sounds/lvl 1 sounds/automat_bereit.wav"); // Automat wieder bereit
 
 		// --- Outdoor-Campus ---
-		// Eintragen("fahrrad_klingel", "res://assets/sounds/level/fahrrad_klingel.ogg"); // Fahrrad kommt
-		// Eintragen("fahrrad_treffer", "res://assets/sounds/level/fahrrad_treffer.ogg"); // Fahrrad trifft den Spieler
+		Eintragen("fahrrad_klingel", "res://assets/sounds/lvl 2 sounds/fahrrad_klingel.wav"); // Fahrrad kommt
+		Eintragen("fahrrad_treffer", "res://assets/sounds/lvl 2 sounds/fahrrad_treffer.wav"); // Fahrrad trifft den Spieler
 		// Eintragen("paket_auf", "res://assets/sounds/level/paket_auf.ogg");           // Paketstation springt auf
 
 		// --- Bibliothek ---
 		// Eintragen("ruhezone_warnung", "res://assets/sounds/level/ruhezone_warnung.ogg"); // Ruhezone kündigt sich an ("Psst!")
-		// Eintragen("ruhezone_an", "res://assets/sounds/level/ruhezone_an.ogg");       // Ruhezone aktiv
+		Eintragen("ruhezone_an", "res://assets/sounds/lvl 3 sounds/ruhezone_an.wav");       // Ruhezone aktiv
 		// Eintragen("ruhezone_aus", "res://assets/sounds/level/ruhezone_aus.ogg");     // Ruhezone vorbei
 		// Eintragen("buch_faellt", "res://assets/sounds/level/buch_faellt.ogg");       // Bücherwagen wirft ein Buch aus
 
 		// --- Mensa ---
-		// Eintragen("essen", "res://assets/sounds/level/essen.ogg");                   // Essen an der Theke geholt
-		// Eintragen("essen_bereit", "res://assets/sounds/level/essen_bereit.ogg");     // Theke wieder bereit
+		Eintragen("essen", "res://assets/sounds/lvl 4 sounds/essen.mp3");                   // Essen an der Theke geholt
+		Eintragen("essen_bereit", "res://assets/sounds/lvl 4 sounds/essen_bereit.wav");     // Theke wieder bereit
 		// Eintragen("tablett", "res://assets/sounds/level/tablett.ogg");               // Tablettwagen springt auf
 
 		// --- Hörsaal ---

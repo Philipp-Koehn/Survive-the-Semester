@@ -3,12 +3,12 @@
 importer="mp3"
 type="AudioStreamMP3"
 uid="uid://cxx76mnxyv3wx"
-path="res://.godot/imported/spieler_tot.mp3-33f51af39fe9474f48d4741df19c888e.mp3str"
+path="res://.godot/imported/spieler_tot.mp3-f82a1de368d68cb0ba63acc1c79815de.mp3str"
 
 [deps]
 
-source_file="res://assets/sounds/Spieler/spieler_tot.mp3"
-dest_files=["res://.godot/imported/spieler_tot.mp3-33f51af39fe9474f48d4741df19c888e.mp3str"]
+source_file="res://assets/sounds/spieler/spieler_tot.mp3"
+dest_files=["res://.godot/imported/spieler_tot.mp3-f82a1de368d68cb0ba63acc1c79815de.mp3str"]
 
 [params]
 

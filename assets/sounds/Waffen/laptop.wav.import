@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://dl1duqy8slesg"
-path="res://.godot/imported/laptop.wav-e15c4fadfbb88194b919a85c7fe04793.sample"
+path="res://.godot/imported/laptop.wav-679a35a2e32458c4bb14e2da3d2a8730.sample"
 
 [deps]
 
-source_file="res://assets/sounds/Waffen/laptop.wav"
-dest_files=["res://.godot/imported/laptop.wav-e15c4fadfbb88194b919a85c7fe04793.sample"]
+source_file="res://assets/sounds/waffen/laptop.wav"
+dest_files=["res://.godot/imported/laptop.wav-679a35a2e32458c4bb14e2da3d2a8730.sample"]
 
 [params]
 

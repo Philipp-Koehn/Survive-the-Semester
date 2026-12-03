@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://crdtdqb08tbnf"
+path="res://.godot/imported/essen.mp3-eb4d57e5eceb56fe5625d86030e79faf.mp3str"
+
+[deps]
+
+source_file="res://assets/sounds/lvl 4 sounds/essen.mp3"
+dest_files=["res://.godot/imported/essen.mp3-eb4d57e5eceb56fe5625d86030e79faf.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

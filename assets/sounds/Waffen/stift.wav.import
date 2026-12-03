@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://cg1mqenme864w"
-path="res://.godot/imported/stift.wav-8e4e9b7faa0e02a52f0310f9d6b14738.sample"
+path="res://.godot/imported/stift.wav-e35c32b2c39212d12ff5eaf581b11902.sample"
 
 [deps]
 
-source_file="res://assets/sounds/Waffen/stift.wav"
-dest_files=["res://.godot/imported/stift.wav-8e4e9b7faa0e02a52f0310f9d6b14738.sample"]
+source_file="res://assets/sounds/waffen/stift.wav"
+dest_files=["res://.godot/imported/stift.wav-e35c32b2c39212d12ff5eaf581b11902.sample"]
 
 [params]
 

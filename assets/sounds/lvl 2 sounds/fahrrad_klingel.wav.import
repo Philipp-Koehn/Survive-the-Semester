@@ -1,0 +1,24 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://b0n1w6fkr60rg"
+path="res://.godot/imported/fahrrad_klingel.wav-99f26845fb70bfb6d407cb3cfb95f1d0.sample"
+
+[deps]
+
+source_file="res://assets/sounds/lvl 2 sounds/fahrrad_klingel.wav"
+dest_files=["res://.godot/imported/fahrrad_klingel.wav-99f26845fb70bfb6d407cb3cfb95f1d0.sample"]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=2

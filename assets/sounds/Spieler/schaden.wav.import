@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://d2u0i4vwh8gks"
-path="res://.godot/imported/schaden.wav-6bfcce1c4c84f65ca5c1c7712efc0a8c.sample"
+path="res://.godot/imported/schaden.wav-a5566a5539aa79e043375b4a9a3c7a67.sample"
 
 [deps]
 
-source_file="res://assets/sounds/Spieler/schaden.wav"
-dest_files=["res://.godot/imported/schaden.wav-6bfcce1c4c84f65ca5c1c7712efc0a8c.sample"]
+source_file="res://assets/sounds/spieler/schaden.wav"
+dest_files=["res://.godot/imported/schaden.wav-a5566a5539aa79e043375b4a9a3c7a67.sample"]
 
 [params]
 

@@ -115,7 +115,6 @@ HealthMultiplier = 1.48
 
 [sub_resource type="Resource" id="Resource_qahlu"]
 script = ExtResource("7_60fda")
-EnemyCount = 30
 SpawnInterval = 1.2
 EnemiesPerSpawn = 2
 MaxEnemies = 20
