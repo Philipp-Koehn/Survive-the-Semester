@@ -1,21 +1,34 @@
 using Godot;
 
 /// <summary>
-/// Ends the run when the player dies: pauses the game, waits a moment, then leaves for the main menu.
+/// Ends the run when the player dies or the semester is finished: awards the credits, pauses the game and
+/// raises <see cref="RunEnded"/>. With an end screen (<see cref="HasEndScreen"/>) that screen leaves for the
+/// main menu through <see cref="LeaveToMenu"/>; without one the run leaves after <see cref="LeaveDelay"/>.
 /// Pausing stops input, weapons, enemies and the enemy spawner at once.
 /// A new run starts when the game scene is loaded again, so everything begins from its start values.
 /// </summary>
 /// <example>
-/// Set <see cref="MainMenuScenePath"/> in the Inspector once the menu scene exists.
-/// Until then the run restarts after a warning.
+/// <see cref="MainMenuScenePath"/> is set in PlayerController.tscn. If the scene is missing,
+/// the run restarts after a warning.
 /// </example>
 public partial class RunManager : Node
 {
-    /// <summary>Scene to load after death. Empty until the main menu exists.</summary>
+    /// <summary>Raised once when the run is over.</summary>
+    /// <param name="won">True when the semester was finished, false after the death.</param>
+    /// <param name="level">Level reached.</param>
+    /// <param name="week">Week reached.</param>
+    /// <param name="credits">Credits earned in this run.</param>
+    [Signal]
+    public delegate void RunEndedEventHandler(bool won, int level, int week, int credits);
+
+    /// <summary>Set by an end screen: the run then waits for <see cref="LeaveToMenu"/>.</summary>
+    public bool HasEndScreen { get; set; }
+
+    /// <summary>Scene to load after the run.</summary>
     [Export(PropertyHint.File, "*.tscn")]
     public string MainMenuScenePath { get; set; } = "";
 
-    /// <summary>Seconds between the death and leaving the scene.</summary>
+    /// <summary>Seconds between the death and leaving the scene, used only without an end screen.</summary>
     [Export]
     public double LeaveDelay { get; set; } = 2.0;
 
@@ -35,6 +48,8 @@ public partial class RunManager : Node
     private WaveManager _waves;
     private int _bossesDefeated;
     private bool _awarded;
+    private bool _ended;
+    private int _earnedCredits;
     private bool _warnedNoWaveManager;
 
     /// <inheritdoc/>
@@ -100,7 +115,7 @@ public partial class RunManager : Node
             return;
         }
 
-        _waves.SemesterFinished += AwardCredits;
+        _waves.SemesterFinished += OnSemesterFinished;
     }
 
     private void OnEnemyDied(Enemy enemy)
@@ -122,18 +137,50 @@ public partial class RunManager : Node
         _awarded = true;
         int week = _waves?.CurrentWeek ?? 0;
         int credits = _experience.Level * CreditsPerLevel + week * CreditsPerWeek + _bossesDefeated * CreditsPerBoss;
+        _earnedCredits = credits;
         MetaProgress.Instance.AddCredits(credits);
         GD.Print($"[Meta] Run-Ende: +{credits} Credits (Level {_experience.Level}, Woche {week}, Bosse {_bossesDefeated}), gesamt {MetaProgress.Instance.Credits}");
     }
 
+    private void OnSemesterFinished()
+    {
+        if (!_ended)
+        {
+            EndRun(won: true);
+        }
+    }
+
     private async void OnPlayerDied()
     {
-        AwardCredits();
-        GD.Print($"Run beendet. Zurück zum Hauptmenü in {LeaveDelay:0.#} s.");
-        GetTree().Paused = true;
+        if (_ended)
+        {
+            return;
+        }
 
+        EndRun(won: false);
+        if (HasEndScreen)
+        {
+            return;
+        }
+
+        GD.Print($"Zurück zum Hauptmenü in {LeaveDelay:0.#} s.");
         await ToSignal(GetTree().CreateTimer(LeaveDelay, processAlways: true), SceneTreeTimer.SignalName.Timeout);
+        LeaveToMenu();
+    }
 
+    private void EndRun(bool won)
+    {
+        _ended = true;
+        AwardCredits();
+        GD.Print(won ? "Run gewonnen." : "Run beendet.");
+        GetNode<UpgradeManager>("../UpgradeManager").ShutDown();
+        GetTree().Paused = true;
+        EmitSignal(SignalName.RunEnded, won, _experience.Level, _waves?.CurrentWeek ?? 0, _earnedCredits);
+    }
+
+    /// <summary>Lifts the pause and loads the main menu. Restarts the run if the menu scene is missing.</summary>
+    public void LeaveToMenu()
+    {
         // The pause outlives a scene change, so it must be lifted first.
         GetTree().Paused = false;
 

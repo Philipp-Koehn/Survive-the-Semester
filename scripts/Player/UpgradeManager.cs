@@ -32,13 +32,21 @@ public sealed class UpgradeOption
 
 /// <summary>
 /// Offers random upgrade options on a level-up and applies the chosen one.
-/// The game is paused during the choice. The choice is shown in the console until the UI exists.
+/// The game is paused during the choice. The HUD shows it (see <c>LevelUpPanel</c>).
 /// </summary>
 /// <example>
-/// Call <see cref="TriggerLevelUp"/> when the player levels up; the choice is made with keys 1-3.
+/// Call <see cref="TriggerLevelUp"/> when the player levels up; the choice is made with keys 1-3 or by click.
 /// </example>
 public partial class UpgradeManager : Node
 {
+    /// <summary>Raised when a choice opens. The options are in <see cref="Offered"/>.</summary>
+    [Signal]
+    public delegate void OptionsOfferedEventHandler();
+
+    /// <summary>Raised when the open choice is gone, chosen or cancelled.</summary>
+    [Signal]
+    public delegate void ChoiceClosedEventHandler();
+
     /// <summary>Path to the <see cref="WeaponInventory"/> this manager upgrades.</summary>
     [Export]
     public NodePath InventoryPath { get; set; } = "../WeaponInventory";
@@ -54,6 +62,7 @@ public partial class UpgradeManager : Node
     private readonly List<UpgradeOption> _offered = new();
     private readonly RandomNumberGenerator _rng = new();
     private WeaponInventory _inventory;
+    private bool _shutDown;
 
     /// <summary>True while the player is choosing and the game is paused.</summary>
     public bool IsChoosing => _offered.Count > 0;
@@ -75,7 +84,7 @@ public partial class UpgradeManager : Node
     public void TriggerLevelUp()
     {
         // No level-up while choosing, and none after death: the run is over and the game is paused.
-        if (IsChoosing || GetNode<PlayerStats>("../PlayerStats").IsDead)
+        if (_shutDown || IsChoosing || GetNode<PlayerStats>("../PlayerStats").IsDead)
         {
             return;
         }
@@ -92,6 +101,22 @@ public partial class UpgradeManager : Node
         for (int i = 0; i < _offered.Count; i++)
         {
             GD.Print($"  {i + 1}) {_offered[i].Label}");
+        }
+
+        EmitSignal(SignalName.OptionsOffered);
+    }
+
+    /// <summary>
+    /// Drops an open choice and blocks further level-ups. Called when the run ends, so that no key
+    /// can unpause the game behind the end screen. Leaves the pause as it is.
+    /// </summary>
+    public void ShutDown()
+    {
+        _shutDown = true;
+        if (IsChoosing)
+        {
+            _offered.Clear();
+            EmitSignal(SignalName.ChoiceClosed);
         }
     }
 
@@ -120,6 +145,7 @@ public partial class UpgradeManager : Node
         GD.Print($"Gewählt: {option.Label}");
         _offered.Clear();
         GetTree().Paused = false;
+        EmitSignal(SignalName.ChoiceClosed);
     }
 
     private List<UpgradeOption> BuildOptions()

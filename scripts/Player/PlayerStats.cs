@@ -15,6 +15,10 @@ public partial class PlayerStats : Node
     [Signal]
     public delegate void DiedEventHandler();
 
+    /// <summary>Raised whenever health, shield or their maximum changed (for the HUD).</summary>
+    [Signal]
+    public delegate void VitalsChangedEventHandler();
+
     /// <summary>Health at the start of a run.</summary>
     [Export]
     public int MaxHealth { get; set; } = 100;
@@ -66,8 +70,8 @@ public partial class PlayerStats : Node
         int absorbed = Mathf.Min(Shield, amount);
         Shield -= absorbed;
         Health = Mathf.Max(0, Health - (amount - absorbed));
+        EmitSignal(SignalName.VitalsChanged);
 
-        // Console output until the HUD (UI) shows health and shield.
         GD.Print($"Spieler getroffen! Schaden: {amount}, Schild: {Shield}/{MaxShield}, Leben: {Health}/{MaxHealth}");
 
         if (IsDead)
@@ -89,6 +93,7 @@ public partial class PlayerStats : Node
         }
 
         Health = Mathf.Min(MaxHealth, Health + amount);
+        EmitSignal(SignalName.VitalsChanged);
     }
 
     /// <summary>
@@ -103,6 +108,7 @@ public partial class PlayerStats : Node
         }
 
         Shield = Mathf.Min(MaxShield, Shield + amount);
+        EmitSignal(SignalName.VitalsChanged);
     }
 
     /// <summary>
@@ -118,6 +124,7 @@ public partial class PlayerStats : Node
         Health = MaxHealth;
         DamageMultiplier += damageBonus;
         CritChance = Mathf.Min(1f, CritChance + critBonus);
+        EmitSignal(SignalName.VitalsChanged);
     }
 
     /// <summary>Returns the damage of one hit for <paramref name="baseDamage"/>, with the damage multiplier and a random crit.</summary>

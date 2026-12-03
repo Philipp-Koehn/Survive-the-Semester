@@ -38,7 +38,7 @@ public sealed class PurchaseEntry
 /// <summary>
 /// Credits, unlocked starter weapons and passive upgrade levels, kept across runs (story 008,
 /// design/game-brief.md "Spieler"). Saved as JSON under <c>user://</c>. A missing or corrupt file means
-/// 0 credits and no unlocks; only the pen is free. The shop UI (Fabian) uses <see cref="Instance"/>,
+/// 0 credits and no unlocks; only the pen is free. The shop UI (story 022) uses <see cref="Instance"/>,
 /// the signals and <see cref="GetPurchaseList"/>; it needs no node in any scene.
 /// </summary>
 /// <example>

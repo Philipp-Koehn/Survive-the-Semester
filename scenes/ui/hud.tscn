@@ -1,0 +1,280 @@
+[gd_scene format=3]
+
+[ext_resource type="Theme" path="res://assets/ui/theme.tres" id="1_theme"]
+[ext_resource type="Script" path="res://scripts/ui/Hud.cs" id="2_hud"]
+[ext_resource type="Script" path="res://scripts/ui/LevelUpPanel.cs" id="3_levelup"]
+[ext_resource type="Script" path="res://scripts/ui/EndScreen.cs" id="4_end"]
+
+[node name="Hud" type="CanvasLayer"]
+process_mode = 3
+layer = 10
+script = ExtResource("2_hud")
+
+[node name="Root" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("1_theme")
+
+[node name="XpBar" type="ProgressBar" parent="Root"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 10
+anchor_left = 0.0
+anchor_top = 0.0
+anchor_right = 1.0
+anchor_bottom = 0.0
+offset_left = 16.0
+offset_top = 12.0
+offset_right = -16.0
+offset_bottom = 34.0
+grow_horizontal = 2
+grow_vertical = 1
+mouse_filter = 2
+show_percentage = false
+
+[node name="LevelLabel" type="Label" parent="Root"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_top = 0.0
+anchor_right = 0.5
+anchor_bottom = 0.0
+offset_left = -80.0
+offset_top = 36.0
+offset_right = 80.0
+offset_bottom = 68.0
+grow_horizontal = 2
+grow_vertical = 1
+theme_type_variation = &"SmallLabel"
+theme_override_colors/font_outline_color = Color(0.043, 0.118, 0.137, 1)
+theme_override_constants/outline_size = 10
+text = "Level 1"
+horizontal_alignment = 1
+
+[node name="Vitals" type="PanelContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 0
+anchor_left = 0.0
+anchor_top = 0.0
+anchor_right = 0.0
+anchor_bottom = 0.0
+offset_left = 16.0
+offset_top = 44.0
+offset_right = 16.0
+offset_bottom = 44.0
+grow_horizontal = 1
+grow_vertical = 1
+mouse_filter = 2
+
+[node name="Grid" type="GridContainer" parent="Root/Vitals"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 4
+columns = 3
+
+[node name="HealthCaption" type="Label" parent="Root/Vitals/Grid"]
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+text = "Leben"
+
+[node name="HealthBar" type="ProgressBar" parent="Root/Vitals/Grid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(240, 24)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_type_variation = &"HealthBar"
+show_percentage = false
+
+[node name="HealthValue" type="Label" parent="Root/Vitals/Grid"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+text = "100/100"
+custom_minimum_size = Vector2(90, 0)
+
+[node name="ShieldCaption" type="Label" parent="Root/Vitals/Grid"]
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+text = "Schild"
+
+[node name="ShieldBar" type="ProgressBar" parent="Root/Vitals/Grid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(240, 24)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_type_variation = &"ShieldBar"
+show_percentage = false
+
+[node name="ShieldValue" type="Label" parent="Root/Vitals/Grid"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+text = "25/25"
+
+[node name="WeekPanel" type="PanelContainer" parent="Root"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_top = 0.0
+anchor_right = 1.0
+anchor_bottom = 0.0
+offset_left = -16.0
+offset_top = 44.0
+offset_right = -16.0
+offset_bottom = 44.0
+grow_horizontal = 0
+grow_vertical = 1
+custom_minimum_size = Vector2(220, 0)
+mouse_filter = 2
+
+[node name="Column" type="VBoxContainer" parent="Root/WeekPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="WeekLabel" type="Label" parent="Root/WeekPanel/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+text = "Woche 1"
+horizontal_alignment = 1
+
+[node name="EnemiesLabel" type="Label" parent="Root/WeekPanel/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+text = "noch 0 Gegner"
+horizontal_alignment = 1
+
+[node name="Slots" type="HBoxContainer" parent="Root"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = 0.0
+offset_top = -16.0
+offset_right = 0.0
+offset_bottom = -16.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="LevelUp" type="Control" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("3_levelup")
+
+[node name="Dim" type="ColorRect" parent="Root/LevelUp"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.043, 0.118, 0.137, 0.8)
+
+[node name="Center" type="CenterContainer" parent="Root/LevelUp"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Column" type="VBoxContainer" parent="Root/LevelUp/Center"]
+layout_mode = 2
+theme_override_constants/separation = 28
+
+[node name="LevelUpTitle" type="Label" parent="Root/LevelUp/Center/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+text = "Level Up!"
+horizontal_alignment = 1
+
+[node name="Cards" type="HBoxContainer" parent="Root/LevelUp/Center/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 24
+alignment = 1
+
+[node name="End" type="Control" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("4_end")
+
+[node name="Dim" type="ColorRect" parent="Root/End"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.043, 0.118, 0.137, 0.94)
+
+[node name="Center" type="CenterContainer" parent="Root/End"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Column" type="VBoxContainer" parent="Root/End/Center"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="EndTitle" type="Label" parent="Root/End/Center/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"TitleLabel"
+text = "Durchgefallen"
+horizontal_alignment = 1
+
+[node name="EndSubtitle" type="Label" parent="Root/End/Center/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Label"
+text = ""
+horizontal_alignment = 1
+
+[node name="Box" type="PanelContainer" parent="Root/End/Center/Column"]
+layout_mode = 2
+custom_minimum_size = Vector2(340, 0)
+size_flags_horizontal = 4
+
+[node name="EndStats" type="Label" parent="Root/End/Center/Column/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Label"
+text = ""
+horizontal_alignment = 1
+
+[node name="MenuButton" type="Button" parent="Root/End/Center/Column"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(340, 72)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Zum Hauptmenü"

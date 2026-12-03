@@ -1,48 +1,53 @@
-# Spieler-Schnittstellen für UI und Menü (Stand: 11.11.2026)
+# Spieler- und UI-Schnittstellen (Stand: 03.12.2026)
 
-> Written for: Fabian (UI, Menü) und seine KI. Beschreibt, was der Spieler-Bereich (Philipp) anbietet und was von dir gebraucht wird.
+> Written for: das Team. Menü und Ingame-Interface liegen seit dem 03.12.2026 bei Philipp.
 
-## Frage an Fabian (bitte beantworten)
+## Screens
 
-1. **Wie heißt die Hauptmenü-Szene, und wo liegt sie?** Beispiel: `res://scenes/ui/main_menu.tscn`.
-   Wenn der Spieler stirbt, soll das Spiel dorthin wechseln. Der Pfad steht im Inspektor am Knoten `RunManager` in `scenes/Player/PlayerController.tscn` (`MainMenuScenePath`), im Moment leer. Du kannst ihn selbst eintragen oder Philipp den Pfad sagen.
-2. **Welche Anzeigen brauchst du und welche Signale dafür?** Siehe unten, ich (Philipp) baue gern Signale, wenn die Anzeige sie braucht.
+| Screen | Datei | Skript |
+|---|---|---|
+| Hauptmenü (Startszene) | `scenes/ui/hauptmenue.tscn` | `scripts/ui/MainMenu.cs` |
+| Upgrade-Shop (Sprechstunde) | `scenes/ui/shop.tscn` | `scripts/ui/Shop.cs` |
+| HUD | `scenes/ui/hud.tscn`, letzter Knoten in `main.tscn` | `scripts/ui/Hud.cs` |
+| Level-Up-Auswahl | Teil von `hud.tscn` | `scripts/ui/LevelUpPanel.cs` |
+| Niederlage und Sieg | Teil von `hud.tscn` | `scripts/ui/EndScreen.cs` |
 
-## Tod und neuer Run
+Aussehen: `assets/ui/theme.tres` (Schrift Jersey 10, Lizenz liegt daneben). Neue Screens bitte mit diesem Theme bauen.
 
-- Beim Tod (Leben 0) gibt `PlayerStats` das Signal `Died` aus. Der `RunManager` (Kind des Spielers) pausiert das Spiel, wartet `LeaveDelay` Sekunden (Standard 2 s) und lädt dann die Szene aus `MainMenuScenePath`.
-- Ist der Pfad leer oder die Szene fehlt, gibt es eine Warnung in der Konsole und der Run startet neu. Es gibt keinen Absturz.
-- Die Pause wird vor dem Szenenwechsel aufgehoben. Das Menü läuft also normal.
-- **Neuer Run:** Der „Start“-Button im Menü soll `res://main.tscn` laden (`GetTree().ChangeSceneToFile("res://main.tscn")`). Dadurch beginnt alles von vorn (Leben, Schild, nur die Startwaffe).
+## Shop
 
-## Daten für Lebens- und Schildanzeige
+Der Shop zeigt, was `MetaProgress.GetPurchaseList()` liefert. Preise und Namen stehen in `data/Player/PassiveUpgrades.tres`; die Spalte für Waffengrafik fehlt noch (Fabian, `Shop.AddRow`). Der Händler ist `assets/ui/professor.png`.
 
-```csharp
-var player = GetTree().GetFirstNodeInGroup("player") as PlayerController;
-PlayerStats stats = player.Stats;
-// stats.Health, stats.MaxHealth, stats.Shield, stats.MaxShield, stats.IsDead
-```
+## Run-Ende
 
-- Signal `Died` existiert. Ein Signal bei jeder Änderung von Leben oder Schild gibt es noch nicht, die Anzeige müsste sonst jeden Frame lesen. Wenn du eines willst, sag Bescheid.
-- Die Konsolenzeilen „Spieler getroffen! …“ sind nur ein Platzhalter, bis es eine Anzeige gibt.
+- `RunManager` gibt `RunEnded(won, level, week, credits)` aus, beim Tod und nach `WaveManager.SemesterFinished`. Das Spiel ist dann pausiert.
+- `RunManager.LeaveToMenu()` hebt die Pause auf und lädt `MainMenuScenePath`.
+- Ohne Endscreen (`HasEndScreen` ist false) wechselt der Tod nach `LeaveDelay` Sekunden selbst ins Menü.
 
-## Level-Up-Auswahl
+## Signale für Anzeigen
 
-Die Auswahl hat bisher nur eine Konsolenausgabe und die Tasten 1 bis 3 (`UpgradeManager`, Kind des Spielers).
+| Signal | Wann |
+|---|---|
+| `PlayerStats.VitalsChanged` | Leben, Schild oder Maximum geändert |
+| `PlayerStats.Died` | Leben 0 |
+| `ExperienceSystem.XpChanged(xp, xpNeeded, level)` | XP oder Level geändert |
+| `UpgradeManager.OptionsOffered` | Level-Up-Auswahl öffnet, Optionen in `Offered` |
+| `UpgradeManager.ChoiceClosed` | Auswahl gewählt oder verworfen |
 
-- `IsChoosing`: true, solange gewählt wird. Das Spiel ist dabei pausiert.
-- `Offered`: Liste der Optionen, jede mit `Label` (Text), `Kind` (Waffen-Level, Ultimate oder neue Waffe), `Weapon` und `Scene`.
-- `Choose(int index)`: wendet die Option an (0-basiert) und setzt das Spiel fort.
-- `TriggerLevelUp()`: startet die Auswahl. Bis es ein XP-System gibt, löst die Taste 9 das aus (Test).
-- Ein Signal „Optionen wurden angeboten“ fehlt noch. Wenn du ein UI-Fenster bauen willst, sag das, dann ergänze ich es.
+## Offen: Grafik für Waffen und Upgrades (Fabian)
+
+Waffen-Slots und Level-Up-Karten zeigen bisher nur Namen als Text. Icons kommen in `AddSlot` (`Hud.cs`) und `CreateCard` (`LevelUpPanel.cs`) dazu.
+
+## Offen: Menümusik (Tim)
+
+In `scripts/audio/SoundManager.cs` die Zeile `MusikFuerSzene("hauptmenue", "menu_musik");` einkommentieren und eine zweite für den Shop ergänzen: `MusikFuerSzene("shop", "menu_musik");`. Beide Szenennamen passen. Klick- und Hover-Sound funktionieren schon.
 
 ## Waffen-Slots
 
-- `WeaponInventory` (Kind des Spielers): `Weapons` (Liste), `ActiveIndex`, `Count`, `MaxSlots` (4).
+- `WeaponInventory` (Kind des Spielers): `Weapons`, `ActiveIndex`, `Count`, `MaxSlots` (4).
 - Jede `Weapon`: `WeaponName`, `Level`, `HasUltimate`.
-- Wechsel im Spiel: Tasten 1 bis 4 und Mausrad. Nur die aktive Waffe schießt.
 
-## Eingaben des Spielers
+## Eingaben
 
 | Aktion | Taste |
 |---|---|
@@ -52,4 +57,4 @@ Die Auswahl hat bisher nur eine Konsolenausgabe und die Tasten 1 bis 3 (`Upgrade
 | `upgrade_pick_1` bis `upgrade_pick_3` | Zahlentasten 1 bis 3, nur während der Auswahl |
 | `debug_level_up` | Taste 9, nur zum Testen |
 
-Die Aktionen stehen in `project.godot` im Abschnitt `[input]`. Bitte nicht dieselben Tasten für Menüs belegen, ohne vorher Bescheid zu sagen.
+Die Aktionen stehen in `project.godot` im Abschnitt `[input]`. Die Debug-Tasten 8 und 0 für den Shop gibt es noch, sie werden mit Story 020 entfernt.

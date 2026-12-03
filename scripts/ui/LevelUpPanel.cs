@@ -1,0 +1,95 @@
+using Godot;
+
+/// <summary>
+/// Shows the options of a level-up as cards (story 021). A card is picked by click, by Enter on the
+/// focused card, or with keys 1-3, which the <see cref="UpgradeManager"/> reads itself.
+/// Weapon art is added later; until then the card shows the name as text.
+/// </summary>
+public partial class LevelUpPanel : Control
+{
+    /// <summary>Path to the player.</summary>
+    [Export]
+    public NodePath PlayerPath { get; set; } = "../../../PlayerController";
+
+    /// <summary>Size of one card in pixels.</summary>
+    [Export]
+    public Vector2 CardSize { get; set; } = new(300, 220);
+
+    private UpgradeManager _upgrades;
+    private ExperienceSystem _experience;
+    private Label _title;
+    private HBoxContainer _cards;
+
+    /// <inheritdoc/>
+    public override void _Ready()
+    {
+        _title = GetNode<Label>("%LevelUpTitle");
+        _cards = GetNode<HBoxContainer>("%Cards");
+
+        var player = GetNode<Node>(PlayerPath);
+        _upgrades = player.GetNode<UpgradeManager>("UpgradeManager");
+        _experience = player.GetNode<ExperienceSystem>("ExperienceSystem");
+        _upgrades.OptionsOffered += Open;
+        _upgrades.ChoiceClosed += Close;
+
+        Visible = false;
+    }
+
+    private void Open()
+    {
+        Clear();
+        _title.Text = $"Level {_experience.Level}! Wähle ein Upgrade";
+        for (int i = 0; i < _upgrades.Offered.Count; i++)
+        {
+            _cards.AddChild(CreateCard(i, _upgrades.Offered[i]));
+        }
+
+        Visible = true;
+        _cards.GetChild<Button>(0).GrabFocus();
+    }
+
+    private void Close()
+    {
+        Visible = false;
+        Clear();
+    }
+
+    private void Clear()
+    {
+        foreach (Node card in _cards.GetChildren())
+        {
+            _cards.RemoveChild(card);
+            card.QueueFree();
+        }
+    }
+
+    private Button CreateCard(int index, UpgradeOption option)
+    {
+        (string name, string detail) = Describe(option);
+        var card = new Button
+        {
+            ThemeTypeVariation = "Card",
+            CustomMinimumSize = CardSize,
+            Text = $"[{index + 1}]\n\n{name}\n{detail}",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+        };
+        card.Pressed += () => _upgrades.Choose(index);
+        HoverFocus.Follow(card);
+        return card;
+    }
+
+    /// <summary>Splits an option into the weapon name and what the option does with it.</summary>
+    private static (string Name, string Detail) Describe(UpgradeOption option)
+    {
+        switch (option.Kind)
+        {
+            case UpgradeKind.WeaponLevel:
+                return (option.Weapon.WeaponName, $"Level {option.Weapon.Level} -> {option.Weapon.Level + 1}");
+            case UpgradeKind.WeaponUltimate:
+                return (option.Weapon.WeaponName, "Ultimatives Upgrade");
+            default:
+                // The label reads "Neue Waffe: <name>".
+                return (option.Label[(option.Label.IndexOf(':') + 1)..].Trim(), "Neue Waffe");
+        }
+    }
+}
