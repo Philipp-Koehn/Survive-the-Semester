@@ -105,14 +105,6 @@ public partial class Enemy : CharacterBody2D
 		CollisionMask = WorldLayer;
 	}
 
-	// Damit der Spieler weiterhin von Gegnern gebremst wird, braucht seine Kollisionsmaske die Gegner-Ebene.
-	// Philipp kann sie in PlayerController.tscn fest eintragen (collision_mask = 5), dann entfällt diese Methode.
-	private static void EnsurePlayerSeesEnemies(Node2D player)
-	{
-		if (player is CollisionObject2D body && (body.CollisionMask & EnemyLayer) == 0)
-			body.CollisionMask |= EnemyLayer;
-	}
-
 	// Wird weich von anderen Gegnern weggeschoben? (Bosse nicht, im Sturmangriff und auf dem Weg zur Tür nicht)
 	protected virtual bool UsesSeparation => !(Waypoint.HasValue && FollowsWaypoints);
 
@@ -131,7 +123,6 @@ public partial class Enemy : CharacterBody2D
 		{
 			Player = GetTree().GetFirstNodeInGroup("player") as Node2D;
 			if (Player == null) return;
-			EnsurePlayerSeesEnemies(Player);
 		}
 
 		// Verfolgungs-KI: Standard ist direkt in Richtung Spieler.

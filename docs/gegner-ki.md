@@ -2088,9 +2088,9 @@ Leben (3000), Schwellen, Kontaktschaden und Phase 1 bleiben gleich. In Phase 1 s
   `EnemyLayer` = Ebene 3 (Wert 4). Gegner und Bosse liegen auf Ebene 3 und sehen nur Ebene 1. Sie laufen also
   durcheinander hindurch, stoßen aber weiter gegen Spieler, Hindernisse und Wände. Kontaktschaden, Umwege und
   Nebenräume funktionieren wie bisher.
-- **Spieler:** Seine Maske sah nur Ebene 1, ohne Anpassung liefe er durch Gegner hindurch. `Enemy` trägt deshalb beim
-  ersten Finden des Spielers einmal die Gegner-Ebene in seine Kollisionsmaske ein (`EnsurePlayerSeesEnemies`).
-  Philipps Datei bleibt unverändert. Trägt er in `PlayerController.tscn` `collision_mask = 5` ein, entfällt die Methode.
+- **Spieler:** Seine Maske braucht die Gegner-Ebene, sonst liefe er durch Gegner hindurch. Seit 03.12.2026 steht
+  `collision_mask = 5` fest in `PlayerController.tscn` (Philipp). Die frühere Laufzeit-Lösung
+  `Enemy.EnsurePlayerSeesEnemies` ist entfernt.
 - **Meine Flächen, die Gegner erkennen,** haben jetzt die Maske `WorldLayer | EnemyLayer`: Ruhezone/Rasensprenger
   (`SlowZone`), Fahrrad auf dem Radweg und Türbereich der automatischen Tür. Pickups, Kisten, Automaten und
   Essensausgabe reagieren nur auf den Spieler und bleiben unverändert.
@@ -2168,8 +2168,8 @@ Leben (3000), Schwellen, Kontaktschaden und Phase 1 bleiben gleich. In Phase 1 s
 
 ### Braucht Abstimmung mit dem Team
 - **Philipp:**
-  - Bitte in `PlayerController.tscn` `collision_mask = 5` eintragen (Ebene 1 + Gegner-Ebene 3). Dann kann
-    `Enemy.EnsurePlayerSeesEnemies` entfallen. Bis dahin setzt mein Code das zur Laufzeit.
+  - Erledigt (03.12.2026): `collision_mask = 5` steht in `PlayerController.tscn`,
+    `Enemy.EnsurePlayerSeesEnemies` ist entfernt.
   - Seine Waffen sind nicht betroffen.
   - Die Zwischenprüfungen werden durch die Geschosse etwas schwerer, der Hausaufgabenstapel durch den Sturm (Story 011).
 - **Fabian:** Grafik für das Aufladen des Hausaufgabenstapels. Heute blinkt er nur weiß.
