@@ -1,0 +1,24 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://blfmjp13p73vi"
+path="res://.godot/imported/paket_auf.wav-008062e98eca2daf5a8ca764fe494947.sample"
+
+[deps]
+
+source_file="res://assets/sounds/lvl 2 sounds/paket_auf.wav"
+dest_files=["res://.godot/imported/paket_auf.wav-008062e98eca2daf5a8ca764fe494947.sample"]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=2

@@ -132,18 +132,18 @@ public partial class SoundManager : Node
 		// --- Outdoor-Campus ---
 		Eintragen("fahrrad_klingel", "res://assets/sounds/lvl 2 sounds/fahrrad_klingel.wav"); // Fahrrad kommt
 		Eintragen("fahrrad_treffer", "res://assets/sounds/lvl 2 sounds/fahrrad_treffer.wav"); // Fahrrad trifft den Spieler
-		// Eintragen("paket_auf", "res://assets/sounds/level/paket_auf.ogg");           // Paketstation springt auf
+		Eintragen("paket_auf", "res://assets/sounds/lvl 2 sounds/paket_auf.wav");           // Paketstation springt auf
 
 		// --- Bibliothek ---
 		// Eintragen("ruhezone_warnung", "res://assets/sounds/level/ruhezone_warnung.ogg"); // Ruhezone kündigt sich an ("Psst!")
 		Eintragen("ruhezone_an", "res://assets/sounds/lvl 3 sounds/ruhezone_an.wav");       // Ruhezone aktiv
 		// Eintragen("ruhezone_aus", "res://assets/sounds/level/ruhezone_aus.ogg");     // Ruhezone vorbei
-		// Eintragen("buch_faellt", "res://assets/sounds/level/buch_faellt.ogg");       // Bücherwagen wirft ein Buch aus
+		Eintragen("buch_faellt", "res://assets/sounds/lvl 3 sounds/buch_faellt.ogg");       // Bücherwagen wirft ein Buch aus
 
 		// --- Mensa ---
 		Eintragen("essen", "res://assets/sounds/lvl 4 sounds/essen.mp3");                   // Essen an der Theke geholt
 		Eintragen("essen_bereit", "res://assets/sounds/lvl 4 sounds/essen_bereit.wav");     // Theke wieder bereit
-		// Eintragen("tablett", "res://assets/sounds/level/tablett.ogg");               // Tablettwagen springt auf
+		Eintragen("tablett", "res://assets/sounds/lvl 4 sounds/tablett.ogg");               // Tablettwagen springt auf
 
 		// --- Hörsaal ---
 		// Eintragen("tafel_warnung", "res://assets/sounds/level/tafel_warnung.ogg");   // Tafel-Angriff kündigt sich an

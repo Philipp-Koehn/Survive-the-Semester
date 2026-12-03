@@ -50,7 +50,7 @@ public partial class WaveManager : Node
 
 	// Test-Option: in dieser Woche starten (und damit am passenden Ort). 1 = normales Spiel.
 	// Größer als TotalWeeks = direkt in die Prüfungsphase.
-	[Export] public int TestStartWeek = 1;
+	[Export] public int TestStartWeek = 9;
 	// Test-Option: Gegnerzahl pro Woche mit diesem Faktor (1 = normales Spiel, 0 = Wochen sofort geschafft)
 	[Export] public float TestEnemyCountFactor = 1f;
 
