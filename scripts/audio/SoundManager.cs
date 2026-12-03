@@ -29,6 +29,8 @@ public partial class SoundManager : Node
 	private const float LevelHoerweite = 700f;
 	// Wie schnell es mit der Entfernung leiser wird (1 = gleichmäßig, größer = schneller leise)
 	private const float LevelLeiserWerden = 1.5f;
+	// Fahrradklingel: so viele Pixel darf die Fahrradspur außerhalb vom Bildschirm sein und man hört sie trotzdem
+	private const float FahrradRand = 150f;
 	// ==============================
 
 	// ===== AUTOMATISCHE SPIEL-SOUNDS =====
@@ -138,12 +140,12 @@ public partial class SoundManager : Node
 		// Eintragen("ruhezone_warnung", "res://assets/sounds/level/ruhezone_warnung.ogg"); // Ruhezone kündigt sich an ("Psst!")
 		Eintragen("ruhezone_an", "res://assets/sounds/lvl 3 sounds/ruhezone_an.wav");       // Ruhezone aktiv
 		// Eintragen("ruhezone_aus", "res://assets/sounds/level/ruhezone_aus.ogg");     // Ruhezone vorbei
-		Eintragen("buch_faellt", "res://assets/sounds/lvl 3 sounds/buch_faellt.ogg");       // Bücherwagen wirft ein Buch aus
+		Eintragen("buch_faellt", "res://assets/sounds/lvl 3 sounds/buch_faellt.wav");       // Bücherwagen wirft ein Buch aus
 
 		// --- Mensa ---
 		Eintragen("essen", "res://assets/sounds/lvl 4 sounds/essen.mp3");                   // Essen an der Theke geholt
 		Eintragen("essen_bereit", "res://assets/sounds/lvl 4 sounds/essen_bereit.wav");     // Theke wieder bereit
-		Eintragen("tablett", "res://assets/sounds/lvl 4 sounds/tablett.ogg");               // Tablettwagen springt auf
+		Eintragen("tablett", "res://assets/sounds/lvl 4 sounds/tablett.wav");               // Tablettwagen springt auf
 
 		// --- Hörsaal ---
 		// Eintragen("tafel_warnung", "res://assets/sounds/level/tafel_warnung.ogg");   // Tafel-Angriff kündigt sich an
@@ -410,6 +412,11 @@ public partial class SoundManager : Node
 			// Nur in der Nähe hörbar, weil oft viele gleichzeitig schießen.
 			enemy.Shot += _ => PlayInDerNaeheWennDa(enemy is Tiredness ? "muedigkeit_schuss" : "schuss", enemy);
 		}
+		else if (node is BikeLane radweg)
+		{
+			// Fahrradspur: eigene Regel (siehe FahrradSound), weil die Spur 5000 Pixel lang ist
+			radweg.Triggered += name => FahrradSound(name, radweg);
+		}
 		else if (node is LevelElement element)
 		{
 			// Türen, Kisten, Items, Automaten, Fahrräder, Mensa-Theke, Tafel, Ruhezone ...
@@ -497,6 +504,42 @@ public partial class SoundManager : Node
 		player.GlobalPosition = quelle.GlobalPosition;
 		player.Play();
 		player.Finished += player.QueueFree;
+	}
+
+	// Fahrradspur: Die Spur ist sehr lang (5000 Pixel), der Sound käme sonst aus ihrer Mitte (oft viel zu weit weg).
+	// "fahrrad_klingel": hört man, sobald die Spur auf dem Bildschirm zu sehen ist (egal an welcher Stelle).
+	// "fahrrad_treffer": trifft nur den Spieler selbst → immer hörbar.
+	private void FahrradSound(string name, BikeLane radweg)
+	{
+		if (!IsInstanceValid(radweg))
+			return;
+		if (name != "fahrrad_klingel")
+		{
+			PlayWennDa(name);
+			return;
+		}
+
+		var kamera = GetViewport().GetCamera2D();
+		if (kamera == null)
+		{
+			PlayWennDa(name);
+			return;
+		}
+
+		// Punkt auf der Spur, der der Bildschirmmitte am nächsten ist
+		Vector2 mitte = kamera.GetScreenCenterPosition();
+		Vector2 richtung = radweg.GlobalTransform.X.Normalized();
+		float halbeLaenge = radweg.Length / 2f;
+		float abstandEntlang = Mathf.Clamp((mitte - radweg.GlobalPosition).Dot(richtung), -halbeLaenge, halbeLaenge);
+		Vector2 naechsterPunkt = radweg.GlobalPosition + richtung * abstandEntlang;
+
+		// Ist dieser Punkt auf dem Bildschirm (plus etwas Rand, weil die Spur breit ist)?
+		Vector2 halberBildschirm = GetViewport().GetVisibleRect().Size / kamera.Zoom / 2f;
+		float rand = FahrradRand + radweg.Width / 2f;
+		bool sichtbar = Mathf.Abs(naechsterPunkt.X - mitte.X) <= halberBildschirm.X + rand
+		             && Mathf.Abs(naechsterPunkt.Y - mitte.Y) <= halberBildschirm.Y + rand;
+		if (sichtbar)
+			PlayWennDa(name);
 	}
 
 	private static void PlayDurchsageWennDa(string name)
