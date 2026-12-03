@@ -38,6 +38,9 @@ public partial class SoundManager : Node
 	//   "boss_tot"            – ein Boss wird besiegt (Prüfung bestanden)
 	//   "woche_neu"           – Schulgong, nur einmal beim Spielstart
 	//   "semester_geschafft"  – alle Wochen überlebt
+	//   "sturmangriff"        – Gegner lädt einen Sturmangriff auf (nur in der Nähe)
+	//   "schuss"              – ein Boss schießt (macht Schaden)
+	//   "muedigkeit_schuss"   – die Müdigkeit schießt (kein Schaden, verlangsamt; nur in der Nähe)
 	// Sobald die hier nicht stehen , wird es nicht abgespielt werden automatisch
 	// ======================================
 
@@ -100,6 +103,9 @@ public partial class SoundManager : Node
 		Eintragen("gegner_tot", "res://assets/sounds/enemies/gegner_tot.wav");
 		Eintragen("boss_kommt", "res://assets/sounds/enemies/boss_kommt.mp3");
 		Eintragen("boss_tot", "res://assets/sounds/enemies/boss_tot.wav");
+		Eintragen("sturmangriff", "res://assets/sounds/enemies/sturmangriff.wav");    // Gegner lädt Sturmangriff auf (Hausaufgabenstapel, Bosse) – nur in der Nähe
+		Eintragen("schuss", "res://assets/sounds/enemies/schuss.wav");                // Schuss mit Schaden (Zwischenprüfungen, Professor)
+		Eintragen("muedigkeit_schuss", "res://assets/sounds/enemies/muedigkeit_schuss.wav"); // Müdigkeit schießt (harmlos, kommt OFT → leise)
 
 		//-----------------Semester und Neu Runde Sounds-----------------
 		// Semester (spielen automatisch)
@@ -386,6 +392,10 @@ public partial class SoundManager : Node
 			// Als Durchsage: Musik pausiert, und in der Boss-Woche ersetzt der Boss-Sound den Gong
 			PlayDurchsageWennDa("boss_kommt");
 			boss.Died += _ => PlayWennDa("boss_tot");
+			// Sturmangriff: Boss bleibt stehen und lädt auf – nur in der Nähe hörbar
+			boss.DashStarted += _ => PlayInDerNaeheWennDa("sturmangriff", boss);
+			// Schuss (Fächer oder Ring): Boss-Schüsse machen Schaden → immer hörbar, egal wie weit weg
+			boss.Shot += _ => PlayWennDa("schuss");
 
 			// Nur der Endboss hat Phasen → eigene Boss-Musik mit Liedwechsel in Phase 3
 			if (boss is ExamBoss endboss && endboss.Phases.Count > 0)
@@ -394,6 +404,11 @@ public partial class SoundManager : Node
 		else if (node is Enemy enemy)
 		{
 			enemy.Died += _ => PlayWennDa("gegner_tot");
+			// Sturmangriff (z. B. Hausaufgabenstapel): Gegner bleibt stehen und lädt auf – nur in der Nähe hörbar
+			enemy.DashStarted += _ => PlayInDerNaeheWennDa("sturmangriff", enemy);
+			// Schuss: die Müdigkeit hat einen eigenen, leisen Sound (harmlos), alle anderen den normalen Schuss.
+			// Nur in der Nähe hörbar, weil oft viele gleichzeitig schießen.
+			enemy.Shot += _ => PlayInDerNaeheWennDa(enemy is Tiredness ? "muedigkeit_schuss" : "schuss", enemy);
 		}
 		else if (node is LevelElement element)
 		{
