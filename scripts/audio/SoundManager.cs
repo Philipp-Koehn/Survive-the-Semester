@@ -16,6 +16,14 @@ public partial class SoundManager : Node
 	private const float DurchsageEinblenden = 1.5f;
 	// Wenn der Endboss stirbt: so viele Sekunden wartet das Finale, damit man erst boss_tot hört
 	private const float FinaleNachBossTot = 1.2f;
+	// Wenn die Map wechselt und dort ein anderes Lied läuft: so viele Sekunden aus- und wieder einblenden
+	private const float MusikWechselZeit = 1.0f;
+	// Endboss: ab dieser Phase läuft das Finale-Lied ("boss_musik_finale")
+	private const int BossFinalePhase = 3;
+	// Endboss Phase 3: so viele Sekunden wird das alte Lied ausgeblendet (danach Stille bis zum 1 gegen 1)
+	private const float BossFinaleAusblenden = 0.8f;
+	// Endboss besiegt: so viele Sekunden wird die Boss-Musik ausgeblendet
+	private const float BossTotAusblenden = 1.0f;
 	// Level-Sounds (Spinde, Kisten, Automaten, Türen ...) hört man nur in der Nähe:
 	// ab so vielen Pixeln Entfernung zum Spieler ist es still (Bildschirm ist ca. 1150 × 650 Pixel)
 	private const float LevelHoerweite = 700f;
@@ -44,6 +52,11 @@ public partial class SoundManager : Node
 	private readonly Dictionary<string, ulong> _zuletztGespielt = new();
 	private AudioStreamPlayer _musik;
 	private Node _letzteSzene;
+	private readonly Dictionary<string, string> _musikProOrt = new();
+	private string _ortMusik;            // eigenes Lied der aktuellen Map (null = normale Spielmusik)
+	private AudioStream _naechsteMusik;  // Lied, zu dem gerade sanft gewechselt wird
+	private bool _bossKampf;             // läuft gerade die Endboss-Musik? (dann keine Map-Musik)
+	private bool _musikEndet;            // Musik wird gerade ausgeblendet und gestoppt
 	private AudioStreamPlayer _durchsage; // läuft gerade ein Gong o. Ä.? (dann ist die Musik pausiert)
 	private const float StilleDb = -60f;
 
@@ -65,6 +78,11 @@ public partial class SoundManager : Node
 		//-------------------Arena Sounds-------------------
 		Eintragen("menu_musik", "res://assets/sounds/music/menu.mp3");
 		Eintragen("spiel_musik", "res://assets/sounds/music/spiel_musik.mp3");
+		Eintragen("mensa_musik", "res://assets/sounds/lvl 4 sounds/mensa_musik.mp3");   // eigenes Lied für die Mensa (siehe MusikFuerOrt unten)
+		// Endboss "Der Professor" (spielt automatisch, im ganzen Kampf)
+		Eintragen("boss_musik", "res://assets/sounds/lvl 5 sounds/boss_musik.mp3");                 // Godrick the Grafted (Elden Ring OST)
+		// Optional: eigenes Lied ab Phase 3 (1 gegen 1). Ohne diese Zeile läuft "boss_musik" einfach weiter.
+		// Eintragen("boss_musik_finale", "res://assets/sounds/music/boss_musik_finale.mp3");
 
 		//-------------------Spieler und Waffen Sounds-------------------
 		// Philipp ruft "schaden", "xp" und die Waffen in seinem Code mit SoundManager.PlayWennDa("...") auf.
@@ -135,6 +153,14 @@ public partial class SoundManager : Node
 		MusikFuerSzene("main", "spiel_musik");           // das eigentliche Spiel
 		// ==========================================
 
+		// ===== EIGENES LIED FÜR EINZELNE MAPS =====
+		// Links die Map (so wie sie im Spiel heißt), rechts der Name der Musik von oben.
+		// Maps, die hier nicht stehen, spielen die normale "spiel_musik".
+		// Ist die Musik oben nicht eingetragen, läuft auch hier einfach die normale "spiel_musik".
+		// Mögliche Maps: "Gänge", "Outdoor-Campus", "Bibliothek", "Mensa", "Hörsaal"
+		MusikFuerOrt("Mensa", "mensa_musik");
+		// ==========================================
+
 		GD.Print($"SoundManager: {_sounds.Count} Sounds geladen: {string.Join(", ", _sounds.Keys)}");
 
 		_musik = new AudioStreamPlayer();
@@ -164,6 +190,133 @@ public partial class SoundManager : Node
 		_musikProSzene[szenenName.ToLower()] = musikName;
 	}
 
+	private void MusikFuerOrt(string ortName, string musikName)
+	{
+		_musikProOrt[ortName.ToLower()] = musikName;
+	}
+
+	// Wird aufgerufen, wenn das Spiel auf eine neue Map wechselt (Signal vom WaveManager)
+	private void OrtGewechselt(string ortName)
+	{
+		_musikProOrt.TryGetValue(ortName.ToLower(), out var musik);
+		// Nur wenn die Musik auch eingetragen ist, sonst normale Spielmusik
+		_ortMusik = musik != null && _sounds.ContainsKey(musik) ? musik : null;
+
+		var ziel = _ortMusik ?? "spiel_musik";
+		GD.Print($"SoundManager: Map '{ortName}' → Musik '{ziel}'");
+		if (_bossKampf)
+			return; // im Endboss-Kampf bleibt die Boss-Musik
+		WechsleMusikSanft(ziel);
+	}
+
+	// ===== ENDBOSS-MUSIK =====
+	// Der Endboss ("Der Professor") ist der einzige Boss mit Phasen.
+	// Im ganzen Kampf läuft "boss_musik".
+	// Nur wenn "boss_musik_finale" eingetragen ist: in Phase 3 altes Lied aus, kurze Stille, dann das Finale sofort laut.
+	private void EndbossVerbinden(ExamBoss endboss)
+	{
+		endboss.PhaseChanged += phase =>
+		{
+			if (phase == 1)
+			{
+				// Kommt direkt nach "boss_kommt": PlayMusic wartet von selbst, bis die Durchsage vorbei ist
+				if (!_sounds.ContainsKey("boss_musik"))
+					return;
+				_bossKampf = true;
+				GD.Print("SoundManager: Endboss → Musik 'boss_musik'");
+				PlayMusic("boss_musik");
+			}
+			else if (phase == BossFinalePhase && _sounds.ContainsKey("boss_musik_finale"))
+			{
+				// Die kleinen Gegner lösen sich auf, der Boss pausiert: altes Lied schnell ausblenden
+				_bossKampf = true;
+				MusikAusblenden(BossFinaleAusblenden, stoppen: false);
+			}
+		};
+
+		// Ende der Pause beim Phasenwechsel: jetzt beginnt das 1 gegen 1 → Finale-Lied sofort voll
+		endboss.PhaseTransition += aktiv =>
+		{
+			if (aktiv || endboss.CurrentPhase != BossFinalePhase || !_sounds.ContainsKey("boss_musik_finale"))
+				return;
+			GD.Print("SoundManager: Endboss Phase 3 → Musik 'boss_musik_finale'");
+			PlayMusic("boss_musik_finale");
+		};
+
+		// Boss besiegt: Musik aus, damit "boss_tot" und danach "semester_geschafft" allein laufen
+		endboss.Died += _ =>
+		{
+			if (!_bossKampf)
+				return;
+			_bossKampf = false;
+			MusikAusblenden(BossTotAusblenden, stoppen: true);
+		};
+	}
+
+	// Blendet die Musik aus (und stoppt sie danach, wenn stoppen = true)
+	private void MusikAusblenden(float dauer, bool stoppen)
+	{
+		if (!_musik.Playing)
+		{
+			// Musik ist gerade pausiert (z. B. während einer Durchsage): dann einfach direkt stoppen
+			if (stoppen)
+			{
+				_musik.Stop();
+				_musik.StreamPaused = false;
+			}
+			return;
+		}
+		_naechsteMusik = null;
+		_musikEndet = true;
+		_musikTween?.Kill();
+		_musikTween = CreateTween();
+		_musikTween.TweenProperty(_musik, "volume_db", StilleDb, dauer);
+		_musikTween.TweenCallback(Callable.From(() =>
+		{
+			_musikEndet = false;
+			if (stoppen)
+				_musik.Stop();
+		}));
+	}
+
+	// Wechselt die Musik weich: altes Lied ausblenden, neues Lied einblenden
+	private void WechsleMusikSanft(string name)
+	{
+		if (!_sounds.TryGetValue(name, out var stream))
+			return;
+		if (_naechsteMusik == stream)
+			return; // wechselt schon dahin
+		if (_naechsteMusik == null && _musik.Stream == stream && (_musik.Playing || _musik.StreamPaused))
+			return; // läuft schon
+
+		// Läuft gerade eine Durchsage oder noch gar keine Musik? Dann normal starten
+		// (PlayMusic wartet von selbst, bis die Durchsage vorbei ist)
+		if (_durchsage != null || !_musik.Playing)
+		{
+			PlayMusic(name);
+			return;
+		}
+
+		_naechsteMusik = stream;
+		_musikTween?.Kill();
+		_musikTween = CreateTween();
+		_musikTween.TweenProperty(_musik, "volume_db", StilleDb, MusikWechselZeit);
+		_musikTween.TweenCallback(Callable.From(NaechsteMusikStarten));
+		_musikTween.TweenProperty(_musik, "volume_db", MusikLautstaerke, MusikWechselZeit);
+	}
+
+	// Startet das Lied, zu dem gerade gewechselt wird (erst leise, es wird danach eingeblendet)
+	private void NaechsteMusikStarten()
+	{
+		if (_naechsteMusik == null)
+			return;
+		ImmerWiederholen(_naechsteMusik);
+		_musik.Stream = _naechsteMusik;
+		_naechsteMusik = null;
+		_musik.VolumeDb = StilleDb;
+		_musik.Play();
+	}
+
 	// Merkt automatisch, wenn eine neue Szene startet, und wechselt die Musik
 	public override void _Process(double delta)
 	{
@@ -176,6 +329,10 @@ public partial class SoundManager : Node
 
 		if (_musikProSzene.TryGetValue(szenenName, out var musikName))
 		{
+			// Im Spiel: hat die aktuelle Map ein eigenes Lied, läuft das statt der normalen Spielmusik
+			if (musikName == "spiel_musik" && _ortMusik != null)
+				musikName = _ortMusik;
+
 			GD.Print($"SoundManager: Szene '{szenenName}' gestartet → Musik '{musikName}'");
 			PlayMusic(musikName);
 		}
@@ -229,6 +386,10 @@ public partial class SoundManager : Node
 			// Als Durchsage: Musik pausiert, und in der Boss-Woche ersetzt der Boss-Sound den Gong
 			PlayDurchsageWennDa("boss_kommt");
 			boss.Died += _ => PlayWennDa("boss_tot");
+
+			// Nur der Endboss hat Phasen → eigene Boss-Musik mit Liedwechsel in Phase 3
+			if (boss is ExamBoss endboss && endboss.Phases.Count > 0)
+				EndbossVerbinden(endboss);
 		}
 		else if (node is Enemy enemy)
 		{
@@ -260,6 +421,11 @@ public partial class SoundManager : Node
 		{
 			// Gong und Semester-Ende sind "Durchsagen": Musik pausiert, solange sie laufen
 			// Der Gong kommt nur EINMAL, wenn das Spiel anfängt (nicht bei jeder neuen Woche)
+			// Neues Spiel: erst mal normale Spielmusik, danach je nach Map (siehe MusikFuerOrt)
+			_ortMusik = null;
+			_bossKampf = false;
+			wellen.LocationChanged += (index, ortName) => OrtGewechselt(ortName);
+
 			bool gongSchonGespielt = false;
 			wellen.WeekChanged += _ =>
 			{
@@ -347,10 +513,21 @@ public partial class SoundManager : Node
 		}
 		else if (musik.Playing && !musik.StreamPaused)
 		{
+			// Wird gerade das Lied gewechselt (neue Map)? Dann gleich das neue nehmen
+			_instance.NaechsteMusikStarten();
 			_instance._musikTween?.Kill();
-			_instance._musikTween = _instance.CreateTween();
-			_instance._musikTween.TweenProperty(musik, "volume_db", StilleDb, DurchsageAusblenden);
-			_instance._musikTween.TweenCallback(Callable.From(() => { musik.StreamPaused = true; }));
+			if (_instance._musikEndet)
+			{
+				// Musik sollte gerade sowieso aufhören (z. B. Endboss besiegt): gleich ganz stoppen
+				_instance._musikEndet = false;
+				musik.Stop();
+			}
+			else
+			{
+				_instance._musikTween = _instance.CreateTween();
+				_instance._musikTween.TweenProperty(musik, "volume_db", StilleDb, DurchsageAusblenden);
+				_instance._musikTween.TweenCallback(Callable.From(() => { musik.StreamPaused = true; }));
+			}
 		}
 
 		var player = new AudioStreamPlayer();
@@ -380,8 +557,8 @@ public partial class SoundManager : Node
 	// Macht die Musik kurz leiser und dann sanft wieder normal laut
 	private void MusikKurzLeiser()
 	{
-		if (!_musik.Playing || _durchsage != null)
-			return;
+		if (!_musik.Playing || _durchsage != null || _naechsteMusik != null || _musikEndet)
+			return; // nicht während einer Durchsage oder eines Liedwechsels
 
 		_musikTween?.Kill();
 		_musikTween = CreateTween();
@@ -417,6 +594,15 @@ public partial class SoundManager : Node
 		player.Finished += player.QueueFree;
 	}
 
+	// Musik soll sich immer wiederholen – so muss man in Godot beim Import nicht extra "Loop" anhaken
+	private static void ImmerWiederholen(AudioStream stream)
+	{
+		if (stream is AudioStreamMP3 mp3)
+			mp3.Loop = true;
+		else if (stream is AudioStreamOggVorbis ogg)
+			ogg.Loop = true;
+	}
+
 	// Startet Musik (läuft einfach weiter, wenn dieselbe Musik schon spielt)
 	public static void PlayMusic(string name)
 	{
@@ -430,6 +616,9 @@ public partial class SoundManager : Node
 			return;
 
 		_instance._musikTween?.Kill();
+		_instance._naechsteMusik = null; // ein laufender sanfter Wechsel wird dadurch ersetzt
+		_instance._musikEndet = false;
+		ImmerWiederholen(stream);
 		_instance._musik.Stream = stream;
 
 		// Läuft gerade der Gong? Dann startet die Musik erst, wenn er fertig ist
@@ -453,6 +642,8 @@ public partial class SoundManager : Node
 		if (_instance == null)
 			return;
 		_instance._musikTween?.Kill();
+		_instance._naechsteMusik = null;
+		_instance._musikEndet = false;
 		_instance._musik.Stop();
 		_instance._musik.StreamPaused = false;
 	}

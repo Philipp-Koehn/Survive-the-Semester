@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://f3b7nym2v2ev"
+path="res://.godot/imported/boss_musik.mp3-f5c69329afd4c6b2906806a5ff9302f9.mp3str"
+
+[deps]
+
+source_file="res://assets/sounds/lvl 5 sounds/boss_musik.mp3"
+dest_files=["res://.godot/imported/boss_musik.mp3-f5c69329afd4c6b2906806a5ff9302f9.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

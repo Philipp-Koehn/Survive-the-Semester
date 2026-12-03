@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://dwoee1x43f4pu"
+path="res://.godot/imported/mensa_musik.mp3-83573ecb9544627e48a1558fff928b70.mp3str"
+
+[deps]
+
+source_file="res://assets/sounds/lvl 4 sounds/mensa_musik.mp3"
+dest_files=["res://.godot/imported/mensa_musik.mp3-83573ecb9544627e48a1558fff928b70.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4
