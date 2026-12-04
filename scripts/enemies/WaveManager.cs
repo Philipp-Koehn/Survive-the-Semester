@@ -53,6 +53,9 @@ public partial class WaveManager : Node
 	[Export] public int TestStartWeek = 1;
 	// Test-Option: Gegnerzahl pro Woche mit diesem Faktor (1 = normales Spiel, 0 = Wochen sofort geschafft)
 	[Export] public float TestEnemyCountFactor = 1f;
+	// Test-Option: Spielmodus erzwingen. Auto = RunMode.Current (vom Menü gesetzt), sonst Semester bzw. Endlos.
+	public enum ModeOverride { Auto, Semester, Endless }
+	[Export] public ModeOverride TestMode = ModeOverride.Auto;
 
 	[Export] public int TotalWeeks = 14;
 
@@ -77,6 +80,9 @@ public partial class WaveManager : Node
 	public int WeekRemaining => Mathf.Max(0, WeekTotal - WeekResolved);
 	public bool InWeekBreak { get; private set; }
 
+	// Endlos-Modus (RunMode oder TestMode): nach dem Professor geht es mit der nächsten Runde weiter
+	public bool IsEndless { get; private set; }
+
 	private double _timeLeft;
 	private bool _finished;
 	private readonly Dictionary<ulong, Node2D> _weekEnemies = new(); // noch nicht erledigte Gegner der Woche
@@ -90,6 +96,14 @@ public partial class WaveManager : Node
 
 	public override void _Ready()
 	{
+		IsEndless = TestMode switch
+		{
+			ModeOverride.Semester => false,
+			ModeOverride.Endless => true,
+			_ => RunMode.Current == GameMode.Endless,
+		};
+		GD.Print($"WaveManager: Modus {(IsEndless ? "Endlos" : "Semester")}");
+
 		if (Spawner == null)
 		{
 			GD.PushWarning("WaveManager: Kein Spawner im Inspektor zugewiesen!");

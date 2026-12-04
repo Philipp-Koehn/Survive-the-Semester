@@ -20,6 +20,7 @@ extends SceneTree
 #   ... -- zwischenpruefung <5|10>  Bosswoche: Wochengegner und Helfer insgesamt unter dem Deckel, Woche endet mit dem Boss
 #   ... -- items <ort>        Kisten und Item-Punkte: Anzahl, frei, Loot, Kiste füllt sich pro Woche
 #   ... -- wochenende <fall>  Woche endet durch Besiegen: kills | trittbrett | boss | nachzuegler | notbremse
+#   ... -- modus [endlos]     Spielmodus: Standard Semester, mit TestMode Endlos; Semester-Ablauf unverändert
 # Achtung: Läufe können über MetaProgress Credits in den lokalen Spielstand schreiben.
 # run_tests.sh sichert den Spielstand vorher und stellt ihn danach wieder her.
 
@@ -107,6 +108,14 @@ func _initialize():
 			b.connect("SmallEnemiesDissolved", func(n): eb_events.append(["aufgeloest", n])))
 	elif mode == "durchlaufen" or mode == "dash" or mode == "muedigkeit":
 		wm.set("TestStartWeek", 3); wm.set("MaxWeekDuration", 0.0)
+	elif mode == "modus":
+		rm_endless = args.size() > 1 and args[1] == "endlos"
+		if rm_endless:
+			wm.set("TestMode", 2) # WaveManager.ModeOverride.Endless
+		wm.set("TestEnemyCountFactor", 0.0) # Wochen sofort geschafft
+		wm.set("WeekBreak", 0.05); wm.set("BossWarningTime", 0.05)
+		wm.connect("WeekChanged", func(wk): rm_weeks.append(wk))
+		wm.connect("ExamPhaseStarted", func(): rm_exam = true)
 	elif mode == "zwischenpruefung":
 		wm.set("TestStartWeek", week); wm.set("MaxWeekDuration", 0.0)
 		wm.connect("WeekCleared", func(wk): zp_cleared = t)
@@ -237,6 +246,7 @@ func _process(delta):
 		"durchlaufen": return pass_through_test()
 		"dash": return dash_test()
 		"muedigkeit": return tiredness_test()
+		"modus": return mode_test()
 	return soak_test()
 
 func soak_test() -> bool:
@@ -1966,3 +1976,26 @@ func tiredness_test() -> bool:
 			check(md_projectiles == md_count, "Kein Schuss durch ein Hindernis")
 			return finish()
 	return false
+
+# ---------- Spielmodus (Endlos-Modus Schritt 1) ----------
+
+var rm_endless := false
+var rm_weeks := []
+var rm_exam := false
+
+func mode_test() -> bool:
+	var wm = main.get_node("WaveManager")
+	if not rm_exam:
+		for b in get_nodes_in_group("bosses"): b.call("TakeDamage", 100000000) # Zwischenprüfungen nicht aufhalten
+	if t < 0.5 and not rm_exam: return false
+	if step == 0:
+		step = 1
+		check(wm.get("IsEndless") == rm_endless, "Modus %s (IsEndless = %s)" % ["Endlos" if rm_endless else "Semester (Standard ohne Menü)", wm.get("IsEndless")])
+	# Bis zur Prüfungsphase laufen lassen: Wochen 1-14 in Reihenfolge, dann Prüfungsphase wie im Semester
+	if not rm_exam and t < 30.0: return false
+	var expected := range(1, 15)
+	check(rm_weeks == expected, "Wochen 1-14 der Reihe nach (%s)" % [rm_weeks])
+	check(rm_exam, "Nach Woche 14 beginnt die Prüfungsphase")
+	check(wm.get("CurrentWeek") == 14, "Woche bleibt in der Prüfungsphase 14")
+	return finish()
+
