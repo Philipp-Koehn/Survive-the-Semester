@@ -1,0 +1,11 @@
+Reviewed-Content-Hash: scripts/ui/GameSettings.cs 736be29a5d919dc0d47442c9ff6c6d184cb2c21b
+Reviewed-Content-Hash: scripts/ui/SettingsPanel.cs f6ac39f3234eab9fb8b8426a165dad7f57616f98
+Reviewed-Content-Hash: scripts/ui/PauseMenu.cs f6312ad4371c4198f8804193c229776c50e1a421
+Reviewed-Content-Hash: scripts/ui/BossDisplay.cs c5c3660187ceff4641a19c0da2e1bfbb8b00ddd9
+Reviewed-Content-Hash: scripts/ui/BuffDisplay.cs 22265315bbcfddc00233e77e14be70aeb9b6aea8
+Reviewed-Content-Hash: scripts/ui/MainMenu.cs 5cf33753fdb5dcd9c9e643b5573e91f601a4fd5a
+Reviewed-Content-Hash: scripts/Player/Weapons/Weapon.cs d485d6fc7145fe261e90808f35d3f8a764b27125
+Reviewed-Content-Hash: scenes/ui/einstellungen.tscn dd778e660ac670a0501cc27963e16c9a0d91335a
+Reviewed-Content-Hash: scenes/ui/hud.tscn afdcca20e617a2d880c21c29fd10149ed6759e9f
+Reviewed-Content-Hash: scenes/ui/hauptmenue.tscn 9a50e00c3d1fda2ce1d6ca89a8c731c65ad507e5
+Reviewed-Content-Hash: assets/ui/theme.tres 640719e65e2ea4de37abe8803f1a166c335a0e4e

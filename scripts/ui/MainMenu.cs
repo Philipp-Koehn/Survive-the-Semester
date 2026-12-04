@@ -1,8 +1,8 @@
 using Godot;
 
 /// <summary>
-/// The main menu (stories 021, 022): "Start" begins a new run by loading the game scene, "Upgrades" opens the shop,
-/// "Beenden" closes the game.
+/// The main menu (stories 021, 022, 026): "Start" begins a new run by loading the game scene, "Upgrades" opens the shop,
+/// "Einstellungen" shows the settings, "Beenden" closes the game.
 /// Mouse and keyboard share one selection: hovering a button focuses it.
 /// </summary>
 public partial class MainMenu : Control
@@ -18,15 +18,32 @@ public partial class MainMenu : Control
     /// <inheritdoc/>
     public override void _Ready()
     {
+        GameSettings.ApplyOnce();
+
         var start = GetNode<Button>("%StartButton");
         var upgrades = GetNode<Button>("%UpgradesButton");
+        var settingsButton = GetNode<Button>("%SettingsButton");
         var quit = GetNode<Button>("%QuitButton");
+        var settings = GetNode<SettingsPanel>("%Settings");
+        var menu = GetNode<Control>("Margin");
 
         start.Pressed += StartRun;
         upgrades.Pressed += OpenShop;
+        // The menu is hidden meanwhile, so the keyboard cannot reach the buttons behind the settings.
+        settingsButton.Pressed += () =>
+        {
+            menu.Visible = false;
+            settings.Open();
+        };
+        settings.Closed += () =>
+        {
+            menu.Visible = true;
+            settingsButton.GrabFocus();
+        };
         quit.Pressed += () => GetTree().Quit();
         HoverFocus.Follow(start);
         HoverFocus.Follow(upgrades);
+        HoverFocus.Follow(settingsButton);
         HoverFocus.Follow(quit);
 
         start.GrabFocus();

@@ -1,4 +1,4 @@
-# Spieler- und UI-Schnittstellen (Stand: 03.12.2026)
+# Spieler- und UI-Schnittstellen (Stand: 04.12.2026)
 
 > Written for: das Team. Menü und Ingame-Interface liegen seit dem 03.12.2026 bei Philipp.
 
@@ -11,6 +11,10 @@
 | HUD | `scenes/ui/hud.tscn`, letzter Knoten in `main.tscn` | `scripts/ui/Hud.cs` |
 | Level-Up-Auswahl | Teil von `hud.tscn` | `scripts/ui/LevelUpPanel.cs` |
 | Niederlage und Sieg | Teil von `hud.tscn` | `scripts/ui/EndScreen.cs` |
+| Boss-Leiste, Boss-Warnung, Ortsanzeige | Teil von `hud.tscn` | `scripts/ui/BossDisplay.cs` |
+| Kaffee-Buff und Becher-Cooldown | Teil von `hud.tscn` | `scripts/ui/BuffDisplay.cs` |
+| Pausenmenü | Teil von `hud.tscn` | `scripts/ui/PauseMenu.cs` |
+| Einstellungen (Hauptmenü und Pause) | `scenes/ui/einstellungen.tscn` | `scripts/ui/SettingsPanel.cs`, `GameSettings.cs` |
 
 Aussehen: `assets/ui/theme.tres` (Schrift Jersey 10, Lizenz liegt daneben). Neue Screens bitte mit diesem Theme bauen.
 
@@ -24,6 +28,18 @@ Der Shop zeigt, was `MetaProgress.GetPurchaseList()` liefert. Preise und Namen s
 - `RunManager.LeaveToMenu()` hebt die Pause auf und lädt `MainMenuScenePath`.
 - Ohne Endscreen (`HasEndScreen` ist false) wechselt der Tod nach `LeaveDelay` Sekunden selbst ins Menü.
 
+## Pause
+
+- Esc öffnet und schließt das Pausenmenü. Es öffnet nur, wenn `GetTree().Paused` false ist, also nie über Level-Up-Auswahl oder Endscreen.
+- Kommt währenddessen `OptionsOffered` oder `RunEnded`, verschwindet das Menü und die Pause bleibt beim neuen Besitzer.
+- Wer das Spiel selbst pausiert und dabei ein eigenes Fenster zeigt, braucht nichts weiter zu tun.
+- "Hauptmenü" ruft `RunManager.LeaveToMenu()` auf; der abgebrochene Run gibt keine Credits.
+
+## Einstellungen
+
+- Gespeichert in `user://settings.cfg`: `[audio] master_volume` (0 bis 1) und `[video] fullscreen`.
+- Die Lautstärke geht auf den Master-Bus. Eigene Busse sollten über `Master` laufen, damit der Regler weiter wirkt.
+
 ## Signale für Anzeigen
 
 | Signal | Wann |
@@ -33,6 +49,10 @@ Der Shop zeigt, was `MetaProgress.GetPurchaseList()` liefert. Preise und Namen s
 | `ExperienceSystem.XpChanged(xp, xpNeeded, level)` | XP oder Level geändert |
 | `UpgradeManager.OptionsOffered` | Level-Up-Auswahl öffnet, Optionen in `Offered` |
 | `UpgradeManager.ChoiceClosed` | Auswahl gewählt oder verworfen |
+| `WaveManager.BossWarning`, `BossSpawned`, `LocationChanged` | Warnung, Boss-Leiste, Ortsanzeige (`BossDisplay`) |
+| `Boss.HealthChanged(health, maxHealth)` | Stand und Maximum der Boss-Leiste |
+
+Ohne Signal liest die Buff-Anzeige `PlayerStats.BuffTimeLeft`, `IsBuffActive` und `Weapon.CooldownLeft` jeden Frame.
 
 ## Offen: Grafik für Waffen und Upgrades (Fabian)
 
