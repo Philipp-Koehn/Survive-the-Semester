@@ -2351,3 +2351,130 @@ gained = Mathf.Max(1, Mathf.RoundToInt(gained * enemy.XpMultiplier));
 ### Schnell im Spiel ansehen
 `main.tscn` → `WaveManager`: `Test Start Week` = 9 (Mensa, viele Stapel), mit F6 starten. Danach zurück auf 1, nicht
 committen.
+
+## 48. Neue Kurve (mehr Gegner, schwerer) und Boss-Hitbox
+
+**Datum:** 04.12.2026
+**Dateien:** `data/Enemies/semester_balance.tres`, `data/Enemies/endless_balance.tres`, `scripts/enemies/EndlessBalance.cs`,
+`scenes/enemies/professor.tscn`, `midterm_exam.tscn`, `midterm_programming.tscn`, `tests/headless/*`,
+`docs/endlos-modus.md`
+
+### Neue Kurve (Semester)
+
+Jede Woche +12–20 % Gegner statt bisher etwa +8 %. „Echt" = mit den Deadlines aus der Teilung der Stapel (Abschnitt 47).
+
+| Woche | Gegner alt → neu | echt neu | Intervall | pro Spawn | Max | Leben × alt → neu | Schaden × |
+|---|---|---|---|---|---|---|---|
+| 1 | 20 → 25 | 25 | 1,2 | 1 | 32 | 1,00 → 1,00 | 1,00 |
+| 2 | 22 → 30 | 30 | 1,1 | 1 | 34 | 1,06 → 1,07 | 1,00 |
+| 3 | 24 → 35 | 35 | 1,0 | 1 | 38 | 1,12 → 1,14 | 1,00 |
+| 4 | 26 → 40 | 40 | 0,9 | 1 | 42 | 1,18 → 1,21 | 1,00 |
+| 5 (Zwischenprüfung) | 18 → 24 | ≈ 34 | 1,0 | 1 | 18 | 1,24 → 1,28 | 1,00 |
+| 6 | 30 → 48 | ≈ 64 | 1,6 | 2 | 46 | 1,30 → 1,36 | 1,00 |
+| 7 | 34 → 56 | ≈ 75 | 1,45 | 2 | 50 | 1,36 → 1,44 | 1,05 |
+| 8 | 38 → 64 | ≈ 85 | 1,3 | 2 | 54 | 1,42 → 1,52 | 1,10 |
+| 9 | 44 → 74 | ≈ 111 | 1,2 | 2 | 58 | 1,48 → 1,60 | 1,15 |
+| 10 (Zwischenprüfung) | 30 → 40 | ≈ 60 | 1,1 | 2 | 24 | 1,54 → 1,68 | 1,20 |
+| 11 | 60 → 92 | ≈ 138 | 1,0 | 2 | 62 | 1,60 → 1,78 | 1,25 |
+| 12 | 75 → 108 | ≈ 162 | 1,0 | 3 | 66 | 1,66 → 1,88 | 1,30 |
+| 13 | 90 → 122 | ≈ 183 | 0,9 | 3 | 70 | 1,72 → 1,98 | 1,35 |
+| 14 | 100 → 135 | ≈ 203 | 0,85 | 3 | 74 | 1,78 → 2,08 | 1,40 |
+| Prüfungsphase | – | – | 1,6 | 2 | – | 1,78 → 2,08 | 1,40 |
+
+- **Bosswochen (Variante a):** weiter weniger Gegner als die Woche davor, damit man sich auf den Boss konzentrieren kann.
+  Die Zwischenprüfungen bringen eigene Helfer mit (Programmieren: 8 Stapel, durch die Teilung bis zu 24 Gegner).
+- **Gegnermix früher:** Deadline ab Woche 2 (statt 3), Müdigkeit ab Woche 3 (statt 4). Stapel weiter ab 5, Trittbrettfahrer ab 6.
+- **Kontaktschaden:** `WeekBalance.DamageMultiplier` gilt jetzt auch im Semester: bis Woche 6 1,0, dann +0,05 pro Woche.
+- **Tempo:** unverändert. Ein Tempo-Faktor kommt mit „Hektik" in Etappe 2.
+- **Gesamt:** Gegner × Leben in Woche 14 etwa +58 %. Mehr Kills bringen auch mehr XP. Alles ist in der `.tres`
+  einstellbar und soll nach dem Probespielen nachgestellt werden.
+- **Endlos:** Die Startwerte sind die neue Woche 14 (135 Gegner, 0,85 s, Max 74, Leben 2,08, Schaden 1,40). Die
+  Grenzen sind jetzt 250 Gegner pro Woche und 0,5 s Intervall, Max. gleichzeitig bleibt 100 (bis zu den SOAK-Läufen).
+  Tabelle: `docs/endlos-modus.md`.
+
+### Boss-Hitbox
+
+Alle Bosse nutzen noch das Platzhalter-Bild `icon.svg` (abgerundetes Quadrat). Die Ecken ragten etwa 20 % aus der Hitbox.
+
+| Boss | Bild | Hitbox alt → neu | Bild in der Hitbox (gemessen) | Hitbox außerhalb des Bildes |
+|---|---|---|---|---|
+| Zwischenprüfung Mathe | 128 px × 1,2 | 75 → **84** | 89,4 % | 5,5 % |
+| Zwischenprüfung Programmieren | 128 px × 1,2 | 75 → **84** | 89,4 % | 5,5 % |
+| Professor | 128 px × 1,8 | 112 → **125** | 88,8 % | 4,4 % |
+
+- Kreis statt Rechteck, weil der Locher bis zum Rand über `BodyRadiusCached` misst. Das stimmt nur bei Kreisen genau.
+- Professor Phase 3: `PreferredDistance` 400 → **350**. Er hält also 290–410 px Abstand statt 340–460, sein Rand ist
+  dann 165–285 px weg.
+- Kommt echte Boss-Grafik, misst `boss_treffer` die Abdeckung an den neuen Pixeln automatisch neu.
+
+### Der Stift und die Bosse (Philipps Code, nur geprüft)
+
+Der Stift ist **kein** Area2D und kein Körper und hat keine `collision_mask`. Er rechnet nur mit Abständen zur
+**Mitte** des Gegners. Die Boss-Hitbox ist ihm deshalb egal. Einen normalen Schuss trifft er immer: Er fliegt auf die
+Mitte zu (11,7 px pro Frame, Treffer ab 16 px Abstand), es gibt kein Durchrutschen. Die Hitbox ist auch nie aus, weder
+im Sturmangriff noch in der Wechselpause. In der Wechselpause nimmt der Boss absichtlich keinen Schaden.
+
+Warum der Stift die Bosse trotzdem „nicht immer trifft":
+1. **Reichweite bis zur Mitte:** Der Stift sucht sein Ziel mit Reichweite 250 bis zur *Mitte*. Der Professor hält
+   290–410 px Mitte-Abstand. Der Stift schießt deshalb oft gar nicht auf ihn, obwohl sein Rand sichtbar nah ist.
+2. **Durchschlag (Ultimate) zählt nur die Mitte:** Ein Gegner zählt nur, wenn seine *Mitte* höchstens 20 px neben der
+   Flugbahn liegt. Läuft der Boss seitlich, fliegt der Stift sichtbar durch ihn hindurch, ohne zu treffen.
+
+**Was Philipp ändern müsste (Text zum Weitergeben):**
+
+> **1. `Weapon.FindNearestEnemy` bis zum Rand messen** (wie `HolePunchWeapon.DistanceToEdge`). Statt
+> `float distance = GlobalPosition.DistanceTo(enemy.GlobalPosition);`:
+> ```csharp
+> float radius = enemy is Enemy body ? body.BodyRadiusCached : 0.0f;
+> float distance = Mathf.Max(0.0f, GlobalPosition.DistanceTo(enemy.GlobalPosition) - radius);
+> ```
+> Das gilt für alle Waffen, die `FindNearestEnemy` nutzen. Kleine Gegner haben 18–50 px Radius, die Reichweite wirkt
+> dort also etwas größer.
+>
+> **2. `PenProjectile.HitAlongPath` mit Körper-Radius.** Pro Gegner `float r = enemy is Enemy body ? body.BodyRadiusCached : 0.0f;`
+> und die Bedingungen erweitern:
+> ```csharp
+> if (along < -r || along < previous - PierceHalfWidth - r || along > _travelled + r
+>     || offset.Length() > PierceRange + r
+>     || (offset - Direction * along).Length() > PierceHalfWidth + r
+>     || !_pierced.Add(enemy.GetInstanceId()))
+> {
+>     continue;
+> }
+> ```
+>
+> **3. Optional: keine Ziele in der Wechselpause.** In der Wechselpause nimmt der Boss keinen Schaden, der Schuss ist
+> verschenkt. Filter beim Zielen: `FindNearestEnemy(e => e is not ExamBoss { IsTransitioning: true })`. Oder ein sichtbarer
+> „geblockt"-Effekt.
+
+### Test
+- **`boss_treffer prof|zp|zpp`:**
+  - **A:** Undurchsichtige Pixel des Bildes × scale gegen den Hitbox-Kreis. Mindestens 88 % des Bildes liegen in der
+    Hitbox, höchstens 10 % der Hitbox liegt außerhalb des Bildes.
+  - **B:** Physik-Abfrage aus 16 Winkeln: 3 px innerhalb trifft, 4 px außerhalb nicht. Das gilt beim Erscheinen, im
+    Sturmangriff (Programmieren, Professor Phase 2) und in der Wechselpause (Professor). Hitbox und Ebene werden jeden
+    Frame geprüft.
+  - **C:** Der echte Stift (`Pen.tscn`) aus 16 Winkeln, 220 px von der Mitte: 16 von 16 Treffern.
+  - **D (`[INFO]`, zählt nicht):** Rand 200 px weg, aber Mitte weiter als 250: heute 0 von 8 (Fix 1). Durchschlag bei
+    seitlich laufendem Boss: heute 0 von 8 (Fix 2). Nach Philipps Fix werden daraus echte Checks.
+- **Angepasst:**
+  - `endlos_kurve`: neue Tabelle, Anschluss an Woche 14 auch beim Schaden, Semester-Schaden 1,0 bis Woche 6, dann bis 1,40.
+  - `wochenende`: neue Faktoren für dieselbe Gegnerzahl.
+  - `zwischenpruefung`: Grenzen 24/40 Wochengegner, 24/28 gleichzeitig. Außerdem zählt der Test nur noch Boss-Geschosse:
+    Die verlangsamenden der Müdigkeit wurden bisher bei der „größten Salve" mitgezählt.
+  - `teilen`: Kontaktschaden mit Wochenfaktor. `teilen_woche`: Faktor 0,03.
+  - `spender mensa`: Prüfte das Leben aus dem Tablettwagen mit nur 4 Würfen bei 60 % und schlug deshalb in etwa 2,6 %
+    der Läufe zufällig fehl. Jetzt mindestens 10 Teile, und der Test wartet, bis das letzte gelandet ist (ein Teil im
+    Flug liegt noch an der Klappe und zählte sonst als „in Hindernis").
+
+### Schnell anspielen
+`main.tscn` → `WaveManager` → `Test Start Week`, mit F6 starten, danach zurück auf 1:
+- **1:** neuer Anfang (25 Gegner, Deadline ab Woche 2)
+- **4:** letzte normale Woche vor der ersten Zwischenprüfung (40 Gegner)
+- **5:** Zwischenprüfung Mathe mit größerer Hitbox
+- **9:** viele Stapel und Teilungen, Schaden steigt
+- **10:** Zwischenprüfung Programmieren (Sturmangriff, Hitbox 84)
+- **14:** Höhepunkt (135 Gegner, Leben ×2,08, Schaden ×1,40)
+- **15:** Prüfungsphase mit dem Professor (Phase 3 jetzt näher)
+- Endlos: `Test Mode` = Endless, `Test Start Week` = 15 oder 25
+
