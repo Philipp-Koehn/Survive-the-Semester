@@ -2245,3 +2245,36 @@ Leben (3000), Schwellen, Kontaktschaden und Phase 1 bleiben gleich. In Phase 1 s
 - **Tim:** Sounds für `Enemy.Shot`, `EnemyProjectile.HitPlayer` (optional) und `ExamBoss.HealthRefilled`.
 - **Philipp:** Das Finale dauert länger (Balancing). `ApplySlow` wird jetzt auch aus der Ferne ausgelöst, an seinem Code
   ändert sich nichts.
+
+## 46. Endlos-Modus, Etappe 1 (Modus, Kurve, Runden, Boss-Skalierung)
+
+**Datum:** 04.12.2026
+**Dateien:** `scripts/enemies/RunMode.cs`, `EndlessBalance.cs`, `EndlessPlan.cs`, `WaveManager.cs`, `EnemySpawner.cs`,
+`Enemy.cs`, `WeekBalance.cs`, `data/Enemies/endless_balance.tres`, `tests/headless/*`
+**Ausführlich fürs Team:** `docs/endlos-modus.md`
+
+- **Modus:** `RunMode.Current` (Semester oder Endless, Standard Semester), im WaveManager `IsEndless`. Für Tests
+  `WaveManager.TestMode` (Auto/Semester/Endless). Im Semester gibt es kein `EndlessPlan`, der Ablauf ist unverändert.
+- **Ablauf:** Runde 1 = Semester (Woche 1–14 + Professor). Danach Semesterferien (8 s, Schild voll, +25 % Leben, kleine
+  Gegner lösen sich auf), dann Runden mit 10 Wochen + Professor. Wochen zählen weiter (Runde 2 = 15–24).
+  Orte im Kreis, je 2 Wochen. Zwischenprüfungen in Woche 4 (Mathe) und 8 (Programmieren) der Runde.
+- **Kurve ab Woche 15:** `EndlessBalance` (Startwert, Zuwachs pro Woche, Grenze), n = Woche − 14. Leben +6 % pro Woche
+  ohne Grenze. Neu in `WeekBalance`: `DamageMultiplier` für den Kontaktschaden normaler Gegner (im Semester 1).
+- **Notbremse:** ab Woche 15 `EndlessBalance.MaxWeekDuration` = 300 s (Semesterwochen weiter 240 s, 0 = aus gilt für beide).
+- **Bosse:** `EndlessPlan.ScaleBoss` vor dem Einfügen (`EnemySpawner.Place`/`PlaceAt`). Leben × (1 + 0,6k), Intervalle
+  × 0,9ᵏ (min. 0,65), Schaden × (1 + 0,15k) (max. 2), Tempo + 5 % pro Runde (max. +20 %), Kontingent × (1 + 0,25k),
+  Helfer gleichzeitig + 2k (max. 20); k = Runde − 1. **Die Phasen werden vorher kopiert** (`Duplicate`), sonst würden
+  die gemeinsamen `BossPhase`-Ressourcen der Szene mitverändert. Ein Test prüft das (schlägt ohne Kopie an).
+- **Neue Signale:** `WaveManager.EndlessRoundStarted(round)`, `EndlessRoundCleared(round)`. Eigenschaften
+  `CurrentRound`, `WeekInRound`, `InSemesterBreak`, `WeekDurationLimit`, `Endless`.
+
+### Test
+- Neu: `modus` und `modus endlos` (Woche 1–14 wie im Semester), `endlos_kurve` (Woche 15–100 = Formel, Stichproben der
+  Plan-Tabelle, Anschluss an Woche 14), `endlos_start 15/18/22/25/50`, `endlos_runde 13/23` (Semester → Runde 2 und
+  Runde 2 → 3), `endlos_boss prof 1/2/4` und `zp 1/2/3`.
+- `soak_endlos 30/50` (je 120 s) läuft nur mit `SOAK=1 bash tests/headless/run_tests.sh`.
+- Komplette Suite grün, siehe Commit-Nachrichten.
+
+### Noch nicht drin (Etappe 2)
+Elite-Gegner, Themenwochen, Hektik, Meilensteine, Doppelprüfung, Obergrenzen für Geschosse und eigene Drops,
+Rekorde (`EndlessRecords`, `user://endless_records.json`).
