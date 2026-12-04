@@ -112,10 +112,14 @@ public partial class EnemySpawner : Node2D
 	}
 
 	// Erzeugt einen Gegner der Szene genau an einer Stelle (z. B. Boss am Ort des vorherigen)
-	public Node2D SpawnSceneAt(PackedScene scene, Vector2 position)
+	public Node2D SpawnSceneAt(PackedScene scene, Vector2 position) =>
+		scene == null ? null : PlaceAt(scene.Instantiate<Node2D>(), position);
+
+	// Fügt einen schon erzeugten, noch nicht eingefügten Gegner genau an einer Stelle ein
+	// (der WaveManager passt Bosse im Endlos-Modus vorher an)
+	public Node2D PlaceAt(Node2D enemy, Vector2 position)
 	{
-		if (scene == null) return null;
-		var enemy = scene.Instantiate<Node2D>();
+		if (enemy == null) return null;
 		GetParent().AddChild(enemy);
 		enemy.GlobalPosition = position;
 		return enemy;
@@ -130,8 +134,18 @@ public partial class EnemySpawner : Node2D
 	public Node2D SpawnScene(PackedScene scene)
 	{
 		if (scene == null || !EnsurePlayer()) return null;
+		return Place(scene.Instantiate<Node2D>());
+	}
 
-		var enemy = scene.Instantiate<Node2D>();
+	// Wie SpawnScene, aber für einen schon erzeugten, noch nicht eingefügten Gegner
+	public Node2D Place(Node2D enemy)
+	{
+		if (enemy == null) return null;
+		if (!EnsurePlayer())
+		{
+			enemy.Free();
+			return null;
+		}
 		Vector2 pos = FindSpawnPosition(SpawnPlacement.BodyRadius(enemy));
 		GetParent().AddChild(enemy);
 		enemy.GlobalPosition = pos;

@@ -524,6 +524,11 @@ public partial class WaveManager : Node
 	{
 		if (scene == null) return null;
 
+		// Endlos-Modus: Boss vor dem Einfügen für die Runde stärker machen (Runde 1 bleibt unverändert)
+		var instance = scene.Instantiate<Node2D>();
+		if (instance is Boss scaled)
+			Endless?.ScaleBoss(scaled, CurrentRound);
+
 		Boss boss;
 		if (_plannedBossPosition is Vector2 planned)
 		{
@@ -532,11 +537,11 @@ public partial class WaveManager : Node
 			if (pos.DistanceTo(planned) > 1f)
 				GD.Print($"Boss-Stelle angepasst: {planned.Round()} -> {pos.Round()}");
 			_plannedBossPosition = null;
-			boss = Spawner.SpawnSceneAt(scene, pos) as Boss;
+			boss = Spawner.PlaceAt(instance, pos) as Boss;
 		}
 		else
 		{
-			boss = Spawner.SpawnScene(scene) as Boss;
+			boss = Spawner.Place(instance) as Boss;
 		}
 		if (boss == null) return null;
 

@@ -57,6 +57,10 @@ run endlos_kurve &
 for w in 13 23; do run endlos_runde "$w" & done
 for w in 15 18 22 25 50; do run endlos_start "$w" & done
 wait
+# Boss-Skalierung im Endlos-Modus: Professor Runde 1/2/4, Zwischenprüfung Runde 1/2/3
+for r in 1 2 4; do run endlos_boss prof "$r" & done
+for r in 1 2 3; do run endlos_boss zp "$r" & done
+wait
 for c in kills trittbrett boss nachzuegler notbremse; do run wochenende "$c" & done
 wait
 for l in gaenge campus bibliothek mensa hoersaal; do run items "$l" & done

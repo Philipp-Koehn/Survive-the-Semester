@@ -24,6 +24,7 @@ extends SceneTree
 #   ... -- endlos_start <woche>  Endlos-Start in Woche 15+: Runde, Woche der Runde, Ort, Spawner-Werte, Mix, Zwischenprüfung, Schaden
 #   ... -- endlos_runde [start]  Rundenende ab Woche start (23 = Runde 2, 13 = Semester): Prüfungsphase, Professor,
 #                             Semesterferien (Heilung, Auflösen), nächste Runde in den Gängen
+#   ... -- endlos_boss <prof|zp> <runde>  Boss-Skalierung pro Runde (Tabelle), Original-Szene und Phasen bleiben unverändert
 #   ... -- soak_endlos <woche> <sekunden>  Dauerlauf im Endlos-Modus (nur mit SOAK=1 in run_tests.sh)
 #   ... -- modus [endlos]     Spielmodus: Standard Semester, mit TestMode Endlos; Semester-Ablauf unverändert
 # Achtung: Läufe können über MetaProgress Credits in den lokalen Spielstand schreiben.
@@ -139,6 +140,17 @@ func _initialize():
 			var stats = player.get_node("PlayerStats")
 			stats.call("TakeDamage", 600000)
 			er_hp_before = stats.get("Health"))
+	elif mode == "endlos_boss":
+		ebs_kind = args[1]
+		ebs_round = int(args[2])
+		var start: int
+		if ebs_kind == "prof":
+			start = 14 if ebs_round <= 1 else 14 + (ebs_round - 1) * 10   # letzte Woche der Runde
+			wm.set("TestEnemyCountFactor", 0.0); wm.set("WeekBreak", 0.05); wm.set("ExamBossDelay", 0.3)
+		else:
+			start = 5 if ebs_round <= 1 else 15 + (ebs_round - 2) * 10 + 3 # Woche 4 der Runde (Semester: Woche 5)
+		wm.set("TestMode", 2); wm.set("TestStartWeek", start); wm.set("MaxWeekDuration", 0.0)
+		wm.connect("BossSpawned", func(b): ebs_boss = b)
 	elif mode == "soak_endlos":
 		wm.set("TestMode", 2); wm.set("TestStartWeek", week)
 	elif mode == "modus":
@@ -186,8 +198,10 @@ func _initialize():
 	if mode == "endlos_start":
 		main.get_node("EnemySpawner").process_mode = Node.PROCESS_MODE_DISABLED
 		player.get_node("WeaponInventory").process_mode = Node.PROCESS_MODE_DISABLED
-	if mode == "endlos_runde":
+	if mode == "endlos_runde" or mode == "endlos_boss":
 		player.get_node("WeaponInventory").process_mode = Node.PROCESS_MODE_DISABLED
+	if mode == "endlos_boss":
+		main.get_node("EnemySpawner").process_mode = Node.PROCESS_MODE_DISABLED
 	if mode == "zwischenpruefung": # Spieler besiegt die Gegner im Test selbst
 		player.get_node("WeaponInventory").process_mode = Node.PROCESS_MODE_DISABLED
 	print("[TEST] Modus ", mode, " Woche ", week, " Dauer ", duration)
@@ -288,6 +302,7 @@ func _process(delta):
 		"endlos_kurve": return endless_curve_test()
 		"endlos_start": return endless_start_test()
 		"endlos_runde": return endless_round_test()
+		"endlos_boss": return endless_boss_test()
 	return soak_test()
 
 func soak_test() -> bool:
@@ -2214,4 +2229,82 @@ func endless_round_test() -> bool:
 	check(not paused, "Run läuft weiter (Spiel nicht pausiert, kein Run-Ende)")
 	return finish()
 
+# ---------- Boss-Skalierung (Endlos-Modus Schritt 4) ----------
+
+var ebs_kind := ""
+var ebs_round := 1
+var ebs_boss: Node = null
+
+# Originalwerte der Szenen (scenes/enemies/professor.tscn, midterm_exam.tscn)
+const PROF_ORIG := {"hp": 3000, "contact": 25, "enter3": 1500, "p1_aimed": 2.2, "p1_dmg": 8, "p1_quota": 25, "p1_speed": 60.0,
+	"p2_ground": 20, "p2_dash": 5.0, "p2_quota": 20, "p2_minion_total": 8}
+const ZP_ORIG := {"hp": 500, "contact": 15, "dmg": 6, "aimed": 3.5, "summon": 5.0, "minion_total": 15, "speed": 70.0}
+# Plan-Tabelle: Professor-Leben / Phase-3-Auffüllen und Zwischenprüfung je Runde
+const PROF_TABLE := {1: [3000, 1500], 2: [4800, 2400], 3: [6600, 3300], 4: [8400, 4200], 5: [10200, 5100]}
+const ZP_TABLE := {1: 500, 2: 800, 3: 1100, 4: 1400, 5: 1700}
+
+func scaled_int(v: int, f: float) -> int: return v if v <= 0 else max(1, roundi(v * f))
+
+func endless_boss_test() -> bool:
+	if ebs_boss == null or not is_instance_valid(ebs_boss):
+		if t > 20.0:
+			check(false, "Boss ist erschienen")
+			return finish()
+		return false
+	var k: int = max(0, ebs_round - 1)
+	var eb = load(ENDLESS_BALANCE)
+	var hp: float = 1.0 + eb.get("BossHealthPerRound") * k
+	var iv: float = max(eb.get("BossIntervalFactorMin"), pow(eb.get("BossIntervalFactorPerRound"), k))
+	var dm: float = min(eb.get("BossDamageMax"), 1.0 + eb.get("BossDamagePerRound") * k)
+	var sp: float = 1.0 + min(eb.get("BossSpeedMax"), eb.get("BossSpeedPerRound") * k)
+	var rf: float = 1.0 + eb.get("BossReinforcementPerRound") * k
+	var b = ebs_boss
+	var bad := []
+	if ebs_kind == "prof":
+		check(b.get("BossName") == "Der Professor", "Professor am Ende von Runde %d" % ebs_round)
+		check(b.get("MaxHealth") == PROF_TABLE[ebs_round][0], "Leben %d (Tabelle %d)" % [b.get("MaxHealth"), PROF_TABLE[ebs_round][0]])
+		var ph: Array = b.get("Phases")
+		check(ph[2].get("EnterHealth") == PROF_TABLE[ebs_round][1], "Phase 3 füllt auf %d auf (Tabelle %d)" % [ph[2].get("EnterHealth"), PROF_TABLE[ebs_round][1]])
+		if b.get("ContactDamage") != scaled_int(PROF_ORIG["contact"], dm): bad.append("Kontaktschaden %d" % b.get("ContactDamage"))
+		if not is_equal_approx(ph[0].get("AimedInterval"), PROF_ORIG["p1_aimed"] * iv): bad.append("P1 Salve %.3f" % ph[0].get("AimedInterval"))
+		if ph[0].get("ProjectileDamage") != scaled_int(PROF_ORIG["p1_dmg"], dm): bad.append("P1 Geschoss %d" % ph[0].get("ProjectileDamage"))
+		if ph[0].get("ReinforcementQuota") != scaled_int(PROF_ORIG["p1_quota"], rf): bad.append("P1 Kontingent %d" % ph[0].get("ReinforcementQuota"))
+		if not is_equal_approx(ph[0].get("Speed"), PROF_ORIG["p1_speed"] * sp): bad.append("P1 Tempo %.2f" % ph[0].get("Speed"))
+		if ph[1].get("GroundDamage") != scaled_int(PROF_ORIG["p2_ground"], dm): bad.append("P2 Boden %d" % ph[1].get("GroundDamage"))
+		if not is_equal_approx(ph[1].get("DashInterval"), PROF_ORIG["p2_dash"] * iv): bad.append("P2 Sturm %.3f" % ph[1].get("DashInterval"))
+		if ph[1].get("ReinforcementQuota") != scaled_int(PROF_ORIG["p2_quota"], rf): bad.append("P2 Kontingent %d" % ph[1].get("ReinforcementQuota"))
+		if ph[1].get("MinionTotal") != PROF_ORIG["p2_minion_total"]: bad.append("P2 Helfer insgesamt %d" % ph[1].get("MinionTotal"))
+		# laufende Werte = Phase 1 (beim Erscheinen übernommen)
+		if not is_equal_approx(b.get("AimedInterval"), ph[0].get("AimedInterval")) or b.get("ProjectileDamage") != ph[0].get("ProjectileDamage"):
+			bad.append("Phase 1 nicht übernommen")
+		if b.get("PhaseEnemiesTotal") != ph[0].get("ReinforcementQuota"): bad.append("Kontingent-Anzeige %d" % b.get("PhaseEnemiesTotal"))
+		check(bad.is_empty(), "Angriffe, Schaden, Tempo, Kontingent wie Formel (k = %d) %s" % [k, bad])
+		# Original unverändert: neue Instanz der Szene hat die alten Werte, Phasen sind andere Objekte
+		var fresh = load("res://scenes/enemies/professor.tscn").instantiate()
+		var fph: Array = fresh.get("Phases")
+		check(fresh.get("MaxHealth") == PROF_ORIG["hp"] and fph[2].get("EnterHealth") == PROF_ORIG["enter3"] \
+			and is_equal_approx(fph[0].get("AimedInterval"), PROF_ORIG["p1_aimed"]) and fph[0].get("ProjectileDamage") == PROF_ORIG["p1_dmg"] \
+			and fph[0].get("ReinforcementQuota") == PROF_ORIG["p1_quota"] and fph[1].get("GroundDamage") == PROF_ORIG["p2_ground"],
+			"Original-Szene und Phasen unverändert (Leben %d, Phase 3 %d)" % [fresh.get("MaxHealth"), fph[2].get("EnterHealth")])
+		if k > 0:
+			check(ph[0] != fph[0] and ph[2] != fph[2], "Skalierter Boss hat eigene Kopien der Phasen")
+		else:
+			check(ph[0] == fph[0], "Runde 1: Phasen unverändert geteilt (keine Skalierung)")
+		fresh.free()
+	else:
+		var want := "Zwischenprüfung Mathe"
+		check(b.get("BossName") == want, "%s in %s" % [want, "Woche 5 (Semester)" if ebs_round <= 1 else "Woche 4 von Runde %d" % ebs_round])
+		check(b.get("MaxHealth") == ZP_TABLE[ebs_round], "Leben %d (Tabelle %d)" % [b.get("MaxHealth"), ZP_TABLE[ebs_round]])
+		if b.get("ContactDamage") != scaled_int(ZP_ORIG["contact"], dm): bad.append("Kontaktschaden %d" % b.get("ContactDamage"))
+		if b.get("ProjectileDamage") != scaled_int(ZP_ORIG["dmg"], dm): bad.append("Geschoss %d" % b.get("ProjectileDamage"))
+		if not is_equal_approx(b.get("AimedInterval"), ZP_ORIG["aimed"] * iv): bad.append("Salve %.3f" % b.get("AimedInterval"))
+		if not is_equal_approx(b.get("SummonInterval"), ZP_ORIG["summon"] * iv): bad.append("Beschwörung %.3f" % b.get("SummonInterval"))
+		if not is_equal_approx(b.get("Speed"), ZP_ORIG["speed"] * sp): bad.append("Tempo %.2f" % b.get("Speed"))
+		if b.get("MinionTotal") != ZP_ORIG["minion_total"]: bad.append("Helfer insgesamt %d" % b.get("MinionTotal"))
+		check(bad.is_empty(), "Angriffe, Schaden, Tempo wie Formel (k = %d) %s" % [k, bad])
+		var fresh = load("res://scenes/enemies/midterm_exam.tscn").instantiate()
+		check(fresh.get("MaxHealth") == ZP_ORIG["hp"] and fresh.get("ProjectileDamage") == ZP_ORIG["dmg"] and is_equal_approx(fresh.get("AimedInterval"), ZP_ORIG["aimed"]),
+			"Original-Szene unverändert (Leben %d)" % fresh.get("MaxHealth"))
+		fresh.free()
+	return finish()
 

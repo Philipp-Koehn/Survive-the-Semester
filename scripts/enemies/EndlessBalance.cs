@@ -53,6 +53,19 @@ public partial class EndlessBalance : Resource
 	[Export] public float BreakHealFraction = 0.25f;    // so viel der Max-Leben kommt zurück
 	[Export] public bool BreakRefillShield = true;      // Schild ganz auffüllen
 
+	[ExportGroup("Bosse pro Runde")]
+	// k = Runde - 1 (Runde 1 = Semester, unverändert). Gilt für Zwischenprüfungen und Professor (alle Phasen).
+	[Export] public float BossHealthPerRound = 0.6f;          // Leben × (1 + Wert·k), auch das Auffüllen in Phase 3
+	[Export] public float BossIntervalFactorPerRound = 0.9f;  // Angriffs- und Beschwörungs-Intervalle × Wert^k ...
+	[Export] public float BossIntervalFactorMin = 0.65f;      // ... aber nie kleiner als dieser Faktor
+	[Export] public float BossDamagePerRound = 0.15f;         // Geschoss-, Boden- und Kontaktschaden × (1 + Wert·k) ...
+	[Export] public float BossDamageMax = 2f;                 // ... höchstens dieser Faktor (0 = ohne Grenze)
+	[Export] public float BossSpeedPerRound = 0.05f;          // Tempo (auch Sturm) + Wert·k ...
+	[Export] public float BossSpeedMax = 0.2f;                // ... höchstens so viel mehr
+	[Export] public float BossReinforcementPerRound = 0.25f;  // Nachschub-Kontingent je Phase × (1 + Wert·k)
+	[Export] public int BossMinionsAlivePerRound = 2;         // gleichzeitige Helfer + Wert·k ...
+	[Export] public int BossMinionsAliveMax = 20;             // ... höchstens so viele
+
 	// n für eine Woche: 1 in der ersten Woche nach dem Semester
 	public static int WeeksAfter(int week, int semesterWeeks) => Mathf.Max(1, week - semesterWeeks);
 
