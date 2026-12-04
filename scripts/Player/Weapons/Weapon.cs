@@ -18,6 +18,10 @@ public abstract partial class Weapon : Node2D
     [Export]
     public string WeaponName { get; set; } = "Stift";
 
+    /// <summary>Icon shown in the HUD, the level-up choice and the shop (story 025).</summary>
+    [Export]
+    public Texture2D Icon { get; set; }
+
     /// <summary>Damage dealt per hit.</summary>
     [Export]
     public int Damage { get; set; } = 5;

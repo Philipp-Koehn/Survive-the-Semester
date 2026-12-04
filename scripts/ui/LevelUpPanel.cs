@@ -3,7 +3,7 @@ using Godot;
 /// <summary>
 /// Shows the options of a level-up as cards (story 021). A card is picked by click, by Enter on the
 /// focused card, or with keys 1-3, which the <see cref="UpgradeManager"/> reads itself.
-/// Weapon art is added later; until then the card shows the name as text.
+/// Each card shows the weapon icon above its name (story 025).
 /// </summary>
 public partial class LevelUpPanel : Control
 {
@@ -14,6 +14,10 @@ public partial class LevelUpPanel : Control
     /// <summary>Size of one card in pixels.</summary>
     [Export]
     public Vector2 CardSize { get; set; } = new(300, 220);
+
+    /// <summary>Largest width of the weapon icon on a card, in pixels.</summary>
+    [Export]
+    public int IconSize { get; set; } = 88;
 
     private UpgradeManager _upgrades;
     private ExperienceSystem _experience;
@@ -70,9 +74,15 @@ public partial class LevelUpPanel : Control
         {
             ThemeTypeVariation = "Card",
             CustomMinimumSize = CardSize,
-            Text = $"[{index + 1}]\n\n{name}\n{detail}",
+            Text = $"[{index + 1}]\n{name}\n{detail}",
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            Icon = option.Icon,
+            IconAlignment = HorizontalAlignment.Center,
+            VerticalIconAlignment = VerticalAlignment.Top,
+            ExpandIcon = true,
+            TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps,
         };
+        card.AddThemeConstantOverride("icon_max_width", IconSize);
         card.Pressed += () => _upgrades.Choose(index);
         HoverFocus.Follow(card);
         return card;

@@ -63,6 +63,9 @@ public partial class EraserProjectile : Node2D
     /// </summary>
     public HashSet<ulong> Claimed { get; init; }
 
+    /// <summary>Grafik des Gummis. Null = Platzhalter.</summary>
+    public Texture2D Texture { get; init; }
+
     private Node2D _target;
     private Vector2 _direction = Vector2.Right;
     private double _age;
@@ -89,6 +92,7 @@ public partial class EraserProjectile : Node2D
     public override void _Ready()
     {
         ZIndex = ProjectileZ;
+        TextureFilter = WeaponArt.Filter;
 
         _wallQuery = new PhysicsRayQueryParameters2D { CollisionMask = ObstacleLayers };
         // Der Spieler liegt auf der Welt-Ebene, ist aber kein Hindernis.
@@ -132,6 +136,12 @@ public partial class EraserProjectile : Node2D
         DrawLine(-_direction * TrailLength, Vector2.Zero, new Color(1.0f, 1.0f, 1.0f, 0.45f), 4.0f);
 
         DrawSetTransform(Vector2.Zero, (float)_age * SpinSpeed, Vector2.One);
+        if (Texture != null)
+        {
+            WeaponArt.DrawCentered(this, Texture, Vector2.Zero);
+            return;
+        }
+
         var body = new Rect2(-BodySize / 2.0f, BodySize);
         DrawRect(body, PinkColor);
         DrawRect(new Rect2(body.Position, new Vector2(BodySize.X * 0.4f, BodySize.Y)), BlueColor);
@@ -228,6 +238,7 @@ public partial class EraserProjectile : Node2D
                 HitsLeft = SplitHits,
                 ObstacleLayers = ObstacleLayers,
                 Claimed = Claimed,
+                Texture = Texture,
             };
             piece.Aim(null, _direction.Rotated(angle));
             GetParent().AddChild(piece);

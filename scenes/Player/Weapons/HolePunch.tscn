@@ -1,10 +1,17 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/Player/Weapons/HolePunchWeapon.cs" id="1_weapon"]
+[ext_resource type="Texture2D" path="res://assets/weapons/icon_locher.png" id="9_icon"]
+[ext_resource type="Texture2D" path="res://assets/weapons/konfetti_1.png" id="11_konfetti"]
+[ext_resource type="Texture2D" path="res://assets/weapons/konfetti_2.png" id="12_konfetti"]
+[ext_resource type="Texture2D" path="res://assets/weapons/konfetti_3.png" id="13_konfetti"]
+[ext_resource type="Texture2D" path="res://assets/weapons/konfetti_4.png" id="14_konfetti"]
+[ext_resource type="Texture2D" path="res://assets/weapons/konfetti_5.png" id="15_konfetti"]
 
 [node name="HolePunch" type="Node2D"]
 script = ExtResource("1_weapon")
 WeaponName = "Locher"
+Icon = ExtResource("9_icon")
 Damage = 26
 DamagePerLevel = 10
 Cooldown = 2.4
@@ -19,3 +26,4 @@ BurnDuration = 3.0
 SecondSalvoDelay = 0.25
 ConfettiDuration = 0.3
 ConfettiCount = 28
+ConfettiTextures = Array[Texture2D]([ExtResource("11_konfetti"), ExtResource("12_konfetti"), ExtResource("13_konfetti"), ExtResource("14_konfetti"), ExtResource("15_konfetti")])

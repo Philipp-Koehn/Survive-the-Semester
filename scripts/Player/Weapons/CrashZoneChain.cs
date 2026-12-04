@@ -49,6 +49,12 @@ public partial class CrashZoneChain : Node2D
     /// <summary>Tempo-Faktor für Bosse in einer Zone.</summary>
     public float BossSpeedFactor { get; init; }
 
+    /// <summary>Grafik der Null in den Verbindungen. Null = Schrift.</summary>
+    public Texture2D ZeroTexture { get; init; }
+
+    /// <summary>Grafik der Eins in den Verbindungen. Null = Schrift.</summary>
+    public Texture2D OneTexture { get; init; }
+
     private double _elapsed;
 
     /// <summary>True, wenn der Punkt in einer der Zonen mit diesen Mitten und diesem Radius liegt.</summary>
@@ -72,6 +78,7 @@ public partial class CrashZoneChain : Node2D
     public override void _Ready()
     {
         ZIndex = ZoneZ;
+        TextureFilter = WeaponArt.Filter;
         // Wer beim Treffer schon darin steht, wird sofort gebremst.
         UpdateSlows();
     }
@@ -126,7 +133,7 @@ public partial class CrashZoneChain : Node2D
             int count = Mathf.Max(1, (int)(from.DistanceTo(to) / LinkDigitSpacing));
             for (int d = 0; d <= count; d++)
             {
-                DigitProjectile.DrawDigit(this, from.Lerp(to, (float)d / count), d, _elapsed, 1.0f);
+                DigitProjectile.DrawDigit(this, from.Lerp(to, (float)d / count), d, _elapsed, 1.0f, ZeroTexture, OneTexture);
             }
         }
     }

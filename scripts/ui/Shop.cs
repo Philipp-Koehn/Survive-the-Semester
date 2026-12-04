@@ -13,6 +13,10 @@ public partial class Shop : Control
     [Export(PropertyHint.File, "*.tscn")]
     public string MenuScenePath { get; set; } = "res://scenes/ui/hauptmenue.tscn";
 
+    /// <summary>Edge length of the weapon icon in a row, in pixels.</summary>
+    [Export]
+    public int IconSize { get; set; } = 32;
+
     private sealed record Row(PurchaseEntry Entry, Label State, Button Action);
 
     private readonly List<Row> _rows = new();
@@ -82,12 +86,19 @@ public partial class Shop : Control
         var line = new HBoxContainer();
         line.AddThemeConstantOverride("separation", 16);
 
-        var name = new Label
+        // Icon and name share one box, so state and button stay the second and third column.
+        var name = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        name.AddThemeConstantOverride("separation", 10);
+        if (entry.Icon != null)
+        {
+            name.AddChild(WeaponIcon.Create(entry.Icon, IconSize));
+        }
+
+        name.AddChild(new Label
         {
             Text = entry.IsStarterWeapon ? entry.Name : $"{entry.Name} ({Effect((PassiveKind)entry.Index)})",
             ThemeTypeVariation = "SmallLabel",
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-        };
+        });
         var state = new Label
         {
             ThemeTypeVariation = "SmallLabel",

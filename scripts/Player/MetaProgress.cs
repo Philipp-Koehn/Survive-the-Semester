@@ -16,6 +16,9 @@ public sealed class PurchaseEntry
     /// <summary>Display name.</summary>
     public string Name { get; init; }
 
+    /// <summary>Starter weapon: its icon. Passive upgrade: null.</summary>
+    public Texture2D Icon { get; init; }
+
     /// <summary>Credits for the next purchase. 0 when nothing can be bought any more.</summary>
     public int Price { get; init; }
 
@@ -205,6 +208,7 @@ public partial class MetaProgress : RefCounted
             PackedScene scene = Catalog.StarterWeapons[i];
             var weapon = scene.Instantiate<Weapon>();
             string name = weapon.WeaponName;
+            Texture2D icon = weapon.Icon;
             weapon.Free();
 
             bool owned = IsStarterUnlocked(i);
@@ -214,6 +218,7 @@ public partial class MetaProgress : RefCounted
                 IsStarterWeapon = true,
                 Index = i,
                 Name = name,
+                Icon = icon,
                 Price = price,
                 Owned = owned,
                 CanBuy = !owned && Credits >= price,

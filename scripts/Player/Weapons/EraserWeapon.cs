@@ -48,6 +48,10 @@ public partial class EraserWeapon : Weapon
     [Export(PropertyHint.Layers2DPhysics)]
     public uint ObstacleLayers { get; set; } = 1;
 
+    /// <summary>Grafik des fliegenden Gummis. Leer = Platzhalter.</summary>
+    [Export]
+    public Texture2D ProjectileTexture { get; set; }
+
     /// <inheritdoc/>
     protected override bool TryFire()
     {
@@ -73,6 +77,7 @@ public partial class EraserWeapon : Weapon
             SplitSpreadDegrees = SplitSpreadDegrees,
             ObstacleLayers = ObstacleLayers,
             Claimed = new HashSet<ulong>(),
+            Texture = ProjectileTexture,
         };
         projectile.Aim(target, GlobalPosition.DirectionTo(target.GlobalPosition));
         AddChild(projectile);

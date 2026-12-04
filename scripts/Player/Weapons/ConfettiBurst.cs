@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 
 /// <summary>
@@ -32,6 +33,9 @@ public partial class ConfettiBurst : Node2D
     /// <summary>Anzahl der Schnipsel.</summary>
     public int PieceCount { get; init; }
 
+    /// <summary>Bilder der Schnipsel, reihum verwendet. Leer = bunte Quadrate.</summary>
+    public IReadOnlyList<Texture2D> PieceTextures { get; init; }
+
     // Ziel jedes Schnipsels, relativ zur Salve.
     private Vector2[] _targets;
     private double _elapsed;
@@ -40,6 +44,7 @@ public partial class ConfettiBurst : Node2D
     public override void _Ready()
     {
         ZIndex = ConfettiZ;
+        TextureFilter = WeaponArt.Filter;
         _targets = new Vector2[Mathf.Max(0, PieceCount)];
         for (int i = 0; i < _targets.Length; i++)
         {
@@ -79,6 +84,12 @@ public partial class ConfettiBurst : Node2D
         float travel = 1.0f - (1.0f - progress) * (1.0f - progress);
         for (int i = 0; i < _targets.Length; i++)
         {
+            if (PieceTextures != null && PieceTextures.Count > 0)
+            {
+                WeaponArt.DrawCentered(this, PieceTextures[i % PieceTextures.Count], _targets[i] * travel);
+                continue;
+            }
+
             var size = new Vector2(PieceSize, PieceSize);
             DrawRect(new Rect2(_targets[i] * travel - size / 2.0f, size), PieceColors[i % PieceColors.Length]);
         }

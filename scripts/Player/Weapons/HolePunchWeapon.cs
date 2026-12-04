@@ -49,6 +49,10 @@ public partial class HolePunchWeapon : Weapon
     [Export]
     public int ConfettiCount { get; set; } = 28;
 
+    /// <summary>Bilder der Schnipsel. Leer = bunte Quadrate.</summary>
+    [Export]
+    public Godot.Collections.Array<Texture2D> ConfettiTextures { get; set; } = new();
+
     private double _secondSalvoLeft;
     private Vector2 _salvoDirection;
 
@@ -127,6 +131,7 @@ public partial class HolePunchWeapon : Weapon
             HalfAngle = halfAngle,
             Duration = ConfettiDuration,
             PieceCount = ConfettiCount,
+            PieceTextures = ConfettiTextures,
         });
         SoundManager.PlayWennDa("locher");
     }

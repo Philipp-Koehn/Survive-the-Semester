@@ -28,6 +28,9 @@ public sealed class UpgradeOption
 
     /// <summary>Text for the choice list.</summary>
     public string Label { get; init; }
+
+    /// <summary>Icon of the weapon the option is about. Null when the weapon has none.</summary>
+    public Texture2D Icon { get; init; }
 }
 
 /// <summary>
@@ -163,6 +166,7 @@ public partial class UpgradeManager : Node
                 {
                     Kind = UpgradeKind.WeaponLevel,
                     Weapon = weapon,
+                    Icon = weapon.Icon,
                     Label = $"{weapon.WeaponName}: Level {weapon.Level} -> {weapon.Level + 1}",
                 });
             }
@@ -172,6 +176,7 @@ public partial class UpgradeManager : Node
                 {
                     Kind = UpgradeKind.WeaponUltimate,
                     Weapon = weapon,
+                    Icon = weapon.Icon,
                     Label = $"{weapon.WeaponName}: ULTIMATIVES Upgrade",
                 });
             }
@@ -186,11 +191,13 @@ public partial class UpgradeManager : Node
                     continue;
                 }
 
+                (string name, Texture2D icon) = Describe(scene);
                 candidates.Add(new UpgradeOption
                 {
                     Kind = UpgradeKind.NewWeapon,
                     Scene = scene,
-                    Label = $"Neue Waffe: {WeaponNameOf(scene)}",
+                    Icon = icon,
+                    Label = $"Neue Waffe: {name}",
                 });
             }
         }
@@ -200,12 +207,12 @@ public partial class UpgradeManager : Node
         return candidates.GetRange(0, count);
     }
 
-    private static string WeaponNameOf(PackedScene scene)
+    private static (string Name, Texture2D Icon) Describe(PackedScene scene)
     {
         var instance = scene.Instantiate<Weapon>();
-        string name = instance.WeaponName;
+        var result = (instance.WeaponName, instance.Icon);
         instance.Free();
-        return name;
+        return result;
     }
 
     private void Shuffle(List<UpgradeOption> list)

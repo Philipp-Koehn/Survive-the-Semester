@@ -36,6 +36,7 @@ public partial class PenProjectile : HomingProjectile
     public override void _Ready()
     {
         base._Ready();
+        TextureFilter = WeaponArt.Filter;
         _origin = GlobalPosition;
         if (PierceRange > 0)
         {
@@ -69,7 +70,7 @@ public partial class PenProjectile : HomingProjectile
         DrawSetTransform(Vector2.Zero, Direction.Angle(), Vector2.One);
         if (Texture != null)
         {
-            DrawTexture(Texture, -Texture.GetSize() / 2.0f);
+            WeaponArt.DrawCentered(this, Texture, Vector2.Zero);
             return;
         }
 

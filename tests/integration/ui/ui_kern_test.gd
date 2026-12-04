@@ -88,7 +88,9 @@ func _test_hud_und_level_up() -> void:
 	_check("HUD: Woche stimmt mit dem WaveManager", week > 0 and _ui("WeekLabel").text == "Woche %d" % week)
 	_check("HUD: Gegner-Anzeige", _ui("EnemiesLabel").text.begins_with("noch "))
 	var slots := _ui("Slots")
-	_check("HUD: Slot zeigt Stift als Text", slots.get_child_count() == 1 and "Stift" in slots.get_child(0).get_child(0).text)
+	var content := slots.get_child(0).get_child(0)
+	_check("HUD: Slot zeigt Stift als Text", slots.get_child_count() == 1 and "Stift" in content.get_child(1).text)
+	_check("HUD: Slot zeigt das Stift-Icon", content.get_child(0).visible and content.get_child(0).texture != null)
 
 	var inventory := player.get_node("WeaponInventory")
 	inventory.call("TryAddWeapon", load("res://scenes/Player/Weapons/Calculator.tscn"))

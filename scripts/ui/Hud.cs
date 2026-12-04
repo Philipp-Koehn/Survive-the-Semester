@@ -18,6 +18,10 @@ public partial class Hud : CanvasLayer
     [Export]
     public NodePath WavesPath { get; set; } = "../WaveManager";
 
+    /// <summary>Edge length of the weapon icon in a slot, in pixels.</summary>
+    [Export]
+    public int SlotIconSize { get; set; } = 40;
+
     private PlayerStats _stats;
     private ExperienceSystem _experience;
     private WeaponInventory _inventory;
@@ -120,7 +124,15 @@ public partial class Hud : CanvasLayer
 
             Weapon weapon = _inventory.Weapons[i];
             bool active = i == _inventory.ActiveIndex;
-            var label = panel.GetChild<Label>(0);
+            var content = panel.GetChild<HBoxContainer>(0);
+            var icon = content.GetChild<TextureRect>(0);
+            var label = content.GetChild<Label>(1);
+            if (icon.Texture != weapon.Icon)
+            {
+                icon.Texture = weapon.Icon;
+                icon.Visible = weapon.Icon != null;
+            }
+
             string level = weapon.HasUltimate ? "Ultimate" : $"Lv {weapon.Level}";
             string text = $"{i + 1}  {weapon.WeaponName}  {level}";
             if (label.Text != text)
@@ -144,7 +156,13 @@ public partial class Hud : CanvasLayer
             ThemeTypeVariation = "Slot",
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        panel.AddChild(new Label { ThemeTypeVariation = "SmallLabel" });
+        var content = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        content.AddThemeConstantOverride("separation", 8);
+        TextureRect icon = WeaponIcon.Create(null, SlotIconSize);
+        icon.Visible = false;
+        content.AddChild(icon);
+        content.AddChild(new Label { ThemeTypeVariation = "SmallLabel" });
+        panel.AddChild(content);
         _slots.AddChild(panel);
     }
 }

@@ -46,6 +46,14 @@ public partial class LaptopWeapon : Weapon
     [Export]
     public float ProjectileHitRadius { get; set; } = 16.0f;
 
+    /// <summary>Grafik der fliegenden Null. Leer = Schrift.</summary>
+    [Export]
+    public Texture2D DigitZeroTexture { get; set; }
+
+    /// <summary>Grafik der fliegenden Eins. Leer = Schrift.</summary>
+    [Export]
+    public Texture2D DigitOneTexture { get; set; }
+
     // Die Zonen früherer Schüsse, solange sie liegen.
     private readonly List<CrashZoneChain> _zones = new();
 
@@ -68,6 +76,8 @@ public partial class LaptopWeapon : Weapon
             Position = GlobalPosition,
             Speed = ProjectileSpeed,
             HitRadius = ProjectileHitRadius,
+            ZeroTexture = DigitZeroTexture,
+            OneTexture = DigitOneTexture,
             Target = target,
             Impact = (hit, position) =>
             {
@@ -116,6 +126,8 @@ public partial class LaptopWeapon : Weapon
             Duration = ZoneDuration,
             SpeedFactor = ZoneSpeedFactor,
             BossSpeedFactor = BossSpeedFactor,
+            ZeroTexture = DigitZeroTexture,
+            OneTexture = DigitOneTexture,
         };
         AddChild(zone);
         _zones.Add(zone);
