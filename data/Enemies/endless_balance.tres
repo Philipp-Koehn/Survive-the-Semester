@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="EndlessBalance" format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/EndlessBalance.cs" id="1_endless"]
+
+[resource]
+script = ExtResource("1_endless")
+EnemyCountStart = 100
+EnemyCountPerWeek = 6.0
+EnemyCountMax = 220
+SpawnIntervalStart = 0.9
+SpawnIntervalPerWeek = -0.015
+SpawnIntervalMin = 0.55
+EnemiesPerSpawnStart = 3
+WeeksPerExtraEnemyPerSpawn = 10
+EnemiesPerSpawnMax = 5
+MaxEnemiesStart = 60
+MaxEnemiesPerWeek = 2.0
+MaxEnemiesMax = 100
+HealthStart = 1.78
+HealthGrowthPerWeek = 0.06
+HealthMax = 0.0
+DamageStart = 1.0
+DamagePerWeek = 0.02
+DamageMax = 2.0

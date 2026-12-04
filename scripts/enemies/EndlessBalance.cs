@@ -1,0 +1,105 @@
+using Godot;
+using System.Collections.Generic;
+
+// Schwierigkeitskurve des Endlos-Modus ab der ersten Woche nach dem Semester (data/Enemies/endless_balance.tres).
+// Woche 1-14 kommen weiter unverändert aus SemesterBalance. Danach rechnet diese Resource jeden Wert aus
+// Startwert, Zuwachs pro Woche und Grenze, mit n = Woche - letzte Semesterwoche (Woche 15 = n 1).
+// Alle Zahlen sind im Inspektor einstellbar, nichts davon steht fest im Code.
+[GlobalClass]
+public partial class EndlessBalance : Resource
+{
+	[ExportGroup("Gegner pro Woche")]
+	[Export] public int EnemyCountStart = 100;       // Wert bei n = 0 (so viele hatte Woche 14)
+	[Export] public float EnemyCountPerWeek = 6f;
+	[Export] public int EnemyCountMax = 220;         // 0 = ohne Grenze
+
+	[ExportGroup("Spawn-Intervall")]
+	[Export] public double SpawnIntervalStart = 0.9;
+	[Export] public double SpawnIntervalPerWeek = -0.015;
+	[Export] public double SpawnIntervalMin = 0.55;
+
+	[ExportGroup("Gegner pro Spawn")]
+	[Export] public int EnemiesPerSpawnStart = 3;
+	[Export] public int WeeksPerExtraEnemyPerSpawn = 10; // alle so viele Wochen einer mehr (0 = nie)
+	[Export] public int EnemiesPerSpawnMax = 5;
+
+	[ExportGroup("Gleichzeitig lebende Gegner")]
+	[Export] public int MaxEnemiesStart = 60;
+	[Export] public float MaxEnemiesPerWeek = 2f;
+	[Export] public int MaxEnemiesMax = 100;
+
+	[ExportGroup("Leben normaler Gegner")]
+	[Export] public float HealthStart = 1.78f;
+	[Export] public float HealthGrowthPerWeek = 0.06f; // pro Woche × (1 + Wert), also +6 %
+	[Export] public float HealthMax = 0f;              // 0 = ohne Grenze
+
+	[ExportGroup("Kontaktschaden normaler Gegner")]
+	[Export] public float DamageStart = 1f;
+	[Export] public float DamagePerWeek = 0.02f;
+	[Export] public float DamageMax = 2f;
+
+	[ExportGroup("Gegnermix")]
+	// Zusätzlich zum Semester-Mix (dessen Einträge ohne UntilWeek gelten weiter). FromWeek/UntilWeek = fortlaufende Woche.
+	[Export] public Godot.Collections.Array<EnemySpawnEntry> Enemies = new();
+
+	// n für eine Woche: 1 in der ersten Woche nach dem Semester
+	public static int WeeksAfter(int week, int semesterWeeks) => Mathf.Max(1, week - semesterWeeks);
+
+	// Werte einer Endlos-Woche (week > semesterWeeks). Liefert jedes Mal ein neues Objekt.
+	public WeekBalance ForWeek(int week, int semesterWeeks)
+	{
+		int n = WeeksAfter(week, semesterWeeks);
+
+		int count = Mathf.RoundToInt(EnemyCountStart + EnemyCountPerWeek * n);
+		if (EnemyCountMax > 0) count = Mathf.Min(count, EnemyCountMax);
+
+		int perSpawn = EnemiesPerSpawnStart + (WeeksPerExtraEnemyPerSpawn > 0 ? n / WeeksPerExtraEnemyPerSpawn : 0);
+		if (EnemiesPerSpawnMax > 0) perSpawn = Mathf.Min(perSpawn, EnemiesPerSpawnMax);
+
+		int maxEnemies = Mathf.RoundToInt(MaxEnemiesStart + MaxEnemiesPerWeek * n);
+		if (MaxEnemiesMax > 0) maxEnemies = Mathf.Min(maxEnemies, MaxEnemiesMax);
+
+		float health = HealthStart * Mathf.Pow(1f + HealthGrowthPerWeek, n);
+		if (HealthMax > 0) health = Mathf.Min(health, HealthMax);
+
+		float damage = DamageStart + DamagePerWeek * n;
+		if (DamageMax > 0) damage = Mathf.Min(damage, DamageMax);
+
+		return new WeekBalance
+		{
+			EnemyCount = Mathf.Max(1, count),
+			SpawnInterval = Mathf.Max(SpawnIntervalMin, SpawnIntervalStart + SpawnIntervalPerWeek * n),
+			EnemiesPerSpawn = Mathf.Max(1, perSpawn),
+			MaxEnemies = Mathf.Max(1, maxEnemies),
+			HealthMultiplier = health,
+			DamageMultiplier = damage,
+		};
+	}
+
+	// Gegnertypen einer Endlos-Woche: Semester-Mix dieser Woche plus die eigenen Einträge
+	public PackedScene[] BuildEnemyList(int week, SemesterBalance semester)
+	{
+		var list = new List<PackedScene>();
+		if (semester != null) list.AddRange(semester.BuildEnemyList(week));
+		foreach (EnemySpawnEntry entry in Enemies)
+		{
+			if (entry == null || !entry.IsActive(week)) continue;
+			for (int i = 0; i < entry.Weight; i++)
+				list.Add(entry.Scene);
+		}
+		return list.ToArray();
+	}
+
+	// Hinweise auf unsinnige Werte (leer = alles in Ordnung)
+	public string[] Validate()
+	{
+		var problems = new List<string>();
+		if (EnemyCountStart <= 0) problems.Add("EnemyCountStart muss größer als 0 sein");
+		if (SpawnIntervalMin <= 0) problems.Add("SpawnIntervalMin muss größer als 0 sein");
+		if (EnemiesPerSpawnStart <= 0) problems.Add("EnemiesPerSpawnStart muss größer als 0 sein");
+		if (MaxEnemiesStart <= 0) problems.Add("MaxEnemiesStart muss größer als 0 sein");
+		if (HealthStart <= 0) problems.Add("HealthStart muss größer als 0 sein");
+		if (HealthGrowthPerWeek < 0) problems.Add("HealthGrowthPerWeek darf nicht negativ sein");
+		return problems.ToArray();
+	}
+}

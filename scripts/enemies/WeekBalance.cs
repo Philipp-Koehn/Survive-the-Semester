@@ -11,6 +11,7 @@ public partial class WeekBalance : Resource
 	[Export] public int EnemiesPerSpawn = 1;      // so viele Gegner pro Spawn (als Gruppe)
 	[Export] public int MaxEnemies = 50;          // Obergrenze gleichzeitig lebender Gegner (inkl. Bosse und Helfer)
 	[Export] public float HealthMultiplier = 1f;  // Faktor auf die Leben normaler Gegner
+	[Export] public float DamageMultiplier = 1f;  // Faktor auf den Kontaktschaden normaler Gegner (Endlos-Modus, im Semester 1)
 
 	// Gegner pro Sekunde (für Vergleiche und die Doku)
 	public double SpawnRate => SpawnInterval > 0 ? EnemiesPerSpawn / SpawnInterval : 0;

@@ -20,6 +20,7 @@ extends SceneTree
 #   ... -- zwischenpruefung <5|10>  Bosswoche: Wochengegner und Helfer insgesamt unter dem Deckel, Woche endet mit dem Boss
 #   ... -- items <ort>        Kisten und Item-Punkte: Anzahl, frei, Loot, Kiste füllt sich pro Woche
 #   ... -- wochenende <fall>  Woche endet durch Besiegen: kills | trittbrett | boss | nachzuegler | notbremse
+#   ... -- endlos_kurve       Endlos-Kurve ab Woche 15 = Formel und Tabelle, Grenzen, steigt an, Anschluss an Woche 14
 #   ... -- modus [endlos]     Spielmodus: Standard Semester, mit TestMode Endlos; Semester-Ablauf unverändert
 # Achtung: Läufe können über MetaProgress Credits in den lokalen Spielstand schreiben.
 # run_tests.sh sichert den Spielstand vorher und stellt ihn danach wieder her.
@@ -247,6 +248,7 @@ func _process(delta):
 		"dash": return dash_test()
 		"muedigkeit": return tiredness_test()
 		"modus": return mode_test()
+		"endlos_kurve": return endless_curve_test()
 	return soak_test()
 
 func soak_test() -> bool:
@@ -1997,5 +1999,75 @@ func mode_test() -> bool:
 	check(rm_weeks == expected, "Wochen 1-14 der Reihe nach (%s)" % [rm_weeks])
 	check(rm_exam, "Nach Woche 14 beginnt die Prüfungsphase")
 	check(wm.get("CurrentWeek") == 14, "Woche bleibt in der Prüfungsphase 14")
+	return finish()
+
+# ---------- Endlos-Kurve (Endlos-Modus Schritt 2) ----------
+
+const ENDLESS_BALANCE := "res://data/Enemies/endless_balance.tres"
+
+# Unabhängig nachgerechnet: n = Woche - 14
+func endless_expected(eb, wk: int) -> Dictionary:
+	var n: int = max(1, wk - 14)
+	var count: int = roundi(eb.get("EnemyCountStart") + eb.get("EnemyCountPerWeek") * n)
+	if eb.get("EnemyCountMax") > 0: count = min(count, eb.get("EnemyCountMax"))
+	var per: int = eb.get("EnemiesPerSpawnStart") + (n / int(eb.get("WeeksPerExtraEnemyPerSpawn")) if eb.get("WeeksPerExtraEnemyPerSpawn") > 0 else 0)
+	if eb.get("EnemiesPerSpawnMax") > 0: per = min(per, eb.get("EnemiesPerSpawnMax"))
+	var mx: int = roundi(eb.get("MaxEnemiesStart") + eb.get("MaxEnemiesPerWeek") * n)
+	if eb.get("MaxEnemiesMax") > 0: mx = min(mx, eb.get("MaxEnemiesMax"))
+	var hp: float = eb.get("HealthStart") * pow(1.0 + eb.get("HealthGrowthPerWeek"), n)
+	if eb.get("HealthMax") > 0: hp = min(hp, eb.get("HealthMax"))
+	var dmg: float = eb.get("DamageStart") + eb.get("DamagePerWeek") * n
+	if eb.get("DamageMax") > 0: dmg = min(dmg, eb.get("DamageMax"))
+	return {"anzahl": count, "intervall": max(eb.get("SpawnIntervalMin"), eb.get("SpawnIntervalStart") + eb.get("SpawnIntervalPerWeek") * n),
+		"gruppe": per, "max": mx, "leben": hp, "schaden": dmg}
+
+func endless_values(eb, wk: int) -> Dictionary:
+	var v = eb.call("ForWeek", wk, 14)
+	return {"anzahl": v.get("EnemyCount"), "intervall": v.get("SpawnInterval"), "gruppe": v.get("EnemiesPerSpawn"),
+		"max": v.get("MaxEnemies"), "leben": v.get("HealthMultiplier"), "schaden": v.get("DamageMultiplier")}
+
+func endless_curve_test() -> bool:
+	if t < 0.2: return false
+	var eb = load(ENDLESS_BALANCE)
+	check(eb != null, "endless_balance.tres lädt")
+	if eb == null: return finish()
+	check(eb.call("Validate").is_empty(), "Endlos-Daten ohne Hinweise %s" % [eb.call("Validate")])
+
+	# Formel = Resource, Woche 15 bis 100
+	var bad := []
+	var prev = null
+	for wk in range(15, 101):
+		var got := endless_values(eb, wk)
+		var exp := endless_expected(eb, wk)
+		if got["anzahl"] != exp["anzahl"] or got["gruppe"] != exp["gruppe"] or got["max"] != exp["max"] 			or not is_equal_approx(got["intervall"], exp["intervall"]) or not is_equal_approx(got["leben"], exp["leben"]) 			or not is_equal_approx(got["schaden"], exp["schaden"]):
+			bad.append("W%d %s statt %s" % [wk, got, exp])
+		if prev != null and (got["anzahl"] < prev["anzahl"] or got["intervall"] > prev["intervall"] + 0.0001 			or got["gruppe"] < prev["gruppe"] or got["max"] < prev["max"] or got["leben"] <= prev["leben"] or got["schaden"] < prev["schaden"]):
+			bad.append("W%d leichter als W%d" % [wk, wk - 1])
+		if got["anzahl"] > 220 or got["max"] > 100 or got["gruppe"] > 5 or got["intervall"] < 0.55 - 0.0001 or got["schaden"] > 2.0001:
+			bad.append("W%d über einer Grenze" % wk)
+		prev = got
+	check(bad.is_empty(), "Woche 15-100: Werte = Formel, steigen an, Grenzen halten %s" % [bad.slice(0, 3)])
+
+	# Stichproben aus dem Plan (Tabelle in docs/endlos-modus.md)
+	var table := {
+		15: [106, 0.885, 3, 62, 1.89, 1.02], 19: [130, 0.825, 3, 70, 2.38, 1.10], 24: [160, 0.75, 4, 80, 3.19, 1.20],
+		34: [220, 0.60, 5, 100, 5.71, 1.40], 44: [220, 0.55, 5, 100, 10.2, 1.60], 64: [220, 0.55, 5, 100, 32.8, 2.0]}
+	var off := []
+	for wk in table:
+		var r: Array = table[wk]
+		var g := endless_values(eb, wk)
+		if g["anzahl"] != r[0] or not near(g["intervall"], r[1], 0.001) or g["gruppe"] != r[2] or g["max"] != r[3] 			or not near(g["leben"], r[4], 0.01) or not near(g["schaden"], r[5], 0.001):
+			off.append("W%d %s" % [wk, g])
+	check(off.is_empty(), "Stichproben W15/19/24/34/44/64 wie in der Plan-Tabelle %s" % [off])
+
+	# Anschluss: Startwerte = Woche 14 des Semesters, Semester ohne Schaden-Faktor
+	var sb = load("res://data/Enemies/semester_balance.tres")
+	var w14 = sb.get("Weeks")[13]
+	check(w14.get("EnemyCount") == eb.get("EnemyCountStart") and is_equal_approx(w14.get("SpawnInterval"), eb.get("SpawnIntervalStart")) 		and w14.get("EnemiesPerSpawn") == eb.get("EnemiesPerSpawnStart") and w14.get("MaxEnemies") == eb.get("MaxEnemiesStart") 		and is_equal_approx(w14.get("HealthMultiplier"), eb.get("HealthStart")), "Startwerte schließen an Woche 14 an")
+	var dmg_one := true
+	for w in sb.get("Weeks"):
+		if not is_equal_approx(w.get("DamageMultiplier"), 1.0): dmg_one = false
+	if not is_equal_approx(sb.get("ExamPhase").get("DamageMultiplier"), 1.0): dmg_one = false
+	check(dmg_one, "Semester: Schaden-Faktor überall 1 (unverändert)")
 	return finish()
 

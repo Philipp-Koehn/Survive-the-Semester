@@ -24,6 +24,8 @@ public partial class EnemySpawner : Node2D
 
 	// Faktor auf die Leben normaler Gegner, wird vom WaveManager pro Woche gesetzt (Bosse ausgenommen)
 	public float HealthMultiplier { get; set; } = 1f;
+	// Faktor auf den Kontaktschaden normaler Gegner (Endlos-Modus), ebenfalls vom WaveManager gesetzt
+	public float DamageMultiplier { get; set; } = 1f;
 
 	private double _timeLeft;
 	private Node2D _player;

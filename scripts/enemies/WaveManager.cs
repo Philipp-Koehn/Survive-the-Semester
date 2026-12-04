@@ -436,6 +436,7 @@ public partial class WaveManager : Node
 		Spawner.EnemiesPerSpawn = Mathf.Max(1, values.EnemiesPerSpawn);
 		Spawner.MaxEnemies = values.MaxEnemies;
 		Spawner.HealthMultiplier = values.HealthMultiplier;
+		Spawner.DamageMultiplier = values.DamageMultiplier;
 		Spawner.EnemyScenes = Balance.BuildEnemyList(week);
 	}
 

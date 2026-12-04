@@ -51,6 +51,7 @@ run dash &
 run muedigkeit &
 run modus &
 run modus endlos &
+run endlos_kurve &
 wait
 for c in kills trittbrett boss nachzuegler notbremse; do run wochenende "$c" & done
 wait

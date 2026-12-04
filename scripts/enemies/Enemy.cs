@@ -95,7 +95,11 @@ public partial class Enemy : CharacterBody2D
 	public override void _Ready()
 	{
 		if (ScalesWithWeek && GetTree().GetFirstNodeInGroup("enemy_spawner") is EnemySpawner spawner)
+		{
 			MaxHealth = Mathf.Max(1, Mathf.RoundToInt(MaxHealth * spawner.HealthMultiplier));
+			if (ContactDamage > 0 && !Mathf.IsEqualApprox(spawner.DamageMultiplier, 1f))
+				ContactDamage = Mathf.Max(1, Mathf.RoundToInt(ContactDamage * spawner.DamageMultiplier));
+		}
 
 		Health = MaxHealth;
 		AddToGroup("enemies");
