@@ -34,27 +34,34 @@ public partial class SoundManager : Node
 	// ==============================
 
 	// ===== LAUTSTÄRKE PRO SOUND (in dB: + = lauter, - = leiser) =====
-	// Damit alle Sounds zueinander passen. Gemessen am 03.12. (alle Dateien auf GitHub).
+	// Damit alle Sounds zueinander passen. Neu gemessen am 04.12. (Mono-Dateien klingen im Spiel 3 dB lauter, ist eingerechnet).
 	// Sounds, die hier nicht stehen, bleiben so, wie sie sind. Einfach Zahlen ändern zum Ausprobieren.
 	private static readonly Dictionary<string, float> Anpassung = new()
 	{
-		// Musik (Ziel: alle Lieder etwa gleich laut, Boss etwas lauter)
-		{ "menu_musik", -5f },      // war 6 dB lauter als die Spielmusik
-		{ "mensa_musik", -1.5f },   // ein bisschen lauter als die Spielmusik
-		{ "boss_musik", -11.5f },   // die Datei ist SEHR laut (12 dB lauter als die Spielmusik)
+		// Musik (Ziel: alle Lieder etwa gleich laut wie die Spielmusik, Boss etwas lauter)
+		{ "menu_musik", -3f },      // die Datei ist lauter als die Spielmusik
+		{ "shop_musik", 2f },       // war etwas leiser als die anderen Lieder
+		{ "mensa_musik", 2f },      // ein bisschen lauter als die Spielmusik
+		{ "campus_musik", 20f },     // draußen: war viel zu leise (immer noch zu leise? Zahl höher machen, z. B. 6)
+		{ "boss_musik", -9f },      // die Datei ist SEHR laut, aber der Boss soll etwas lauter sein als der Rest
 		// Durchsagen
-		{ "boss_kommt", -6f },      // war der lauteste Sound im ganzen Spiel
+		{ "boss_kommt", -1f },      // neuer Boss-Sound (Eye of Cthulhu) ist leiser als der alte (der alte hatte -6)
 		{ "woche_neu", -1f },
 		// Spieler
 		{ "level_up", -6f },        // war 10 dB lauter als die anderen Effekte
 		{ "schaden", 3f },          // war zu leise für so eine wichtige Rückmeldung
 		{ "xp", 5f },               // war so leise, dass man ihn unter der Musik kaum hört
-		// Waffen (Ziel: alle drei gleich laut, leise, weil sie ständig kommen)
+		// Waffen (Ziel: alle gleich laut, leise, weil sie ständig kommen)
 		{ "stift", 5f },
 		{ "laptop", 5f },
 		{ "taschenrechner", -2f },
+		{ "locher", 1.5f },         // war etwas leiser als die anderen Waffen
+		{ "radiergummi", -1f },     // war etwas lauter als die anderen Waffen
+		// "radiergummi_abprall" bleibt etwas leiser als die Waffen (kommt oft)
+		// "kaffee" noch nicht gemessen (Datei ist nicht auf GitHub)
 		// Gegner
 		{ "gegner_tot", -3f },      // kommt bei JEDEM Kill → etwas leiser, damit es nicht nervt
+		{ "schuss", -3f },          // Boss-Schüsse kommen im Bosskampf ständig und waren lauter als der eigene Schaden
 		// Menü und Level
 		{ "hover", -8f },           // war viel lauter als "klick"
 		{ "pickup", 2f },
@@ -122,6 +129,7 @@ public partial class SoundManager : Node
 		Eintragen("spiel_musik", "res://assets/sounds/music/spiel_musik.mp3");
 		Eintragen("shop_musik", "res://assets/sounds/music/shop_musik.mp3");     // eigenes Lied für den Shop – Datei rein und // wegmachen
 		Eintragen("mensa_musik", "res://assets/sounds/lvl 4 sounds/mensa_musik.mp3");   // eigenes Lied für die Mensa (siehe MusikFuerOrt unten)
+		Eintragen("campus_musik", "res://assets/sounds/lvl 2 sounds/campus_musik.mp3"); // eigenes Lied für draußen (Outdoor-Campus) – Datei rein und // wegmachen
 		// Endboss "Der Professor" (spielt automatisch, im ganzen Kampf)
 		Eintragen("boss_musik", "res://assets/sounds/lvl 5 sounds/boss_musik.mp3");                 // Godrick the Grafted (Elden Ring OST)
 		// Optional: eigenes Lied ab Phase 3 (1 gegen 1). Ohne diese Zeile läuft "boss_musik" einfach weiter.
@@ -138,10 +146,10 @@ public partial class SoundManager : Node
 		Eintragen("taschenrechner", "res://assets/sounds/waffen/taschenrechner.wav"); // Waffe Taschenrechner
 		Eintragen("laptop", "res://assets/sounds/waffen/laptop.wav");                 // Waffe Laptop
 		// Neue Waffen von Philipp (er ruft sie schon auf) – Datei in assets/sounds/waffen/ legen und // wegmachen:
-		// Eintragen("kaffee", "res://assets/sounds/waffen/kaffee.wav");                   // Kaffee wird getrunken (Buff)
-		// Eintragen("radiergummi", "res://assets/sounds/waffen/radiergummi.wav");         // Radiergummi wird geworfen
-		// Eintragen("radiergummi_abprall", "res://assets/sounds/waffen/radiergummi_abprall.wav"); // Radiergummi prallt ab (OFT → kurz + leise)
-		// Eintragen("locher", "res://assets/sounds/waffen/locher.wav");                   // Locher: Konfetti-Schuss
+		Eintragen("kaffee", "res://assets/sounds/waffen/kaffee.mp3");                   // Kaffee wird getrunken (Buff)
+		Eintragen("radiergummi", "res://assets/sounds/waffen/radiergummi.wav");         // Radiergummi wird geworfen
+		Eintragen("radiergummi_abprall", "res://assets/sounds/waffen/radiergummi_abprall.wav"); // Radiergummi prallt ab (OFT → kurz + leise)
+		Eintragen("locher", "res://assets/sounds/waffen/locher.wav");                     // Locher: Konfetti-Schuss (Party-Popper)
 		
 		//-----------------Gegner Sounds-----------------
 		// Gegner (spielen automatisch)
@@ -211,6 +219,7 @@ public partial class SoundManager : Node
 		// Ist die Musik oben nicht eingetragen, läuft auch hier einfach die normale "spiel_musik".
 		// Mögliche Maps: "Gänge", "Outdoor-Campus", "Bibliothek", "Mensa", "Hörsaal"
 		MusikFuerOrt("Mensa", "mensa_musik");
+		MusikFuerOrt("Outdoor-Campus", "campus_musik");   // draußen (solange die Datei fehlt, läuft die normale Spielmusik)
 		// ==========================================
 
 		GD.Print($"SoundManager: {_sounds.Count} Sounds geladen: {string.Join(", ", _sounds.Keys)}");

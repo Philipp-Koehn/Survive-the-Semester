@@ -30,4 +30,4 @@ Balance = ExtResource("16_balance")
 MidtermBosses = [ExtResource("8_kek77"), ExtResource("12_midprog")]
 ExamBosses = [ExtResource("15_prof")]
 
-[node name="Hud" parent="." instance=ExtResource("17_hud")]
+[node name="Hud" parent="." unique_id=879241087 instance=ExtResource("17_hud")]
