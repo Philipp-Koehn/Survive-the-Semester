@@ -120,6 +120,7 @@ public partial class SoundManager : Node
 		//-------------------Arena Sounds-------------------
 		Eintragen("menu_musik", "res://assets/sounds/music/menu.mp3");
 		Eintragen("spiel_musik", "res://assets/sounds/music/spiel_musik.mp3");
+		Eintragen("shop_musik", "res://assets/sounds/music/shop_musik.mp3");     // eigenes Lied für den Shop – Datei rein und // wegmachen
 		Eintragen("mensa_musik", "res://assets/sounds/lvl 4 sounds/mensa_musik.mp3");   // eigenes Lied für die Mensa (siehe MusikFuerOrt unten)
 		// Endboss "Der Professor" (spielt automatisch, im ganzen Kampf)
 		Eintragen("boss_musik", "res://assets/sounds/lvl 5 sounds/boss_musik.mp3");                 // Godrick the Grafted (Elden Ring OST)
@@ -136,6 +137,11 @@ public partial class SoundManager : Node
 		Eintragen("stift", "res://assets/sounds/waffen/stift.wav");            // Waffe Stift schießt (STÄNDIG → kaum hörbar)
 		Eintragen("taschenrechner", "res://assets/sounds/waffen/taschenrechner.wav"); // Waffe Taschenrechner
 		Eintragen("laptop", "res://assets/sounds/waffen/laptop.wav");                 // Waffe Laptop
+		// Neue Waffen von Philipp (er ruft sie schon auf) – Datei in assets/sounds/waffen/ legen und // wegmachen:
+		// Eintragen("kaffee", "res://assets/sounds/waffen/kaffee.wav");                   // Kaffee wird getrunken (Buff)
+		// Eintragen("radiergummi", "res://assets/sounds/waffen/radiergummi.wav");         // Radiergummi wird geworfen
+		// Eintragen("radiergummi_abprall", "res://assets/sounds/waffen/radiergummi_abprall.wav"); // Radiergummi prallt ab (OFT → kurz + leise)
+		// Eintragen("locher", "res://assets/sounds/waffen/locher.wav");                   // Locher: Konfetti-Schuss
 		
 		//-----------------Gegner Sounds-----------------
 		// Gegner (spielen automatisch)
@@ -194,7 +200,8 @@ public partial class SoundManager : Node
 		// Hier kommt alles wo Musik laufen soll im Hintergrund wenn man spielt
 				// Szenen, die hier nicht stehen, haben keine Musik (Musik stoppt automatisch).
 		MusikFuerSzene("sound_test", "menu_musik");
-		// MusikFuerSzene("hauptmenue", "menu_musik");   // Fabians Menü
+		MusikFuerSzene("hauptmenue", "menu_musik");     // Hauptmenü
+		MusikFuerSzene("shop", "shop_musik");           // Upgrade-Shop (eigenes Lied; solange es fehlt, läuft die Menü-Musik weiter)
 		MusikFuerSzene("main", "spiel_musik");           // das eigentliche Spiel
 		// ==========================================
 
@@ -379,6 +386,13 @@ public partial class SoundManager : Node
 			// Im Spiel: hat die aktuelle Map ein eigenes Lied, läuft das statt der normalen Spielmusik
 			if (musikName == "spiel_musik" && _ortMusik != null)
 				musikName = _ortMusik;
+
+			// Lied (noch) nicht eingetragen, z. B. Shop ohne eigenes Lied? Dann läuft die alte Musik einfach weiter
+			if (!_sounds.ContainsKey(musikName))
+			{
+				GD.Print($"SoundManager: Szene '{szenenName}': Musik '{musikName}' ist noch nicht eingetragen → alte Musik läuft weiter");
+				return;
+			}
 
 			GD.Print($"SoundManager: Szene '{szenenName}' gestartet → Musik '{musikName}'");
 			PlayMusic(musikName);
