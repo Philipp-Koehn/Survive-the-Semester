@@ -1,0 +1,88 @@
+using System.Collections.Generic;
+using Godot;
+
+/// <summary>
+/// Story 025: Nachhall eines Taschenrechner-Pulses. Die Fläche blitzt auf, eine Welle läuft bis zur Reichweite
+/// und Rechenzeichen fliegen nach außen. Reine Anzeige, den Schaden hat die Waffe schon ausgeteilt. Als Kind
+/// der Waffe steht sie in der Level-Up-Pause still.
+/// </summary>
+public partial class CalculatorPulseWave : Node2D
+{
+    // Über Gegnern, damit die Zeichen zu sehen sind.
+    private const int WaveZ = 5;
+    private const double Duration = 0.4;
+    private const float FlashAlpha = 0.22f;
+    private const float WaveStartFraction = 0.2f;
+    private const float WaveWidth = 12.0f;
+    private const float WaveEdgeWidth = 3.0f;
+    private const int WaveSegments = 64;
+    private const int SymbolCount = 10;
+    private const float SymbolStartFraction = 0.25f;
+    private const float SymbolEndFraction = 0.9f;
+    private const float SymbolStartScale = 1.6f;
+    private const float SymbolEndScale = 2.4f;
+    private const float SymbolTurn = 0.6f;
+    private static readonly Color EdgeColor = new(0.85f, 1.0f, 0.95f);
+
+    /// <summary>Reichweite des Pulses in Pixeln, die Welle endet genau dort.</summary>
+    public float Radius { get; init; }
+
+    /// <summary>Rechenzeichen, reihum verwendet. Null oder leer = nur Blitz und Welle.</summary>
+    public IReadOnlyList<Texture2D> SymbolTextures { get; init; }
+
+    private double _age;
+
+    /// <inheritdoc/>
+    public override void _Ready()
+    {
+        ZIndex = WaveZ;
+        TextureFilter = WeaponArt.Filter;
+    }
+
+    /// <inheritdoc/>
+    public override void _PhysicsProcess(double delta)
+    {
+        _age += delta;
+        if (_age >= Duration)
+        {
+            QueueFree();
+            return;
+        }
+
+        QueueRedraw();
+    }
+
+    /// <inheritdoc/>
+    public override void _Draw()
+    {
+        float progress = Mathf.Clamp((float)(_age / Duration), 0.0f, 1.0f);
+        float fade = 1.0f - progress;
+        // Schnell raus, dann langsamer.
+        float travel = 1.0f - fade * fade;
+
+        DrawCircle(Vector2.Zero, Radius, new Color(CalculatorWeapon.PulseColor, FlashAlpha * fade * fade));
+
+        float outer = Radius * Mathf.Lerp(WaveStartFraction, 1.0f, travel);
+        float width = WaveWidth * fade;
+        DrawArc(Vector2.Zero, outer - width / 2.0f, 0.0f, Mathf.Tau, WaveSegments,
+            new Color(CalculatorWeapon.PulseColor, fade), width);
+        DrawArc(Vector2.Zero, outer - WaveEdgeWidth / 2.0f, 0.0f, Mathf.Tau, WaveSegments,
+            new Color(EdgeColor, fade), WaveEdgeWidth);
+
+        if (SymbolTextures == null || SymbolTextures.Count == 0)
+        {
+            return;
+        }
+
+        float distance = Radius * Mathf.Lerp(SymbolStartFraction, SymbolEndFraction, travel);
+        float scale = Mathf.Lerp(SymbolStartScale, SymbolEndScale, travel);
+        // Erst gegen Ende ausblenden, damit die Zeichen lesbar bleiben.
+        float symbolAlpha = 1.0f - progress * progress;
+        for (int i = 0; i < SymbolCount; i++)
+        {
+            float angle = Mathf.Tau * i / SymbolCount + SymbolTurn * travel;
+            WeaponArt.DrawCentered(this, SymbolTextures[i % SymbolTextures.Count],
+                Vector2.FromAngle(angle) * distance, symbolAlpha, scale);
+        }
+    }
+}

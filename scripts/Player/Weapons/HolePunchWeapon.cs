@@ -53,6 +53,10 @@ public partial class HolePunchWeapon : Weapon
     [Export]
     public Godot.Collections.Array<Texture2D> ConfettiTextures { get; set; } = new();
 
+    /// <summary>Ultimate: Bildfolge der Flammen auf brennenden Gegnern. Leer = keine Flammen.</summary>
+    [Export]
+    public Godot.Collections.Array<Texture2D> FlameTextures { get; set; } = new();
+
     private double _secondSalvoLeft;
     private Vector2 _salvoDirection;
 
@@ -65,7 +69,7 @@ public partial class HolePunchWeapon : Weapon
             _secondSalvoLeft = IsActive ? _secondSalvoLeft - delta : 0;
             if (IsActive && _secondSalvoLeft <= 0)
             {
-                Punch();
+                Punch(isSecondSalvo: true);
             }
         }
 
@@ -92,7 +96,7 @@ public partial class HolePunchWeapon : Weapon
     }
 
     // Eine Salve von der aktuellen Position aus, mit eigenem Schadenswurf.
-    private void Punch()
+    private void Punch(bool isSecondSalvo = false)
     {
         Vector2 origin = GlobalPosition;
         Vector2 direction = _salvoDirection;
@@ -118,7 +122,7 @@ public partial class HolePunchWeapon : Weapon
             enemy.Call("TakeDamage", Mathf.RoundToInt(fullDamage * DamageFactorAt(distance)));
             if (HasUltimate && !enemy.IsQueuedForDeletion())
             {
-                BurnEffect.Apply(enemy, burnDamage, BurnInterval, BurnDuration);
+                BurnEffect.Apply(enemy, burnDamage, BurnInterval, BurnDuration, FlameTextures);
             }
         }
 
@@ -132,6 +136,7 @@ public partial class HolePunchWeapon : Weapon
             Duration = ConfettiDuration,
             PieceCount = ConfettiCount,
             PieceTextures = ConfettiTextures,
+            IsBright = isSecondSalvo,
         });
         SoundManager.PlayWennDa("locher");
     }

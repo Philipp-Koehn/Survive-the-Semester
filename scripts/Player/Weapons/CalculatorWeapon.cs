@@ -6,6 +6,17 @@ using Godot;
 /// </summary>
 public partial class CalculatorWeapon : Weapon
 {
+    /// <summary>Kennfarbe des Taschenrechners (Story 025).</summary>
+    public static readonly Color PulseColor = new(0.05f, 0.95f, 0.78f);
+
+    // Nur Aussehen des Pulsrings. Sein Außenrand liegt auf der Reichweite.
+    private const float RingWidth = 8.0f;
+    private const float RingEdgeWidth = 2.0f;
+    private const float InnerRingGap = 10.0f;
+    private const float InnerRingAlpha = 0.5f;
+    private const int RingSegments = 64;
+    private static readonly Color RingEdgeColor = new(0.85f, 1.0f, 0.95f);
+
     /// <summary>Nachleuchten: so viele Sekunden bleibt ein Feld.</summary>
     [Export]
     public double AfterglowDuration { get; set; } = 1.0;
@@ -17,6 +28,10 @@ public partial class CalculatorWeapon : Weapon
     /// <summary>Nachleuchten: Anteil des Pulsschadens je Tick, mindestens 1 Schaden.</summary>
     [Export(PropertyHint.Range, "0,1,0.05,or_greater")]
     public float AfterglowDamageFraction { get; set; } = 0.25f;
+
+    /// <summary>Rechenzeichen: fliegen bei jedem Puls heraus und schweben im Nachleuchten-Feld. Leer = keine.</summary>
+    [Export]
+    public Godot.Collections.Array<Texture2D> SymbolTextures { get; set; } = new();
 
     /// <inheritdoc/>
     protected override bool TryFire()
@@ -34,6 +49,14 @@ public partial class CalculatorWeapon : Weapon
             LeaveAfterglow(hitDamage);
         }
 
+        // "Top level": die Welle bleibt dort, wo der Puls getroffen hat.
+        AddChild(new CalculatorPulseWave
+        {
+            TopLevel = true,
+            Position = GlobalPosition,
+            Radius = Range,
+            SymbolTextures = SymbolTextures,
+        });
         SoundManager.PlayWennDa("taschenrechner");
         ShowFlash();
         return true;
@@ -44,7 +67,11 @@ public partial class CalculatorWeapon : Weapon
     {
         if (IsFlashing)
         {
-            DrawCircle(Vector2.Zero, Range, new Color(1.0f, 1.0f, 0.0f, 0.2f));
+            DrawArc(Vector2.Zero, Range - RingWidth / 2.0f, 0.0f, Mathf.Tau, RingSegments, PulseColor, RingWidth);
+            DrawArc(Vector2.Zero, Range - RingEdgeWidth / 2.0f, 0.0f, Mathf.Tau, RingSegments, RingEdgeColor,
+                RingEdgeWidth);
+            DrawArc(Vector2.Zero, Range - RingWidth - InnerRingGap, 0.0f, Mathf.Tau, RingSegments,
+                new Color(PulseColor, InnerRingAlpha), RingEdgeWidth);
         }
     }
 
@@ -60,6 +87,7 @@ public partial class CalculatorWeapon : Weapon
             Duration = AfterglowDuration,
             TickInterval = AfterglowTickInterval,
             TickDamage = Mathf.Max(1, Mathf.RoundToInt(pulseDamage * AfterglowDamageFraction)),
+            SymbolTextures = SymbolTextures,
         });
     }
 }

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 
 /// <summary>
@@ -14,11 +15,10 @@ public partial class BurnEffect : Node2D
     // Nur Aussehen.
     private const int FlameZ = 1;
     private const int FlameCount = 3;
-    private const float FlameWidth = 12.0f;
-    private const float FlameHeight = 20.0f;
-    private const float FlickerSpeed = 14.0f;
-    private static readonly Color OuterColor = new(1.0f, 0.45f, 0.05f);
-    private static readonly Color InnerColor = new(1.0f, 0.85f, 0.2f);
+    private const float FlameSpacing = 12.0f;
+    private const float FlameScale = 1.8f;
+    private const float FlameLift = 7.0f;
+    private const double FlameFrameSeconds = 0.09;
     private static readonly StringName EnemyGroup = "enemies";
 
     private int _damage;
@@ -26,6 +26,7 @@ public partial class BurnEffect : Node2D
     private int _ticksLeft;
     private double _nextTickIn;
     private double _age;
+    private IReadOnlyList<Texture2D> _flames;
 
     /// <summary>
     /// Setzt den Gegner in Brand. Brennt er schon, gelten der neue Schaden und die volle Dauer; der laufende
@@ -35,18 +36,21 @@ public partial class BurnEffect : Node2D
     /// <param name="damage">Schaden je Tick.</param>
     /// <param name="interval">Sekunden zwischen zwei Ticks.</param>
     /// <param name="duration">Brenndauer in Sekunden.</param>
-    public static void Apply(Node2D enemy, int damage, double interval, double duration)
+    /// <param name="flames">Bildfolge der Flammen. Null oder leer = keine sichtbaren Flammen.</param>
+    public static void Apply(Node2D enemy, int damage, double interval, double duration,
+        IReadOnlyList<Texture2D> flames = null)
     {
         BurnEffect effect = Find(enemy);
         if (effect == null)
         {
-            effect = new BurnEffect { _nextTickIn = interval, ZIndex = FlameZ };
+            effect = new BurnEffect { _nextTickIn = interval, ZIndex = FlameZ, TextureFilter = WeaponArt.Filter };
             enemy.AddChild(effect);
         }
 
         effect._damage = damage;
         effect._interval = interval;
         effect._ticksLeft = Mathf.RoundToInt(duration / interval);
+        effect._flames = flames;
     }
 
     /// <inheritdoc/>
@@ -75,28 +79,20 @@ public partial class BurnEffect : Node2D
     /// <inheritdoc/>
     public override void _Draw()
     {
+        if (_flames == null || _flames.Count == 0)
+        {
+            return;
+        }
+
         float radius = GetParent() is Enemy enemy ? enemy.BodyRadiusCached : 0.0f;
 
-        // Flammen nebeneinander am unteren Rand des Gegners, sie flackern versetzt.
+        // Flammen nebeneinander am unteren Rand des Gegners, ihre Bildfolgen laufen versetzt.
         for (int i = 0; i < FlameCount; i++)
         {
-            float flicker = 0.75f + 0.25f * Mathf.Sin((float)_age * FlickerSpeed + i * 2.1f);
-            var foot = new Vector2((i - (FlameCount - 1) / 2.0f) * FlameWidth * 1.2f, radius * 0.7f);
-            DrawFlame(foot, FlameWidth, FlameHeight * flicker, OuterColor);
-            DrawFlame(foot, FlameWidth * 0.5f, FlameHeight * flicker * 0.55f, InnerColor);
+            var center = new Vector2((i - (FlameCount - 1) / 2.0f) * FlameSpacing, radius * 0.7f - FlameLift);
+            Texture2D frame = WeaponArt.LoopFrame(_flames, _age, FlameFrameSeconds, i);
+            WeaponArt.DrawCentered(this, frame, center, scale: FlameScale);
         }
-    }
-
-    private void DrawFlame(Vector2 foot, float width, float height, Color color)
-    {
-        DrawColoredPolygon(
-            new[]
-            {
-                foot + new Vector2(-width / 2.0f, 0.0f),
-                foot + new Vector2(0.0f, -height),
-                foot + new Vector2(width / 2.0f, 0.0f),
-            },
-            color);
     }
 
     private static BurnEffect Find(Node enemy)

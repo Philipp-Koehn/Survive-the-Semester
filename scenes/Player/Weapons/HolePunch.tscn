@@ -7,6 +7,10 @@
 [ext_resource type="Texture2D" path="res://assets/weapons/konfetti_3.png" id="13_konfetti"]
 [ext_resource type="Texture2D" path="res://assets/weapons/konfetti_4.png" id="14_konfetti"]
 [ext_resource type="Texture2D" path="res://assets/weapons/konfetti_5.png" id="15_konfetti"]
+[ext_resource type="Texture2D" path="res://assets/weapons/fx_flamme_1.png" id="20_flamme1"]
+[ext_resource type="Texture2D" path="res://assets/weapons/fx_flamme_2.png" id="21_flamme2"]
+[ext_resource type="Texture2D" path="res://assets/weapons/fx_flamme_3.png" id="22_flamme3"]
+[ext_resource type="Texture2D" path="res://assets/weapons/fx_flamme_4.png" id="23_flamme4"]
 
 [node name="HolePunch" type="Node2D"]
 script = ExtResource("1_weapon")
@@ -27,3 +31,4 @@ SecondSalvoDelay = 0.25
 ConfettiDuration = 0.3
 ConfettiCount = 28
 ConfettiTextures = Array[Texture2D]([ExtResource("11_konfetti"), ExtResource("12_konfetti"), ExtResource("13_konfetti"), ExtResource("14_konfetti"), ExtResource("15_konfetti")])
+FlameTextures = Array[Texture2D]([ExtResource("20_flamme1"), ExtResource("21_flamme2"), ExtResource("22_flamme3"), ExtResource("23_flamme4")])

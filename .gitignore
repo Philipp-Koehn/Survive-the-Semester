@@ -9,3 +9,6 @@
 *.png.import
 *.jpg.import
 *.svg.import
+
+# Ausnahme: Die Waffengrafik braucht mipmaps/generate=true, diese Einstellung steht nur in der .import-Datei
+!assets/weapons/*.png.import

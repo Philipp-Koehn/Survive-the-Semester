@@ -2,6 +2,12 @@
 
 [ext_resource type="Script" path="res://scripts/Player/Weapons/CalculatorWeapon.cs" id="1_weapon"]
 [ext_resource type="Texture2D" path="res://assets/weapons/icon_taschenrechner.png" id="9_icon"]
+[ext_resource type="Texture2D" path="res://assets/weapons/fx_zeichen_1.png" id="20_zeichen1"]
+[ext_resource type="Texture2D" path="res://assets/weapons/fx_zeichen_2.png" id="21_zeichen2"]
+[ext_resource type="Texture2D" path="res://assets/weapons/fx_zeichen_3.png" id="22_zeichen3"]
+[ext_resource type="Texture2D" path="res://assets/weapons/fx_zeichen_4.png" id="23_zeichen4"]
+[ext_resource type="Texture2D" path="res://assets/weapons/fx_zeichen_5.png" id="24_zeichen5"]
+[ext_resource type="Texture2D" path="res://assets/weapons/fx_zeichen_6.png" id="25_zeichen6"]
 
 [node name="Calculator" type="Node2D"]
 script = ExtResource("1_weapon")
@@ -10,3 +16,4 @@ Icon = ExtResource("9_icon")
 Damage = 5
 Cooldown = 1.2
 Range = 120.0
+SymbolTextures = Array[Texture2D]([ExtResource("20_zeichen1"), ExtResource("21_zeichen2"), ExtResource("22_zeichen3"), ExtResource("23_zeichen4"), ExtResource("24_zeichen5"), ExtResource("25_zeichen6")])

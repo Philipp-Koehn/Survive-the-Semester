@@ -4,6 +4,7 @@ using Godot;
 /// <summary>
 /// Story 024: der fliegende Stift. Normal folgt er seinem Ziel; mit <see cref="PierceRange"/> größer 0
 /// (Ultimate "Durchschlag") fliegt er so weit geradeaus und trifft jeden Gegner auf dem Weg einmal.
+/// Story 025: er zieht eine Tintenspur, beim Durchschlag lang und dick und mit einem Klecks je Treffer.
 /// Ohne <see cref="Texture"/> zeichnet er einen Platzhalter.
 /// </summary>
 public partial class PenProjectile : HomingProjectile
@@ -12,6 +13,23 @@ public partial class PenProjectile : HomingProjectile
     private const float Length = 30.0f;
     private const float Width = 7.0f;
     private const float TipLength = 9.0f;
+
+    // Nur Aussehen der Tintenspur. Sie beginnt hinter dem Stift und ist nie länger als der Flugweg.
+    private const float TrailStart = 10.0f;
+    private const float TrailLength = 44.0f;
+    private const float TrailWidth = 5.0f;
+    private const float PierceTrailLength = 170.0f;
+    private const float PierceTrailWidth = 14.0f;
+    private const float TrailOutline = 4.0f;
+    private const float TrailCoreFraction = 0.3f;
+    private const int TrailSegments = 6;
+    private const int TrailDrops = 4;
+    private const float DropSize = 3.0f;
+    private const float PierceDropSize = 5.0f;
+    private const float SplatScale = 2.2f;
+    private static readonly Color InkColor = new(0.08f, 0.42f, 0.95f);
+    private static readonly Color InkDarkColor = new(0.03f, 0.08f, 0.32f);
+    private static readonly Color InkLightColor = new(0.45f, 0.75f, 1.0f);
 
     /// <summary>Grafik des Stifts, Spitze nach rechts. Null = Platzhalter.</summary>
     public Texture2D Texture { get; init; }
@@ -27,6 +45,9 @@ public partial class PenProjectile : HomingProjectile
 
     /// <summary>Durchschlag: Schaden je Gegner.</summary>
     public int PierceDamage { get; init; }
+
+    /// <summary>Durchschlag: Bildfolge des Tintenklecks bei jedem Treffer. Null oder leer = kein Klecks.</summary>
+    public IReadOnlyList<Texture2D> SplatTextures { get; init; }
 
     private readonly HashSet<ulong> _pierced = new();
     private Vector2 _origin;
@@ -68,6 +89,7 @@ public partial class PenProjectile : HomingProjectile
     public override void _Draw()
     {
         DrawSetTransform(Vector2.Zero, Direction.Angle(), Vector2.One);
+        DrawInkTrail();
         if (Texture != null)
         {
             WeaponArt.DrawCentered(this, Texture, Vector2.Zero);
@@ -80,6 +102,47 @@ public partial class PenProjectile : HomingProjectile
         DrawColoredPolygon(
             new[] { new Vector2(neck, -Width / 2.0f), new Vector2(Length / 2.0f, 0.0f), new Vector2(neck, Width / 2.0f) },
             Colors.White);
+    }
+
+    // Spur nach hinten (negative x-Achse), zum Ende hin dünner und blasser, mit Tropfen daneben.
+    private void DrawInkTrail()
+    {
+        bool pierce = PierceRange > 0;
+        float length = Mathf.Min(pierce ? PierceTrailLength : TrailLength,
+            GlobalPosition.DistanceTo(_origin) - TrailStart);
+        if (length <= 0)
+        {
+            return;
+        }
+
+        float width = pierce ? PierceTrailWidth : TrailWidth;
+        float segment = length / TrailSegments;
+        for (int i = 0; i < TrailSegments; i++)
+        {
+            float fade = 1.0f - (float)i / TrailSegments;
+            var from = new Vector2(-TrailStart - segment * i, 0.0f);
+            var to = new Vector2(from.X - segment, 0.0f);
+            if (pierce)
+            {
+                DrawLine(from, to, new Color(InkDarkColor, fade), width * fade + TrailOutline);
+            }
+
+            DrawLine(from, to, new Color(InkColor, fade), width * fade);
+            if (pierce)
+            {
+                DrawLine(from, to, new Color(InkLightColor, fade), width * fade * TrailCoreFraction);
+            }
+        }
+
+        float dropSize = pierce ? PierceDropSize : DropSize;
+        for (int i = 0; i < TrailDrops; i++)
+        {
+            float along = (i + 0.5f) / TrailDrops;
+            float side = (i % 2 == 0 ? 1.0f : -1.0f) * (width * 0.5f + dropSize);
+            var center = new Vector2(-TrailStart - length * along, side);
+            var size = new Vector2(dropSize, dropSize);
+            DrawRect(new Rect2(center - size / 2.0f, size), new Color(InkColor, 1.0f - along * 0.6f));
+        }
     }
 
     // Trifft, wer auf dem seit dem letzten Frame geflogenen Stück steht. Das Stück reicht um die halbe
@@ -103,7 +166,10 @@ public partial class PenProjectile : HomingProjectile
                 continue;
             }
 
+            // Ort vor dem Treffer merken: der Gegner kann daran sterben.
+            Vector2 hitPosition = enemy.GlobalPosition;
             enemy.Call("TakeDamage", PierceDamage);
+            SpriteBurst.Spawn(GetParent(), hitPosition, SplatTextures, SplatScale);
         }
     }
 }

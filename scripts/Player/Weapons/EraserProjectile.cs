@@ -19,7 +19,11 @@ public partial class EraserProjectile : Node2D
 
     // Nur Aussehen.
     private const float SpinSpeed = 14.0f;
-    private const float TrailLength = 28.0f;
+    private const int TrailPoints = 6;
+    private const double TrailPointSeconds = 0.035;
+    private const float TrailScale = 1.7f;
+    private const float TrailMinAlpha = 0.35f;
+    private const float SplitBurstScale = 2.5f;
     private static readonly Vector2 BodySize = new(22.0f, 13.0f);
     private static readonly Color PinkColor = new(1.0f, 0.5f, 0.65f);
     private static readonly Color BlueColor = new(0.25f, 0.4f, 0.85f);
@@ -66,9 +70,21 @@ public partial class EraserProjectile : Node2D
     /// <summary>Grafik des Gummis. Null = Platzhalter.</summary>
     public Texture2D Texture { get; init; }
 
+    /// <summary>
+    /// Krümel-Bildfolge, vom dichten Haufen zu wenigen Krümeln (Spur und Ausbruch beim Teilen).
+    /// Null oder leer = keine Krümel.
+    /// </summary>
+    public IReadOnlyList<Texture2D> CrumbTextures { get; init; }
+
     private Node2D _target;
     private Vector2 _direction = Vector2.Right;
     private double _age;
+
+    // Die letzten Weltpositionen als Ringpuffer, dort liegen die Krümel der Spur.
+    private readonly Vector2[] _trail = new Vector2[TrailPoints];
+    private int _trailNext;
+    private int _trailCount;
+    private double _trailLeft;
 
     // Die Abfrage für den Abprall wird pro Gummi einmal angelegt, danach ändern sich nur Start und Ende.
     private PhysicsRayQueryParameters2D _wallQuery;
@@ -112,6 +128,8 @@ public partial class EraserProjectile : Node2D
             return;
         }
 
+        RecordTrail(delta);
+
         if (!IsTargetable(_target))
         {
             Aim(FindNextTarget(), _direction);
@@ -133,7 +151,7 @@ public partial class EraserProjectile : Node2D
     /// <inheritdoc/>
     public override void _Draw()
     {
-        DrawLine(-_direction * TrailLength, Vector2.Zero, new Color(1.0f, 1.0f, 1.0f, 0.45f), 4.0f);
+        DrawCrumbTrail();
 
         DrawSetTransform(Vector2.Zero, (float)_age * SpinSpeed, Vector2.One);
         if (Texture != null)
@@ -146,6 +164,39 @@ public partial class EraserProjectile : Node2D
         DrawRect(body, PinkColor);
         DrawRect(new Rect2(body.Position, new Vector2(BodySize.X * 0.4f, BodySize.Y)), BlueColor);
         DrawRect(body, Colors.White, false, 2.0f);
+    }
+
+    private void RecordTrail(double delta)
+    {
+        _trailLeft -= delta;
+        if (_trailLeft > 0)
+        {
+            return;
+        }
+
+        _trailLeft = TrailPointSeconds;
+        _trail[_trailNext] = GlobalPosition;
+        _trailNext = (_trailNext + 1) % TrailPoints;
+        _trailCount = Mathf.Min(_trailCount + 1, TrailPoints);
+    }
+
+    // Je älter die Stelle, desto weiter ist ihr Haufen zerfallen und desto blasser ist er.
+    private void DrawCrumbTrail()
+    {
+        if (CrumbTextures == null || CrumbTextures.Count == 0)
+        {
+            return;
+        }
+
+        for (int back = _trailCount - 1; back >= 0; back--)
+        {
+            int index = (_trailNext - 1 - back + TrailPoints) % TrailPoints;
+            float age = (float)back / TrailPoints;
+            // Das erste Bild (dichter Haufen) bleibt dem Ausbruch vorbehalten.
+            int frame = Mathf.Min(CrumbTextures.Count - 1, 1 + (int)(age * (CrumbTextures.Count - 1)));
+            WeaponArt.DrawCentered(this, CrumbTextures[frame], _trail[index] - GlobalPosition,
+                Mathf.Lerp(1.0f, TrailMinAlpha, age), TrailScale);
+        }
     }
 
     private static bool IsTargetable(Node2D enemy)
@@ -223,6 +274,8 @@ public partial class EraserProjectile : Node2D
     // Die Teilstücke bekommen eine neue Lebensdauer und suchen ab dem nächsten Frame selbst.
     private void Split()
     {
+        SpriteBurst.Spawn(GetParent(), GlobalPosition, CrumbTextures, SplitBurstScale);
+
         for (int i = 0; i < SplitCount; i++)
         {
             float angle = Mathf.DegToRad(SplitSpreadDegrees) * (i - (SplitCount - 1) / 2.0f);
@@ -239,6 +292,7 @@ public partial class EraserProjectile : Node2D
                 ObstacleLayers = ObstacleLayers,
                 Claimed = Claimed,
                 Texture = Texture,
+                CrumbTextures = CrumbTextures,
             };
             piece.Aim(null, _direction.Rotated(angle));
             GetParent().AddChild(piece);

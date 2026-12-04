@@ -2,8 +2,8 @@ using System.Collections.Generic;
 using Godot;
 
 /// <summary>
-/// Story 018: Platzhalter-Anzeige einer Locher-Salve. Der Kegel leuchtet kurz auf und bunte Schnipsel
-/// fliegen nach außen. Macht selbst nichts, den Schaden hat die Waffe schon ausgeteilt. Als Kind der
+/// Story 018/025: Anzeige einer Locher-Salve. Der orange Kegel leuchtet kurz auf und bunte Schnipsel
+/// fliegen nach außen; die zweite Salve der Ultimate ist heller. Macht selbst nichts, den Schaden hat die Waffe schon ausgeteilt. Als Kind der
 /// Waffe steht sie in der Level-Up-Pause still.
 /// </summary>
 public partial class ConfettiBurst : Node2D
@@ -12,6 +12,13 @@ public partial class ConfettiBurst : Node2D
     private const int ConfettiZ = 5;
     private const int ArcSteps = 12;
     private const float PieceSize = 7.0f;
+    private const float ConeAlpha = 0.28f;
+    private const float BrightConeAlpha = 0.5f;
+    private const float BrightEdgeWidth = 5.0f;
+    private const float BrightPieceScale = 1.4f;
+    private static readonly Color ConeColor = new(1.0f, 0.55f, 0.08f);
+    private static readonly Color BrightConeColor = new(1.0f, 0.78f, 0.22f);
+    private static readonly Color BrightEdgeColor = new(1.0f, 0.95f, 0.7f);
 
     private static readonly Color[] PieceColors =
     {
@@ -35,6 +42,9 @@ public partial class ConfettiBurst : Node2D
 
     /// <summary>Bilder der Schnipsel, reihum verwendet. Leer = bunte Quadrate.</summary>
     public IReadOnlyList<Texture2D> PieceTextures { get; init; }
+
+    /// <summary>Hellere Salve mit Rand und größeren Schnipseln (zweite Salve der Doppellochung).</summary>
+    public bool IsBright { get; init; }
 
     // Ziel jedes Schnipsels, relativ zur Salve.
     private Vector2[] _targets;
@@ -78,7 +88,19 @@ public partial class ConfettiBurst : Node2D
             cone[i + 1] = Direction.Rotated(angle) * Radius;
         }
 
-        DrawColoredPolygon(cone, new Color(1.0f, 1.0f, 1.0f, 0.22f * (1.0f - progress)));
+        float fade = 1.0f - progress;
+        DrawColoredPolygon(cone, IsBright
+            ? new Color(BrightConeColor, BrightConeAlpha * fade)
+            : new Color(ConeColor, ConeAlpha * fade));
+        if (IsBright)
+        {
+            var edge = new Color(BrightEdgeColor, fade);
+            float angle = Direction.Angle();
+            DrawArc(Vector2.Zero, Radius - BrightEdgeWidth / 2.0f, angle - HalfAngle, angle + HalfAngle, ArcSteps * 2,
+                edge, BrightEdgeWidth);
+            DrawLine(Vector2.Zero, cone[1], edge, BrightEdgeWidth / 2.0f);
+            DrawLine(Vector2.Zero, cone[^1], edge, BrightEdgeWidth / 2.0f);
+        }
 
         // Schnell raus, dann langsamer.
         float travel = 1.0f - (1.0f - progress) * (1.0f - progress);
@@ -86,7 +108,8 @@ public partial class ConfettiBurst : Node2D
         {
             if (PieceTextures != null && PieceTextures.Count > 0)
             {
-                WeaponArt.DrawCentered(this, PieceTextures[i % PieceTextures.Count], _targets[i] * travel);
+                WeaponArt.DrawCentered(this, PieceTextures[i % PieceTextures.Count], _targets[i] * travel,
+                    scale: IsBright ? BrightPieceScale : 1.0f);
                 continue;
             }
 

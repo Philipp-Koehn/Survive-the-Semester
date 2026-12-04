@@ -54,6 +54,10 @@ public partial class LaptopWeapon : Weapon
     [Export]
     public Texture2D DigitOneTexture { get; set; }
 
+    /// <summary>Netzwerk-Absturz: Bildfolge der Datenfunken an Zonen und Verbindungen. Leer = keine Funken.</summary>
+    [Export]
+    public Godot.Collections.Array<Texture2D> SparkTextures { get; set; } = new();
+
     // Die Zonen früherer Schüsse, solange sie liegen.
     private readonly List<CrashZoneChain> _zones = new();
 
@@ -128,6 +132,7 @@ public partial class LaptopWeapon : Weapon
             BossSpeedFactor = BossSpeedFactor,
             ZeroTexture = DigitZeroTexture,
             OneTexture = DigitOneTexture,
+            SparkTextures = HasUltimate ? SparkTextures : null,
         };
         AddChild(zone);
         _zones.Add(zone);

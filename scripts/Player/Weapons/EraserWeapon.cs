@@ -52,6 +52,13 @@ public partial class EraserWeapon : Weapon
     [Export]
     public Texture2D ProjectileTexture { get; set; }
 
+    /// <summary>
+    /// Krümel-Bildfolge, vom dichten Haufen zu wenigen Krümeln: für die Spur und den Ausbruch beim Teilen.
+    /// Leer = keine Krümel.
+    /// </summary>
+    [Export]
+    public Godot.Collections.Array<Texture2D> CrumbTextures { get; set; } = new();
+
     /// <inheritdoc/>
     protected override bool TryFire()
     {
@@ -78,6 +85,7 @@ public partial class EraserWeapon : Weapon
             ObstacleLayers = ObstacleLayers,
             Claimed = new HashSet<ulong>(),
             Texture = ProjectileTexture,
+            CrumbTextures = CrumbTextures,
         };
         projectile.Aim(target, GlobalPosition.DirectionTo(target.GlobalPosition));
         AddChild(projectile);

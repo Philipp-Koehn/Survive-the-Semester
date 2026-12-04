@@ -23,6 +23,10 @@ public partial class PenWeapon : Weapon
     [Export]
     public Texture2D ProjectileTexture { get; set; }
 
+    /// <summary>Durchschlag: Bildfolge des Tintenklecks bei jedem Treffer. Leer = kein Klecks.</summary>
+    [Export]
+    public Godot.Collections.Array<Texture2D> SplatTextures { get; set; } = new();
+
     /// <inheritdoc/>
     protected override bool TryFire()
     {
@@ -53,6 +57,7 @@ public partial class PenWeapon : Weapon
             PierceHalfWidth = PierceHalfWidth,
             PierceDirection = GlobalPosition.DirectionTo(target.GlobalPosition),
             PierceDamage = damage,
+            SplatTextures = SplatTextures,
         });
         SoundManager.PlayWennDa("stift");
         return true;

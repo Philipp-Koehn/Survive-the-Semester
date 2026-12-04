@@ -3,6 +3,10 @@
 [ext_resource type="Script" path="res://scripts/Player/Weapons/PenWeapon.cs" id="1_weapon"]
 [ext_resource type="Texture2D" path="res://assets/weapons/icon_stift.png" id="9_icon"]
 [ext_resource type="Texture2D" path="res://assets/weapons/projektil_stift.png" id="10_stift"]
+[ext_resource type="Texture2D" path="res://assets/weapons/fx_tinte_1.png" id="20_tinte1"]
+[ext_resource type="Texture2D" path="res://assets/weapons/fx_tinte_2.png" id="21_tinte2"]
+[ext_resource type="Texture2D" path="res://assets/weapons/fx_tinte_3.png" id="22_tinte3"]
+[ext_resource type="Texture2D" path="res://assets/weapons/fx_tinte_4.png" id="23_tinte4"]
 
 [node name="Pen" type="Node2D"]
 script = ExtResource("1_weapon")
@@ -13,3 +17,4 @@ DamagePerLevel = 10
 Cooldown = 2.0
 Range = 250.0
 ProjectileTexture = ExtResource("10_stift")
+SplatTextures = Array[Texture2D]([ExtResource("20_tinte1"), ExtResource("21_tinte2"), ExtResource("22_tinte3"), ExtResource("23_tinte4")])

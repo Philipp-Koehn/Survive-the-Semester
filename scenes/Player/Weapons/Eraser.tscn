@@ -3,6 +3,10 @@
 [ext_resource type="Script" path="res://scripts/Player/Weapons/EraserWeapon.cs" id="1_weapon"]
 [ext_resource type="Texture2D" path="res://assets/weapons/icon_radiergummi.png" id="9_icon"]
 [ext_resource type="Texture2D" path="res://assets/weapons/projektil_radiergummi.png" id="10_gummi"]
+[ext_resource type="Texture2D" path="res://assets/weapons/fx_kruemel_1.png" id="20_kruemel1"]
+[ext_resource type="Texture2D" path="res://assets/weapons/fx_kruemel_2.png" id="21_kruemel2"]
+[ext_resource type="Texture2D" path="res://assets/weapons/fx_kruemel_3.png" id="22_kruemel3"]
+[ext_resource type="Texture2D" path="res://assets/weapons/fx_kruemel_4.png" id="23_kruemel4"]
 
 [node name="Eraser" type="Node2D"]
 script = ExtResource("1_weapon")
@@ -23,3 +27,4 @@ SplitHits = 3
 SplitSpreadDegrees = 40.0
 ObstacleLayers = 1
 ProjectileTexture = ExtResource("10_gummi")
+CrumbTextures = Array[Texture2D]([ExtResource("20_kruemel1"), ExtResource("21_kruemel2"), ExtResource("22_kruemel3"), ExtResource("23_kruemel4")])

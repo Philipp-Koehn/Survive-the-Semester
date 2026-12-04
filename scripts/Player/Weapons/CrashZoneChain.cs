@@ -16,16 +16,30 @@ using Godot;
 /// </example>
 public partial class CrashZoneChain : Node2D
 {
-    /// <summary>Platzhalterfarbe des Absturzes, bis es Grafik gibt.</summary>
-    public static readonly Color CrashColor = new(0.15f, 0.35f, 1.0f);
+    /// <summary>Farbe des Absturzes: das Grün der Hacker-Zahlen (Story 025).</summary>
+    public static readonly Color CrashColor = DigitProjectile.DigitColor;
 
     // Über dem Boden, unter Spieler und Gegnern.
     private const int ZoneZ = -5;
 
-    // Nur Aussehen.
-    private const float FillAlpha = 0.18f;
-    private const float OutlineWidth = 3.0f;
-    private const float LinkDigitSpacing = 16.0f;
+    // Nur Aussehen. Der Pixelrand liegt mit seiner Außenkante auf dem Radius.
+    private const float FillAlpha = 0.16f;
+    private const float EdgeBlock = 6.0f;
+    private const float EdgeSpacing = 8.0f;
+    private const float PixelGrid = 2.0f;
+    private const int EdgeLightEvery = 5;
+    private const int EdgeSegments = 64;
+    private const float LinkOutlineWidth = 9.0f;
+    private const float LinkWidth = 4.0f;
+    private const float LinkDigitSpacing = 40.0f;
+    private const int SparksPerLink = 2;
+    private const float LinkSparkCyclesPerSecond = 1.5f;
+    private const int SparksPerZone = 3;
+    private const float ZoneSparkTurnsPerSecond = 0.25f;
+    private const float SparkScale = 1.8f;
+    private const double SparkFrameSeconds = 0.08;
+    private static readonly Color EdgeDarkColor = new(0.02f, 0.2f, 0.08f);
+    private static readonly Color EdgeLightColor = new(0.75f, 1.0f, 0.7f);
 
     // Einmal angelegt, damit nicht jeder Frame neue StringNames erzeugt.
     private static readonly StringName EnemyGroup = "enemies";
@@ -54,6 +68,11 @@ public partial class CrashZoneChain : Node2D
 
     /// <summary>Grafik der Eins in den Verbindungen. Null = Schrift.</summary>
     public Texture2D OneTexture { get; init; }
+
+    /// <summary>Bildfolge der Funken des Netzwerk-Absturzes. Null oder leer = ohne Ultimate, keine Funken.</summary>
+    public IReadOnlyList<Texture2D> SparkTextures { get; init; }
+
+    private bool HasSparks => SparkTextures != null && SparkTextures.Count > 0;
 
     private double _elapsed;
 
@@ -87,8 +106,8 @@ public partial class CrashZoneChain : Node2D
     public override void _PhysicsProcess(double delta)
     {
         _elapsed += delta;
-        // Die Zahlen der Verbindungen wechseln.
-        if (Centers.Count > 1)
+        // Die Zahlen der Verbindungen wechseln, die Funken laufen.
+        if (Centers.Count > 1 || HasSparks)
         {
             QueueRedraw();
         }
@@ -122,20 +141,74 @@ public partial class CrashZoneChain : Node2D
         {
             Vector2 local = center - Position;
             DrawCircle(local, Radius, new Color(CrashColor, FillAlpha));
-            DrawArc(local, Radius, 0.0f, Mathf.Tau, 64, CrashColor, OutlineWidth);
+            DrawPixelEdge(local);
         }
 
-        // Die Sprünge als Kette aus Zahlen von Mitte zu Mitte, über den Flächen.
+        // Die Sprünge als Datenleitung mit Zahlen von Mitte zu Mitte, über den Flächen.
         for (int i = 1; i < Centers.Count; i++)
         {
             Vector2 from = Centers[i - 1] - Position;
             Vector2 to = Centers[i] - Position;
+            DrawLine(from, to, EdgeDarkColor, LinkOutlineWidth);
+            DrawLine(from, to, CrashColor, LinkWidth);
             int count = Mathf.Max(1, (int)(from.DistanceTo(to) / LinkDigitSpacing));
             for (int d = 0; d <= count; d++)
             {
                 DigitProjectile.DrawDigit(this, from.Lerp(to, (float)d / count), d, _elapsed, 1.0f, ZeroTexture, OneTexture);
             }
         }
+
+        if (HasSparks)
+        {
+            DrawSparks();
+        }
+    }
+
+    // Kreisrand aus Blöcken auf einem Pixelraster, jeder fünfte heller.
+    private void DrawPixelEdge(Vector2 center)
+    {
+        float radius = Radius - EdgeBlock / 2.0f;
+        DrawArc(center, radius, 0.0f, Mathf.Tau, EdgeSegments, EdgeDarkColor, EdgeBlock);
+
+        int blocks = (int)(Mathf.Tau * radius / EdgeSpacing);
+        var size = new Vector2(EdgeBlock, EdgeBlock);
+        var grid = new Vector2(PixelGrid, PixelGrid);
+        for (int i = 0; i < blocks; i++)
+        {
+            Vector2 point = (Vector2.FromAngle(Mathf.Tau * i / blocks) * radius).Snapped(grid);
+            DrawRect(new Rect2(center + point - size / 2.0f, size), i % EdgeLightEvery == 0 ? EdgeLightColor : CrashColor);
+        }
+    }
+
+    // Funken kreisen auf jedem Zonenrand und wandern die Verbindungen entlang.
+    private void DrawSparks()
+    {
+        for (int i = 0; i < Centers.Count; i++)
+        {
+            Vector2 center = Centers[i] - Position;
+            for (int s = 0; s < SparksPerZone; s++)
+            {
+                float turn = (float)_elapsed * ZoneSparkTurnsPerSecond + (float)s / SparksPerZone;
+                DrawSpark(center + Vector2.FromAngle(Mathf.Tau * turn) * Radius, i + s);
+            }
+
+            if (i == 0)
+            {
+                continue;
+            }
+
+            for (int s = 0; s < SparksPerLink; s++)
+            {
+                float along = Mathf.PosMod((float)_elapsed * LinkSparkCyclesPerSecond + (float)s / SparksPerLink, 1.0f);
+                DrawSpark((Centers[i - 1] - Position).Lerp(center, along), i + s);
+            }
+        }
+    }
+
+    private void DrawSpark(Vector2 position, int offset)
+    {
+        Texture2D frame = WeaponArt.LoopFrame(SparkTextures, _elapsed, SparkFrameSeconds, offset);
+        WeaponArt.DrawCentered(this, frame, position, scale: SparkScale);
     }
 
     // Jeden Frame neu: bremst, wer drin steht, und löst die eigene Bremse bei allen anderen.
