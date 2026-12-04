@@ -29,6 +29,8 @@ extends SceneTree
 #   ... -- teilen | teilen_wand | teilen_aufloesen | teilen_woche | teilen_aus
 #                             Hausaufgabenstapel teilt sich beim Tod in 2 Deadlines: frei, Wochenwerte, Schutz,
 #                             an Wand/Hindernis, nicht beim Auflösen, Wochenzählung, Anzahl 0 = aus, keine Kette
+#   ... -- boss_treffer <prof|zp|zpp>  Boss-Hitbox: A Bild gegen Hitbox, B Hitbox per Physik da (auch Sturm/Wechselpause),
+#                             C echter Stift aus 16 Winkeln trifft, D [INFO] Fälle, die an Philipps Code scheitern
 #   ... -- modus [endlos]     Spielmodus: Standard Semester, mit TestMode Endlos; Semester-Ablauf unverändert
 # Achtung: Läufe können über MetaProgress Credits in den lokalen Spielstand schreiben.
 # run_tests.sh sichert den Spielstand vorher und stellt ihn danach wieder her.
@@ -118,6 +120,9 @@ func _initialize():
 		main.get_node("EnemySpawner").connect("OffspringSpawned", func(c, _p): eb_offspring[c.get_instance_id()] = true)
 	elif mode == "durchlaufen" or mode == "dash" or mode == "muedigkeit":
 		wm.set("TestStartWeek", 3); wm.set("MaxWeekDuration", 0.0)
+	elif mode == "boss_treffer":
+		wm.set("TestStartWeek", 1); wm.set("MaxWeekDuration", 0.0)
+		wm.process_mode = Node.PROCESS_MODE_DISABLED # keine Wochen, keine Bosse vom WaveManager
 	elif mode.begins_with("teilen"):
 		wm.set("TestStartWeek", 9); wm.set("MaxWeekDuration", 0.0)
 		if mode == "teilen_woche":
@@ -206,6 +211,9 @@ func _initialize():
 	if LOCATION_WEEKS.has(mode) or mode == "spawn" or mode == "ortswechsel" or mode == "items" or mode == "flaeche" or mode == "haengen" or mode == "ruhezone" or mode == "spender" or mode == "bossort" or mode == "endboss" or mode == "durchlaufen" or mode == "dash" or mode == "muedigkeit":
 		main.get_node("EnemySpawner").process_mode = Node.PROCESS_MODE_DISABLED
 		player.get_node("WeaponInventory").process_mode = Node.PROCESS_MODE_DISABLED
+	if mode == "boss_treffer":
+		player.get_node("WeaponInventory").process_mode = Node.PROCESS_MODE_DISABLED
+		main.get_node("EnemySpawner").process_mode = Node.PROCESS_MODE_DISABLED
 	if mode.begins_with("teilen"):
 		player.get_node("WeaponInventory").process_mode = Node.PROCESS_MODE_DISABLED
 		if mode != "teilen_woche": main.get_node("EnemySpawner").process_mode = Node.PROCESS_MODE_DISABLED
@@ -250,6 +258,7 @@ func _on_node_added(node: Node):
 			node.process_mode = Node.PROCESS_MODE_DISABLED # nur Spender-Loot zählen
 		elif sp.ends_with("Pickup.cs"):
 			loot_kinds.append(int(node.get("Type")))
+			loot_last_t = t
 			loot.append(node)
 	if mode == "ruhezone" and node.get_script() != null and node.get_script().resource_path.ends_with("QuietZone.cs"):
 		node.set("InactiveMin", 2.0); node.set("InactiveMax", 2.0)
@@ -322,6 +331,7 @@ func _process(delta):
 		"endlos_runde": return endless_round_test()
 		"endlos_boss": return endless_boss_test()
 		"teilen": return split_test()
+		"boss_treffer": return boss_hit_test()
 		"teilen_wand": return split_wall_test()
 		"teilen_aufloesen": return split_dissolve_test()
 		"teilen_woche": return split_week_test()
@@ -1406,10 +1416,14 @@ const DISPENSER_EXPECT = {"gaenge": [1, "fundkiste_auf"], "campus": [2, "paket_a
 var dispensers := []
 var dispenser_triggers := {}
 var loot_kinds := []
+var loot_last_t := 0.0   # letztes Loot erschienen (fliegt dann noch etwa 0,5 s bis zur Landestelle)
 
 func dispenser_test() -> bool:
 	if t < 6.0: return false
 	var ort: String = OS.get_cmdline_user_args()[1]
+	# Mensa: Leben kommt mit 60 %. Bei nur 4 Würfen fehlt es in 2,6 % der Läufe ganz (Zufall), deshalb mindestens 10 Teile
+	if ort == "mensa" and loot_kinds.size() < 10 and t < 25.0: return false
+	if t < loot_last_t + 1.0: return false # letztes Loot noch im Flug: erst nach der Landung prüfen
 	var exp = DISPENSER_EXPECT[ort]
 	check(dispensers.size() == exp[0], "%s: %d Loot-Spender (erwartet %d)" % [ort, dispensers.size(), exp[0]])
 	var min_open := 999
@@ -2645,5 +2659,226 @@ func split_off_test() -> bool:
 		5:
 			if t < tl_mark + 0.1: return false
 			check(tl_children.size() == 2 and count("enemies") == 0, "Keine Kette: abgespaltene Stapel teilen sich nicht (%d gemeldet)" % tl_children.size())
+			return finish()
+	return false
+
+# ---------- Boss-Hitbox und Stift (Abschnitt 48) ----------
+
+const BH_SCENES := {"prof": "res://scenes/enemies/professor.tscn", "zp": "res://scenes/enemies/midterm_exam.tscn",
+	"zpp": "res://scenes/enemies/midterm_programming.tscn"}
+const PEN_SCENE := "res://scenes/Player/Weapons/Pen.tscn"
+var bh_boss: Node2D
+var bh_radius := 0.0
+var bh_mark := 0.0
+var bh_i := 0
+var bh_hp := 0
+var bh_hits := 0
+var bh_pen: Node2D
+var bh_pens := []
+var bh_layer_bad := 0      # Frames, in denen Hitbox aus oder Ebene falsch war
+var bh_dash_frames := 0    # Frames im Sturmangriff (mit geprüfter Hitbox)
+var bh_info := []
+
+func bh_shape() -> CollisionShape2D:
+	return bh_boss.get_node("CollisionShape2D")
+
+# Physik-Abfrage: trifft ein kleiner Kreis an pos den Boss? (Gegner-Ebene 3)
+func bh_query(pos: Vector2) -> bool:
+	var q := PhysicsShapeQueryParameters2D.new()
+	var shape := CircleShape2D.new(); shape.radius = 1.5
+	q.shape = shape
+	q.transform = Transform2D(0, pos)
+	q.collision_mask = 4
+	for h in root.get_world_2d().direct_space_state.intersect_shape(q, 16):
+		if h["collider"] == bh_boss: return true
+	return false
+
+# B: aus 16 Winkeln 3 px innerhalb treffen, 4 px außerhalb nicht
+func bh_ring_check(label: String):
+	var miss_in := 0
+	var hit_out := 0
+	for i in 16:
+		var d := Vector2.from_angle(TAU * i / 16.0)
+		if not bh_query(bh_boss.global_position + d * (bh_radius - 3.0)): miss_in += 1
+		if bh_query(bh_boss.global_position + d * (bh_radius + 4.0)): hit_out += 1
+	check(miss_in == 0 and hit_out == 0, "%s: Hitbox aus 16 Winkeln da (innen %d verfehlt, außen %d getroffen)" % [label, miss_in, hit_out])
+
+# Jeden Frame: Hitbox an, Ebene stimmt; Sturmangriff zählen
+func bh_watch():
+	if not is_instance_valid(bh_boss): return
+	if bh_shape().disabled or bh_boss.collision_layer != 4: bh_layer_bad += 1
+	if bh_boss.velocity.length() > 400.0:
+		bh_dash_frames += 1
+		if bh_dash_frames == 3: bh_ring_check("Im Sturmangriff")
+
+# Kleine Gegner (Helfer, Nachschub) sofort entfernen: der Stift soll den Boss als nächstes Ziel haben
+func bh_clear_small():
+	for e in get_nodes_in_group("enemies"):
+		if not e.is_in_group("bosses"): e.queue_free()
+
+# A: undurchsichtige Pixel des Bildes (Textur × scale) gegen den Kreis der Hitbox
+func bh_image_check():
+	var sprite: Sprite2D = bh_boss.get_node("Sprite2D")
+	var img: Image = sprite.texture.get_image()
+	if img.is_compressed(): img.decompress()
+	var sc: Vector2 = sprite.scale
+	var w := img.get_width(); var h := img.get_height()
+	var opaque := 0; var inside := 0
+	for y in range(0, h, 2):
+		for x in range(0, w, 2):
+			if img.get_pixel(x, y).a < 0.5: continue
+			opaque += 1
+			var p := (Vector2(x + 0.5, y + 0.5) - Vector2(w, h) / 2.0) * sc + sprite.position
+			if p.length() <= bh_radius: inside += 1
+	var circle := 0; var air := 0
+	var step := 2.0
+	var yy := -bh_radius
+	while yy <= bh_radius:
+		var xx := -bh_radius
+		while xx <= bh_radius:
+			var p := Vector2(xx, yy)
+			if p.length() <= bh_radius:
+				circle += 1
+				var tp := (p - sprite.position) / sc + Vector2(w, h) / 2.0
+				if tp.x < 0 or tp.y < 0 or tp.x >= w or tp.y >= h or img.get_pixelv(Vector2i(tp)).a < 0.5: air += 1
+			xx += step
+		yy += step
+	var cov: float = 100.0 * inside / max(1, opaque)
+	var air_pct: float = 100.0 * air / max(1, circle)
+	print("[TREFFER] %s: Bild %dx%d × %.2f, Hitbox-Radius %.0f, %.1f %% des Bildes in der Hitbox, %.1f %% der Hitbox außerhalb" % [week_label(), w, h, sc.x, bh_radius, cov, air_pct])
+	# Grenze 88 %: freigegebene Radien 84/125 = Kreis mit der Fläche des Bildes; an den echten Pixeln gemessen 88,8-89,4 %
+	check(cov >= 88.0, "Bild in der Hitbox: %.1f %% (mindestens 88 %%)" % cov)
+	check(air_pct <= 10.0, "Hitbox außerhalb des Bildes: %.1f %% (höchstens 10 %%)" % air_pct)
+
+func week_label() -> String: return OS.get_cmdline_user_args()[1]
+
+# Ein Stift-Träger: echte Waffe aus Pen.tscn an pos, schießt genau einmal (danach langer Cooldown)
+func bh_new_pen(pos: Vector2, ultimate := false) -> Node2D:
+	var pen: Node2D = load(PEN_SCENE).instantiate()
+	main.add_child(pen)
+	pen.global_position = pos
+	if ultimate:
+		for i in 3: pen.call("LevelUp")
+		pen.call("ApplyUltimate")
+	pen.set("IsActive", true)
+	bh_pens.append(pen)
+	return pen
+
+func bh_pen_fired(pen: Node2D) -> bool:
+	for c in pen.get_children():
+		if c.get_script() != null and c.get_script().resource_path.ends_with("PenProjectile.cs"): return true
+	return pen.get("IsActive") == false
+
+func boss_hit_test() -> bool:
+	bh_clear_small()
+	bh_watch()
+	match step:
+		0:
+			if t < 0.5: return false
+			clear_obstacles()
+			step = 1
+		1:
+			if t < 0.7: return false
+			var pos := tl_place_pair(Vector2(500, 0))
+			player.global_position = pos - Vector2(500, 0)
+			bh_boss = spawn_enemy_at(BH_SCENES[week_label()], pos)
+			bh_radius = bh_shape().shape.radius
+			bh_mark = t
+			step = 2
+		2:
+			if t < bh_mark + 0.2: return false
+			bh_image_check()
+			bh_ring_check("Beim Erscheinen")
+			bh_i = 0
+			step = 3
+		3:
+			# C: 16 Schüsse aus verschiedenen Winkeln, 220 px von der Boss-Mitte (in Reichweite 250)
+			if bh_i >= 16:
+				check(bh_hits == 16, "C: echter Stift aus 16 Winkeln trifft den Boss (%d von 16)" % bh_hits)
+				bh_i = 0; bh_hits = 0
+				step = 5
+				return false
+			var d := Vector2.from_angle(TAU * bh_i / 16.0)
+			bh_hp = bh_boss.get("Health")
+			bh_pen = bh_new_pen(bh_boss.global_position + d * 220.0)
+			bh_mark = t
+			step = 4
+		4:
+			if bh_pen.get("IsActive") and bh_pen_fired(bh_pen): bh_pen.set("Cooldown", 1000.0)
+			if int(bh_boss.get("Health")) < bh_hp or t > bh_mark + 1.5:
+				if int(bh_boss.get("Health")) < bh_hp: bh_hits += 1
+				bh_pen.set("IsActive", false)
+				bh_i += 1
+				step = 3
+		5:
+			# D1 [INFO]: Rand 200 px weg, Mitte weiter als 250 (Reichweite bis zur Mitte gemessen)
+			var d := Vector2.from_angle(TAU * bh_i / 8.0)
+			bh_hp = bh_boss.get("Health")
+			bh_pen = bh_new_pen(bh_boss.global_position + d * (bh_radius + 200.0))
+			bh_mark = t
+			step = 6
+		6:
+			if t < bh_mark + 1.2: return false
+			if int(bh_boss.get("Health")) < bh_hp: bh_hits += 1
+			bh_pen.set("IsActive", false)
+			bh_i += 1
+			if bh_i < 8:
+				step = 5
+				return false
+			bh_info.append("D1 Reichweite bis zum Rand: %d von 8 Schüssen treffen (Rand 200 px, Mitte %.0f px; Philipp Fix 1)" % [bh_hits, bh_radius + 200.0])
+			# D2 [INFO]: Durchschlag (Ultimate), Boss läuft seitlich mit 80 px/s, Abstand 250 zur Mitte
+			bh_boss.process_mode = Node.PROCESS_MODE_DISABLED
+			bh_i = 0; bh_hits = 0
+			step = 7
+		7:
+			var d := Vector2.from_angle(TAU * bh_i / 8.0)
+			bh_hp = bh_boss.get("Health")
+			bh_pen = bh_new_pen(bh_boss.global_position + d * 250.0, true)
+			set_meta("bh_side", d.orthogonal())
+			set_meta("bh_last_t", t)
+			bh_mark = t
+			step = 8
+		8:
+			var side: Vector2 = get_meta("bh_side")
+			bh_boss.global_position += side * 80.0 * (t - float(get_meta("bh_last_t", t)))
+			set_meta("bh_last_t", t)
+			if bh_pen.get("IsActive") and bh_pen_fired(bh_pen): bh_pen.set("Cooldown", 1000.0)
+			if t < bh_mark + 1.0: return false
+			if int(bh_boss.get("Health")) < bh_hp: bh_hits += 1
+			bh_pen.set("IsActive", false)
+			bh_i += 1
+			if bh_i < 8:
+				step = 7
+				return false
+			bh_info.append("D2 Durchschlag bei seitlich laufendem Boss: %d von 8 treffen (Philipp Fix 2)" % bh_hits)
+			bh_boss.process_mode = Node.PROCESS_MODE_INHERIT
+			step = 9
+		9:
+			# B in der Wechselpause (nur Professor) und im Sturmangriff
+			if week_label() == "prof":
+				bh_boss.call("TakeDamage", 100000) # endet an der Schwelle 66 %, Wechselpause beginnt
+				check(bh_boss.get("IsTransitioning"), "Professor in der Wechselpause")
+				bh_mark = t
+				step = 10
+			else:
+				bh_mark = t
+				step = 11
+		10:
+			if t < bh_mark + 0.1: return false
+			if bh_boss.get("IsTransitioning"): bh_ring_check("In der Wechselpause")
+			bh_mark = t
+			step = 11
+		11:
+			# Sturmangriff abwarten (Programmieren und Professor Phase 2 stürmen, Mathe nicht)
+			if bh_boss.get("IsTransitioning"): return false # Phase 2 übernimmt ihre Werte erst nach der Pause
+			var dashes: bool = float(bh_boss.get("DashInterval")) > 0.0
+			player.global_position = bh_boss.global_position + Vector2(260, 0).rotated(t)
+			if dashes and bh_dash_frames < 3 and t < bh_mark + 25.0: return false
+			if dashes:
+				check(bh_dash_frames >= 3, "Sturmangriff beobachtet (%d Frames)" % bh_dash_frames)
+			else:
+				print("[INFO] %s stürmt nicht, kein Sturm-Check" % week_label())
+			check(bh_layer_bad == 0, "Hitbox nie aus, Ebene immer 3 (%d Frames falsch)" % bh_layer_bad)
+			for line in bh_info: print("[INFO] ", line)
 			return finish()
 	return false

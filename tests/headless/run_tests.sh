@@ -64,6 +64,9 @@ wait
 # Teilung des Hausaufgabenstapels: frei, an Wand/Hindernis, nicht beim Auflösen, Wochenzählung, aus/keine Kette
 for m in teilen teilen_wand teilen_aufloesen teilen_woche teilen_aus; do run "$m" & done
 wait
+# Boss-Hitbox und Stift: Bild gegen Hitbox, Physik, 16 Winkel, [INFO] für Philipps Fälle
+for b in prof zp zpp; do run boss_treffer "$b" & done
+wait
 for c in kills trittbrett boss nachzuegler notbremse; do run wochenende "$c" & done
 wait
 for l in gaenge campus bibliothek mensa hoersaal; do run items "$l" & done

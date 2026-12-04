@@ -5,7 +5,7 @@
 [ext_resource type="PackedScene" uid="uid://bokvke5pm2kid" path="res://scenes/enemies/homework_stack.tscn" id="3_minion"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_midprog"]
-radius = 75.0
+radius = 84.0
 
 [node name="MidtermProgramming" unique_id=971391848 instance=ExtResource("1_base")]
 script = ExtResource("2_script")

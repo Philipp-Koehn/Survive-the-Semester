@@ -10,7 +10,7 @@
 [ext_resource type="PackedScene" path="res://scenes/enemies/free_rider.tscn" id="8_rider"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_prof"]
-radius = 112.0
+radius = 125.0
 
 [sub_resource type="Resource" id="Mix_Standard2"]
 script = ExtResource("5_entry")
@@ -92,7 +92,7 @@ script = ExtResource("4_phase")
 PhaseName = "Der Professor"
 Tint = Color(0.6, 0.15, 0.15, 1)
 Speed = 80.0
-PreferredDistance = 400.0
+PreferredDistance = 350.0
 ProjectileSpeed = 320.0
 ProjectileDamage = 12
 ProjectileColor = Color(1, 0.3, 0.9, 1)

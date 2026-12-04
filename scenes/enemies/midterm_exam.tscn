@@ -5,7 +5,7 @@
 [ext_resource type="PackedScene" uid="uid://c43dijje2s2yf" path="res://scenes/enemies/deadline.tscn" id="3_0ki06"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_nwsy4"]
-radius = 75.0
+radius = 84.0
 
 [node name="MidtermExam" unique_id=971391848 instance=ExtResource("1_pgwo6")]
 script = ExtResource("2_o6xgo")
