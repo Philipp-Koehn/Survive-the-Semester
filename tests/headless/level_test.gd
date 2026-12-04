@@ -21,6 +21,10 @@ extends SceneTree
 #   ... -- items <ort>        Kisten und Item-Punkte: Anzahl, frei, Loot, Kiste füllt sich pro Woche
 #   ... -- wochenende <fall>  Woche endet durch Besiegen: kills | trittbrett | boss | nachzuegler | notbremse
 #   ... -- endlos_kurve       Endlos-Kurve ab Woche 15 = Formel und Tabelle, Grenzen, steigt an, Anschluss an Woche 14
+#   ... -- endlos_start <woche>  Endlos-Start in Woche 15+: Runde, Woche der Runde, Ort, Spawner-Werte, Mix, Zwischenprüfung, Schaden
+#   ... -- endlos_runde [start]  Rundenende ab Woche start (23 = Runde 2, 13 = Semester): Prüfungsphase, Professor,
+#                             Semesterferien (Heilung, Auflösen), nächste Runde in den Gängen
+#   ... -- soak_endlos <woche> <sekunden>  Dauerlauf im Endlos-Modus (nur mit SOAK=1 in run_tests.sh)
 #   ... -- modus [endlos]     Spielmodus: Standard Semester, mit TestMode Endlos; Semester-Ablauf unverändert
 # Achtung: Läufe können über MetaProgress Credits in den lokalen Spielstand schreiben.
 # run_tests.sh sichert den Spielstand vorher und stellt ihn danach wieder her.
@@ -109,6 +113,34 @@ func _initialize():
 			b.connect("SmallEnemiesDissolved", func(n): eb_events.append(["aufgeloest", n])))
 	elif mode == "durchlaufen" or mode == "dash" or mode == "muedigkeit":
 		wm.set("TestStartWeek", 3); wm.set("MaxWeekDuration", 0.0)
+	elif mode == "endlos_start":
+		wm.set("TestMode", 2); wm.set("TestStartWeek", week); wm.set("MaxWeekDuration", 0.0)
+		wm.connect("EndlessRoundStarted", func(r): es_rounds.append(r))
+		wm.connect("WeekChanged", func(wk):
+			if es_snapshot.is_empty(): es_snapshot = spawner_snapshot(wk))
+	elif mode == "endlos_runde":
+		er_start = week if args.size() > 1 else 23
+		wm.set("TestMode", 2); wm.set("TestStartWeek", er_start); wm.set("TestEnemyCountFactor", 0.0)
+		wm.set("WeekBreak", 0.05); wm.set("BossWarningTime", 0.05); wm.set("ExamBossDelay", 0.3); wm.set("MaxWeekDuration", 0.0)
+		var curve = load("res://data/Enemies/endless_balance.tres").duplicate()
+		curve.set("BreakDuration", 1.0)
+		wm.set("EndlessCurve", curve)
+		wm.connect("WeekChanged", func(wk):
+			er_weeks.append(wk)
+			if wk == er_start + 2: er_round3_t = t)
+		wm.connect("EndlessRoundStarted", func(r): er_rounds.append(r))
+		wm.connect("ExamPhaseStarted", func(): er_exam = true)
+		wm.connect("SemesterFinished", func(): er_semester = true)
+		wm.connect("BossSpawned", func(b): er_boss_names.append(b.get("BossName")))
+		wm.connect("EndlessRoundCleared", func(r):
+			er_cleared.append(r)
+			er_clear_t = t
+			# Spieler vorher verletzen und Schild leeren, damit die Heilung messbar ist
+			var stats = player.get_node("PlayerStats")
+			stats.call("TakeDamage", 600000)
+			er_hp_before = stats.get("Health"))
+	elif mode == "soak_endlos":
+		wm.set("TestMode", 2); wm.set("TestStartWeek", week)
 	elif mode == "modus":
 		rm_endless = args.size() > 1 and args[1] == "endlos"
 		if rm_endless:
@@ -150,6 +182,11 @@ func _initialize():
 		w.connect("ExamPhaseStarted", func(): curve_exam = spawner_snapshot(15))
 	if LOCATION_WEEKS.has(mode) or mode == "spawn" or mode == "ortswechsel" or mode == "items" or mode == "flaeche" or mode == "haengen" or mode == "ruhezone" or mode == "spender" or mode == "bossort" or mode == "endboss" or mode == "durchlaufen" or mode == "dash" or mode == "muedigkeit":
 		main.get_node("EnemySpawner").process_mode = Node.PROCESS_MODE_DISABLED
+		player.get_node("WeaponInventory").process_mode = Node.PROCESS_MODE_DISABLED
+	if mode == "endlos_start":
+		main.get_node("EnemySpawner").process_mode = Node.PROCESS_MODE_DISABLED
+		player.get_node("WeaponInventory").process_mode = Node.PROCESS_MODE_DISABLED
+	if mode == "endlos_runde":
 		player.get_node("WeaponInventory").process_mode = Node.PROCESS_MODE_DISABLED
 	if mode == "zwischenpruefung": # Spieler besiegt die Gegner im Test selbst
 		player.get_node("WeaponInventory").process_mode = Node.PROCESS_MODE_DISABLED
@@ -249,6 +286,8 @@ func _process(delta):
 		"muedigkeit": return tiredness_test()
 		"modus": return mode_test()
 		"endlos_kurve": return endless_curve_test()
+		"endlos_start": return endless_start_test()
+		"endlos_runde": return endless_round_test()
 	return soak_test()
 
 func soak_test() -> bool:
@@ -2070,4 +2109,109 @@ func endless_curve_test() -> bool:
 	if not is_equal_approx(sb.get("ExamPhase").get("DamageMultiplier"), 1.0): dmg_one = false
 	check(dmg_one, "Semester: Schaden-Faktor überall 1 (unverändert)")
 	return finish()
+
+# ---------- Endlos-Start und Rundenende (Endlos-Modus Schritt 3) ----------
+
+var es_rounds := []
+var es_snapshot := {}
+
+# Erwartung nach Plan: Runde 2 = Woche 15-24 usw., je Ort 2 Wochen, Zwischenprüfung in Woche 4 und 8 der Runde
+func endless_round_of(wk: int) -> int: return 1 if wk <= 14 else 2 + (wk - 15) / 10
+func endless_week_in_round(wk: int) -> int: return (wk - 15) % 10 + 1
+
+func endless_start_test() -> bool:
+	if t < 0.5: return false
+	var wm = main.get_node("WaveManager")
+	var eb = load(ENDLESS_BALANCE)
+	var rnd := endless_round_of(week)
+	var wir := endless_week_in_round(week)
+	check(wm.get("IsEndless"), "Endlos-Modus aktiv")
+	check(es_rounds == [rnd], "Signal EndlessRoundStarted einmal mit Runde %d (%s)" % [rnd, es_rounds])
+	check(wm.get("CurrentRound") == rnd and wm.get("WeekInRound") == wir,
+		"Woche %d = Runde %d, Woche %d der Runde (%d/%d)" % [week, rnd, wir, wm.get("CurrentRound"), wm.get("WeekInRound")])
+	var loc: int = (wir - 1) / 2
+	check(wm.get("CurrentLocation") == loc, "Ort %d (%s), ist %d" % [loc, wm.get("LocationNames")[loc], wm.get("CurrentLocation")])
+
+	var exp := endless_expected(eb, week)
+	check(not es_snapshot.is_empty() and es_snapshot["woche"] == week, "Spawner-Werte beim Wochenstart erfasst")
+	if not es_snapshot.is_empty():
+		var ok: bool = es_snapshot["gruppe"] == exp["gruppe"] and es_snapshot["max"] == exp["max"] \
+			and is_equal_approx(es_snapshot["intervall"], exp["intervall"]) and is_equal_approx(es_snapshot["leben"], exp["leben"])
+		check(ok, "Spawner = Endlos-Formel %s (erwartet %s)" % [es_snapshot, exp])
+		check(es_snapshot["mix"] == expected_mix(load("res://data/Enemies/semester_balance.tres"), week), "Gegnermix wie im Semester ab dieser Woche %s" % [es_snapshot["mix"]])
+	check(wm.get("WeekTotal") == exp["anzahl"], "Gegner der Woche %d (erwartet %d)" % [wm.get("WeekTotal"), exp["anzahl"]])
+	check(is_equal_approx(main.get_node("EnemySpawner").get("DamageMultiplier"), exp["schaden"]), "Schaden-Faktor am Spawner %.2f" % exp["schaden"])
+
+	# Zwischenprüfung in Woche 4 (Mathe) und 8 (Programmieren) der Runde
+	var bosses := get_nodes_in_group("bosses")
+	var want := ""
+	if wir == 4: want = "Zwischenprüfung Mathe"
+	elif wir == 8: want = "Zwischenprüfung Programmieren"
+	if want == "":
+		check(bosses.is_empty(), "Keine Zwischenprüfung in Woche %d der Runde" % wir)
+	else:
+		check(bosses.size() == 1 and bosses[0].get("BossName") == want, "%s in Woche %d der Runde" % [want, wir])
+
+	# Ein frisch gespawnter Gegner: Leben und Kontaktschaden mit den Faktoren der Woche
+	var base = load("res://scenes/enemies/enemy.tscn").instantiate()
+	var e = spawn_enemy("res://scenes/enemies/enemy.tscn", player.global_position + Vector2(400, 0))
+	check(e.get("MaxHealth") == max(1, roundi(base.get("MaxHealth") * exp["leben"])) \
+		and e.get("ContactDamage") == max(1, roundi(base.get("ContactDamage") * exp["schaden"])),
+		"Gegner: Leben %d, Kontaktschaden %d (Basis %d/%d)" % [e.get("MaxHealth"), e.get("ContactDamage"), base.get("MaxHealth"), base.get("ContactDamage")])
+	base.free()
+
+	# Notbremse ab Woche 15: eigener Wert aus endless_balance.tres, 0 bleibt "aus"
+	check(wm.get("WeekDurationLimit") == 0.0, "Notbremse aus, wenn MaxWeekDuration 0")
+	wm.set("MaxWeekDuration", 240.0)
+	check(is_equal_approx(wm.get("WeekDurationLimit"), eb.get("MaxWeekDuration")), "Notbremse ab Woche 15: %.0f s" % wm.get("WeekDurationLimit"))
+	wm.set("MaxWeekDuration", 0.0)
+	return finish()
+
+var er_start := 23
+var er_weeks := []
+var er_rounds := []
+var er_exam := false
+var er_semester := false
+var er_boss_names := []
+var er_cleared := []
+var er_clear_t := -1.0
+var er_round3_t := -1.0
+var er_hp_before := -1
+var er_after_checked := false
+
+func endless_round_test() -> bool:
+	var wm = main.get_node("WaveManager")
+	# Bosse schnell besiegen (in der Wechselpause nimmt der Professor keinen Schaden)
+	for b in get_nodes_in_group("bosses"):
+		if not b.get("IsTransitioning"): b.call("TakeDamage", 20000)
+
+	# Direkt nach dem Rundenende: Heilung, kleine Gegner weg, Semesterferien laufen
+	if er_clear_t >= 0 and not er_after_checked:
+		er_after_checked = true
+		var stats = player.get_node("PlayerStats")
+		var mx: int = stats.get("MaxHealth")
+		var expected_hp: int = min(mx, er_hp_before + roundi(mx * 0.25))
+		check(stats.get("Health") == expected_hp, "Semesterferien: +25 %% Leben (%d -> %d, erwartet %d)" % [er_hp_before, stats.get("Health"), expected_hp])
+		check(stats.get("Shield") == stats.get("MaxShield"), "Semesterferien: Schild voll (%d/%d)" % [stats.get("Shield"), stats.get("MaxShield")])
+		var small := 0
+		for n in get_nodes_in_group("enemies"):
+			if not n.is_in_group("bosses"): small += 1
+		check(small == 0, "Kleine Gegner lösen sich zum Rundenende auf (%d übrig)" % small)
+		check(wm.get("InSemesterBreak") and not wm.get("InExamPhase"), "Semesterferien laufen, Prüfungsphase vorbei")
+
+	if er_round3_t < 0 and t < 90.0: return false
+	var rnd := endless_round_of(er_start)
+	check(er_weeks == [er_start, er_start + 1, er_start + 2], "Wochen %d, %d, dann %d (%s)" % [er_start, er_start + 1, er_start + 2, er_weeks])
+	check(er_exam, "Nach Woche %d (Ende Runde %d) beginnt die Prüfungsphase" % [er_start + 1, rnd])
+	check(er_boss_names == ["Der Professor"], "Professor erscheint am Rundenende (%s)" % [er_boss_names])
+	check(er_cleared == [rnd], "Signal EndlessRoundCleared(%d) (%s)" % [rnd, er_cleared])
+	check(er_rounds == [rnd, rnd + 1], "Signal EndlessRoundStarted: %d beim Start, %d nach den Ferien (%s)" % [rnd, rnd + 1, er_rounds])
+	check(er_clear_t >= 0 and er_round3_t >= 0 and near(er_round3_t - er_clear_t, 1.0, 0.25),
+		"Semesterferien dauern BreakDuration (%.2f s)" % (er_round3_t - er_clear_t))
+	check(wm.get("CurrentRound") == rnd + 1 and wm.get("WeekInRound") == 1 and wm.get("CurrentLocation") == 0,
+		"Nächste Runde beginnt in den Gängen (Runde %d, Woche %d der Runde, Ort %d)" % [wm.get("CurrentRound"), wm.get("WeekInRound"), wm.get("CurrentLocation")])
+	check(not er_semester, "Kein SemesterFinished im Endlos-Modus")
+	check(not paused, "Run läuft weiter (Spiel nicht pausiert, kein Run-Ende)")
+	return finish()
+
 

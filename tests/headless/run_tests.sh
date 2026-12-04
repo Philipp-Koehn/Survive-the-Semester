@@ -49,9 +49,13 @@ run ruhezone &
 run durchlaufen &
 run dash &
 run muedigkeit &
+wait
+# Spielmodus und Endlos-Modus: Kurve, Start in Woche 15+, Rundenende (Semester -> Runde 2, Runde 2 -> 3)
 run modus &
 run modus endlos &
 run endlos_kurve &
+for w in 13 23; do run endlos_runde "$w" & done
+for w in 15 18 22 25 50; do run endlos_start "$w" & done
 wait
 for c in kills trittbrett boss nachzuegler notbremse; do run wochenende "$c" & done
 wait
@@ -83,6 +87,12 @@ for w in $WEEKS; do
   [ $((n % 4)) -eq 0 ] && wait   # höchstens 4 Läufe gleichzeitig
 done
 wait
+
+# Dauerläufe im Endlos-Modus nur mit SOAK=1 (lang): Woche 30 und 50, je 120 s
+if [ "${SOAK:-0}" = "1" ]; then
+  for w in 30 50; do run soak_endlos "$w" 120 & done
+  wait
+fi
 
 if [ -f "$OUT/meta_progress.backup.json" ]; then cp "$OUT/meta_progress.backup.json" "$SAVE"; else rm -f "$SAVE"; fi
 echo "Fertig. Logs in $OUT"

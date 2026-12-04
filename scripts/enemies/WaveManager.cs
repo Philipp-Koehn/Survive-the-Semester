@@ -11,6 +11,10 @@ using System.Collections.Generic;
 // in bestimmten Wochen erscheinen Zwischenprüfungen, und der Ort (Arena) wechselt nach Plan.
 // Nach der letzten Woche beginnt die Prüfungsphase mit dem Endboss (ExamBosses, heute nur "Der Professor"
 // mit drei Phasen). Ist der letzte Boss der Liste besiegt, ist das Semester geschafft.
+// Endlos-Modus (RunMode bzw. TestMode): Runde 1 ist dieses Semester. Statt des Semesterendes folgen Semesterferien
+// und die nächste Runde (10 Wochen + Prüfungsphase). Ablauf und Werte ab Woche 15 kommen aus EndlessPlan
+// (data/Enemies/endless_balance.tres); der WaveManager fragt ihn nur: Werte/Ort/Boss einer Woche, Ende der Runde
+// (Prüfungsphase statt nächster Woche) und was nach dem letzten Prüfungs-Boss kommt.
 public partial class WaveManager : Node
 {
 	// Signale, z. B. für die UI (Fabian)
@@ -24,12 +28,19 @@ public partial class WaveManager : Node
 	[Signal] public delegate void WeekClearedEventHandler(int week);                             // alle Gegner der Woche erledigt
 	[Signal] public delegate void StragglersRelocatedEventHandler(int count);                    // Nachzügler zum Spieler geholt
 	[Signal] public delegate void BossSpawnMarkedEventHandler(string bossName, Vector2 position, double seconds); // Marker, wo der Boss erscheint
+	// Nur im Endlos-Modus (HUD, Endbildschirm, Jingles)
+	[Signal] public delegate void EndlessRoundStartedEventHandler(int round);  // Runde beginnt (beim Start und nach den Semesterferien)
+	[Signal] public delegate void EndlessRoundClearedEventHandler(int round);  // Professor der Runde besiegt, Semesterferien beginnen
 
 	[Export] public EnemySpawner Spawner;
 
 	// Schwierigkeitskurve: Spawn-Intervall, Gruppengröße, Obergrenze, Leben und Gegnermix pro Woche
 	[Export] public SemesterBalance Balance;
 	private const string DefaultBalancePath = "res://data/Enemies/semester_balance.tres";
+
+	// Endlos-Modus: Kurve ab Woche 15, Runden, Semesterferien (wird nur im Endlos-Modus geladen)
+	[Export] public EndlessBalance EndlessCurve;
+	private const string DefaultEndlessCurvePath = "res://data/Enemies/endless_balance.tres";
 
 	// Zwischenprüfungen: gleicher Index = gleiche Prüfung, erscheint zu Beginn der Woche
 	[Export] public PackedScene[] MidtermBosses = new PackedScene[0];
@@ -82,6 +93,15 @@ public partial class WaveManager : Node
 
 	// Endlos-Modus (RunMode oder TestMode): nach dem Professor geht es mit der nächsten Runde weiter
 	public bool IsEndless { get; private set; }
+	public EndlessPlan Endless { get; private set; }            // null im Semester
+	public int CurrentRound { get; private set; } = 1;          // Runde 1 = Semester
+	public int WeekInRound => Endless?.WeekInRound(CurrentWeek) ?? CurrentWeek;
+	public bool InSemesterBreak { get; private set; }           // Pause zwischen zwei Runden
+	// Notbremse der laufenden Woche: im Endlos-Modus ab Woche 15 eigener Wert (mehr Gegner), 0 bleibt "aus"
+	public double WeekDurationLimit =>
+		MaxWeekDuration > 0 && IsEndlessWeek(CurrentWeek) ? Endless.Balance.MaxWeekDuration : MaxWeekDuration;
+	private int RoundEndWeek => Endless?.LastWeekOfRound(CurrentRound) ?? TotalWeeks; // danach Prüfungsphase
+	private bool _roundAnnounced;
 
 	private double _timeLeft;
 	private bool _finished;
@@ -125,6 +145,22 @@ public partial class WaveManager : Node
 				GD.PushWarning($"WaveManager: Schwierigkeitskurve unvollständig: {problem}");
 		}
 
+		if (IsEndless)
+		{
+			EndlessCurve ??= GD.Load<EndlessBalance>(DefaultEndlessCurvePath);
+			if (EndlessCurve == null)
+			{
+				GD.PushWarning("WaveManager: Keine Endlos-Daten gefunden, es läuft das normale Semester.");
+				IsEndless = false;
+			}
+			else
+			{
+				foreach (string problem in EndlessCurve.Validate())
+					GD.PushWarning($"WaveManager: Endlos-Daten: {problem}");
+				Endless = new EndlessPlan(EndlessCurve, TotalWeeks);
+			}
+		}
+
 		Spawner.EnemySpawned += OnEnemySpawned;
 
 		// Woche 1 startet im ersten Frame, wenn alle Nodes bereit sind
@@ -136,6 +172,15 @@ public partial class WaveManager : Node
 	{
 		if (_finished) return;
 
+		if (InSemesterBreak)
+		{
+			_timeLeft -= delta;
+			if (_timeLeft > 0) return;
+			InSemesterBreak = false;
+			StartWeek(Endless.FirstWeekOfRound(CurrentRound + 1));
+			return;
+		}
+
 		if (InExamPhase)
 		{
 			ProcessExamPhase(delta);
@@ -144,10 +189,11 @@ public partial class WaveManager : Node
 
 		if (CurrentWeek == 0)
 		{
-			StartWeek(Mathf.Clamp(TestStartWeek, 1, TotalWeeks));
+			// Endlos-Modus: jede Woche ist ein gültiger Start (z. B. 25 = erste Woche von Runde 3)
+			StartWeek(Endless != null ? Mathf.Max(1, TestStartWeek) : Mathf.Clamp(TestStartWeek, 1, TotalWeeks));
 			if (TestStartWeek > 1)
 				GD.Print($"[Test] Start in Woche {CurrentWeek} (TestStartWeek = {TestStartWeek})");
-			if (TestStartWeek > TotalWeeks)
+			if (Endless == null && TestStartWeek > TotalWeeks)
 				StartExamPhase();
 			return;
 		}
@@ -157,7 +203,7 @@ public partial class WaveManager : Node
 			_timeLeft -= delta;
 			if (_timeLeft > 0) return;
 			InWeekBreak = false;
-			if (CurrentWeek < TotalWeeks)
+			if (CurrentWeek < RoundEndWeek)
 				StartWeek(CurrentWeek + 1);
 			else
 				StartExamPhase();
@@ -170,14 +216,17 @@ public partial class WaveManager : Node
 	private void StartWeek(int week)
 	{
 		CurrentWeek = week;
+		int round = Endless?.RoundOfWeek(week) ?? 1;
+		bool newRound = Endless != null && (round != CurrentRound || !_roundAnnounced);
+		CurrentRound = round;
 
 		// Erst den Ort prüfen, damit Gegner und Bosse schon in der neuen Arena entstehen
-		int location = LocationForWeek(week);
+		int location = LocationOf(week);
 		if (location != CurrentLocation)
 			ChangeLocation(location);
 
-		WeekBalance values = Balance?.ForWeek(week);
-		ApplyBalance(values, week);
+		WeekBalance values = BalanceOf(week);
+		ApplyBalance(values, EnemyListOf(week));
 		WeekTotal = Mathf.Max(0, Mathf.RoundToInt((values?.EnemyCount ?? 0) * TestEnemyCountFactor));
 		WeekResolved = 0;
 		_weekEnemies.Clear();
@@ -189,6 +238,12 @@ public partial class WaveManager : Node
 
 		GD.Print($"Woche {week} beginnt ({WeekTotal} Gegner, Spawn alle {Spawner.SpawnInterval:0.00} s, je {Spawner.EnemiesPerSpawn}, " +
 				 $"max. {Spawner.MaxEnemies} gleichzeitig, Gegner-Leben ×{Spawner.HealthMultiplier:0.00})");
+		if (newRound)
+		{
+			_roundAnnounced = true;
+			GD.Print($"Runde {round} beginnt (Woche {week})");
+			EmitSignal(SignalName.EndlessRoundStarted, round);
+		}
 		EmitSignal(SignalName.WeekChanged, week);
 		EmitSignal(SignalName.EnemiesRemainingChanged, WeekRemaining, WeekTotal);
 
@@ -232,10 +287,11 @@ public partial class WaveManager : Node
 
 		// Notbremse: Gegner der Woche gelten als erledigt, übrige bleiben als normale Gegner.
 		// Ein Boss wird davon nicht beendet, eine Bosswoche endet immer mit seinem Sieg.
-		if (!_emergencyStopped && MaxWeekDuration > 0 && _weekTime >= MaxWeekDuration)
+		double limit = WeekDurationLimit;
+		if (!_emergencyStopped && limit > 0 && _weekTime >= limit)
 		{
 			_emergencyStopped = true;
-			GD.PushWarning($"WaveManager: Woche {CurrentWeek} per Notbremse nach {MaxWeekDuration:0} s beendet " +
+			GD.PushWarning($"WaveManager: Woche {CurrentWeek} per Notbremse nach {limit:0} s beendet " +
 						   $"({WeekRemaining} Gegner nicht erledigt).");
 			Spawner.StopQuota();      // nichts mehr nachspawnen
 			WeekResolved = WeekTotal; // Gesamtzahl bleibt für die Anzeige stehen
@@ -282,7 +338,7 @@ public partial class WaveManager : Node
 
 		_timeLeft = WeekBreak;
 		int next = CurrentWeek + 1;
-		PackedScene midterm = next <= TotalWeeks ? MidtermForWeek(next) : null;
+		PackedScene midterm = next <= RoundEndWeek ? MidtermForWeek(next) : null;
 		if (midterm != null)
 		{
 			// Vor einer Bosswoche: Pause mindestens so lang wie die Warnung
@@ -295,6 +351,11 @@ public partial class WaveManager : Node
 
 	private PackedScene MidtermForWeek(int week)
 	{
+		if (IsEndlessWeek(week))
+		{
+			int index = Endless.MidtermIndexForWeek(week);
+			return index >= 0 && index < MidtermBosses.Length ? MidtermBosses[index] : null;
+		}
 		for (int i = 0; i < MidtermWeeks.Length && i < MidtermBosses.Length; i++)
 		{
 			if (MidtermWeeks[i] == week)
@@ -309,8 +370,12 @@ public partial class WaveManager : Node
 	{
 		InExamPhase = true;
 		Spawner.StartQuota(0); // kein Dauer-Spawn: Nachschub kommt nur noch vom Endboss (pro Phase, BossPhase)
-		// eigene Werte für die Bosskämpfe (etwas mehr Luft), Gegnermix wie in der letzten Woche
-		ApplyBalance(Balance?.ExamPhase ?? Balance?.ForWeek(TotalWeeks), TotalWeeks + 1);
+		// eigene Werte für die Bosskämpfe (etwas mehr Luft), Gegnermix wie in der letzten Woche.
+		// Endlos ab Runde 2: Leben/Schaden der kleinen Gegner wie in der letzten Woche der Runde
+		if (IsEndlessWeek(CurrentWeek))
+			ApplyBalance(Endless.ExamValues(Balance?.ExamPhase, CurrentWeek), EnemyListOf(CurrentWeek));
+		else
+			ApplyBalance(Balance?.ExamPhase ?? Balance?.ForWeek(TotalWeeks), Balance?.BuildEnemyList(TotalWeeks + 1));
 		GD.Print("Prüfungsphase beginnt!");
 		EmitSignal(SignalName.ExamPhaseStarted);
 		QueueNextExam();
@@ -321,7 +386,10 @@ public partial class WaveManager : Node
 		_examIndex++;
 		if (_examIndex >= ExamBosses.Length)
 		{
-			FinishSemester(); // alle Klausuren bestanden (oder keine eingetragen)
+			if (Endless != null)
+				FinishRound();    // Endlos: Semesterferien, dann die nächste Runde
+			else
+				FinishSemester(); // alle Klausuren bestanden (oder keine eingetragen)
 			return;
 		}
 
@@ -428,8 +496,20 @@ public partial class WaveManager : Node
 		EmitSignal(SignalName.LocationChanged, index, locationName);
 	}
 
-	// Überträgt die Werte einer Woche (oder der Prüfungsphase) auf den Spawner
-	private void ApplyBalance(WeekBalance values, int week)
+	// ---------- Werte einer Woche: Semester-Daten, im Endlos-Modus ab Woche 15 aus EndlessPlan ----------
+
+	private bool IsEndlessWeek(int week) => Endless != null && Endless.IsAfterSemester(week);
+
+	private WeekBalance BalanceOf(int week) => IsEndlessWeek(week) ? Endless.BalanceForWeek(week) : Balance?.ForWeek(week);
+
+	private PackedScene[] EnemyListOf(int week) =>
+		IsEndlessWeek(week) ? Endless.EnemyListForWeek(week, Balance) : Balance?.BuildEnemyList(week);
+
+	private int LocationOf(int week) =>
+		IsEndlessWeek(week) ? Endless.LocationForWeek(week, LocationArenaPaths.Length) : LocationForWeek(week);
+
+	// Überträgt die Werte einer Woche (oder der Prüfungsphase) und den Gegnermix auf den Spawner
+	private void ApplyBalance(WeekBalance values, PackedScene[] enemies)
 	{
 		if (values == null) return;
 		Spawner.SpawnInterval = values.SpawnInterval;
@@ -437,7 +517,7 @@ public partial class WaveManager : Node
 		Spawner.MaxEnemies = values.MaxEnemies;
 		Spawner.HealthMultiplier = values.HealthMultiplier;
 		Spawner.DamageMultiplier = values.DamageMultiplier;
-		Spawner.EnemyScenes = Balance.BuildEnemyList(week);
+		Spawner.EnemyScenes = enemies ?? new PackedScene[0];
 	}
 
 	private Boss SpawnBoss(PackedScene scene)
@@ -523,6 +603,39 @@ public partial class WaveManager : Node
 			scene = state.GetNodeInstance(0);
 		}
 		return "Prüfung";
+	}
+
+	// Endlos-Modus: Professor der Runde besiegt. Die kleinen Gegner lösen sich auf, der Spieler wird etwas
+	// geheilt, nach den Semesterferien beginnt die nächste Runde (StartWeek wechselt dabei in die Gänge).
+	private void FinishRound()
+	{
+		InExamPhase = false;
+		_waitingForExam = false;
+		_examIndex = -1;
+		InSemesterBreak = true;
+		_timeLeft = Endless.Balance.BreakDuration;
+		GD.Print($"Runde {CurrentRound} geschafft! Semesterferien ({_timeLeft:0.#} s)");
+		EmitSignal(SignalName.EndlessRoundCleared, CurrentRound);
+
+		foreach (Node node in GetTree().GetNodesInGroup("enemies"))
+		{
+			if (node is Enemy enemy && !node.IsInGroup("bosses") && !enemy.IsDissolving)
+				enemy.Dissolve();
+		}
+		HealPlayer();
+	}
+
+	// Semesterferien: Schild voll und ein Teil der Leben zurück (öffentliche Methoden von PlayerStats)
+	private void HealPlayer()
+	{
+		if (GetTree().GetFirstNodeInGroup("player") is not Node player) return;
+		var stats = player.GetNodeOrNull<PlayerStats>("PlayerStats");
+		if (stats == null || stats.IsDead) return;
+		if (Endless.Balance.BreakRefillShield)
+			stats.RestoreShield(stats.MaxShield);
+		int heal = Mathf.RoundToInt(stats.MaxHealth * Endless.Balance.BreakHealFraction);
+		if (heal > 0)
+			stats.Heal(heal);
 	}
 
 	private void FinishSemester()

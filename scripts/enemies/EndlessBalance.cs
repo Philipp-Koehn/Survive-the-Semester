@@ -42,6 +42,17 @@ public partial class EndlessBalance : Resource
 	// Zusätzlich zum Semester-Mix (dessen Einträge ohne UntilWeek gelten weiter). FromWeek/UntilWeek = fortlaufende Woche.
 	[Export] public Godot.Collections.Array<EnemySpawnEntry> Enemies = new();
 
+	[ExportGroup("Runden")]
+	[Export] public int RoundWeeks = 10;                // Wochen pro Runde ab Runde 2 (Runde 1 = das Semester)
+	[Export] public int WeeksPerLocation = 2;           // Orte im Kreis: so viele Wochen je Ort
+	[Export] public int[] MidtermRoundWeeks = { 4, 8 }; // Woche der Runde mit Zwischenprüfung i (WaveManager.MidtermBosses[i])
+	[Export] public double MaxWeekDuration = 300.0;     // Notbremse ab Woche 15 (Semesterwochen: WaveManager.MaxWeekDuration)
+
+	[ExportGroup("Semesterferien")]
+	[Export] public double BreakDuration = 8.0;         // Pause nach dem Professor einer Runde
+	[Export] public float BreakHealFraction = 0.25f;    // so viel der Max-Leben kommt zurück
+	[Export] public bool BreakRefillShield = true;      // Schild ganz auffüllen
+
 	// n für eine Woche: 1 in der ersten Woche nach dem Semester
 	public static int WeeksAfter(int week, int semesterWeeks) => Mathf.Max(1, week - semesterWeeks);
 
@@ -100,6 +111,9 @@ public partial class EndlessBalance : Resource
 		if (MaxEnemiesStart <= 0) problems.Add("MaxEnemiesStart muss größer als 0 sein");
 		if (HealthStart <= 0) problems.Add("HealthStart muss größer als 0 sein");
 		if (HealthGrowthPerWeek < 0) problems.Add("HealthGrowthPerWeek darf nicht negativ sein");
+		if (RoundWeeks <= 0) problems.Add("RoundWeeks muss größer als 0 sein");
+		if (WeeksPerLocation <= 0) problems.Add("WeeksPerLocation muss größer als 0 sein");
+		if (BreakDuration < 0) problems.Add("BreakDuration darf nicht negativ sein");
 		return problems.ToArray();
 	}
 }
