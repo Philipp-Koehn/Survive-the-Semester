@@ -1,0 +1,3 @@
+Reviewed-Content-Hash: scenes/Player/PlayerController.tscn a8cbc634fac9a4a6cb103d3288f464dda5baf499
+Reviewed-Content-Hash: scripts/Player/PlayerController.cs bd0334b73d215b54371eee8525ca9666563cdda0
+Reviewed-Content-Hash: scripts/Player/Weapons/CoffeeWeapon.cs e3f3762891d1766ed0ca85476441927018904196

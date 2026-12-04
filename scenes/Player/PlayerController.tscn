@@ -1,7 +1,6 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/Player/PlayerController.cs" id="1_script"]
-[ext_resource type="Texture2D" path="res://icon.svg" id="2_icon"]
 [ext_resource type="PackedScene" path="res://scenes/Player/Weapons/Pen.tscn" id="3_pen"]
 [ext_resource type="Script" path="res://scripts/Player/WeaponInventory.cs" id="4_inventory"]
 [ext_resource type="Script" path="res://scripts/Player/UpgradeManager.cs" id="5_upgrades"]
@@ -14,6 +13,39 @@
 [ext_resource type="PackedScene" path="res://scenes/Player/Weapons/HolePunch.tscn" id="12_punch"]
 [ext_resource type="PackedScene" path="res://scenes/Player/Weapons/Eraser.tscn" id="13_eraser"]
 [ext_resource type="PackedScene" path="res://scenes/Player/Weapons/Coffee.tscn" id="14_coffee"]
+[ext_resource type="Texture2D" path="res://assets/Sprites/Player/MainCharacter_idle.png" id="15_idle"]
+[ext_resource type="Texture2D" path="res://assets/Sprites/Player/MC_walk_Frame1.png" id="16_walk1"]
+[ext_resource type="Texture2D" path="res://assets/Sprites/Player/MC_walk_Frame2.png" id="17_walk2"]
+[ext_resource type="Texture2D" path="res://assets/Sprites/Player/MC_walk_Frame3.png" id="18_walk3"]
+[ext_resource type="Texture2D" path="res://assets/Sprites/Player/MC_walk_Frame4.png" id="19_walk4"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_player"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("15_idle")
+}],
+"loop": true,
+"name": &"idle",
+"speed": 1.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("16_walk1")
+}, {
+"duration": 1.0,
+"texture": ExtResource("17_walk2")
+}, {
+"duration": 1.0,
+"texture": ExtResource("18_walk3")
+}, {
+"duration": 1.0,
+"texture": ExtResource("19_walk4")
+}],
+"loop": true,
+"name": &"walk",
+"speed": 8.0
+}]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_body"]
 radius = 28.0
@@ -23,9 +55,11 @@ collision_mask = 5
 motion_mode = 1
 script = ExtResource("1_script")
 
-[node name="Sprite2D" type="Sprite2D" parent="."]
-scale = Vector2(0.5, 0.5)
-texture = ExtResource("2_icon")
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+texture_filter = 1
+scale = Vector2(2, 2)
+sprite_frames = SubResource("SpriteFrames_player")
+animation = &"idle"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("CircleShape2D_body")

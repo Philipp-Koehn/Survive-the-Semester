@@ -12,7 +12,7 @@ using Godot;
 public partial class CoffeeWeapon : Weapon
 {
     // Nur Aussehen.
-    private const float RingRadius = 40.0f;
+    private const float RingRadius = 68.0f;
     private const float RingWidth = 5.0f;
     private const float InnerRingWidth = 2.0f;
     private const float RingFillAlpha = 0.18f;
@@ -26,7 +26,7 @@ public partial class CoffeeWeapon : Weapon
     private const float SteamScale = 1.8f;
     private const double SteamFrameSeconds = 0.2;
     private const int BoltCount = 5;
-    private const float BoltRadius = 56.0f;
+    private const float BoltRadius = 84.0f;
     private const float BoltScale = 2.0f;
     private const float BoltTurnsPerSecond = 0.5f;
     private const double BoltFrameSeconds = 0.07;

@@ -5,9 +5,12 @@ using Godot;
 /// reduced while a slow is active (<see cref="ApplySlow"/>). A buff (<see cref="PlayerStats.ApplyBuff"/>)
 /// can raise the speed and block slows.
 /// Diagonal input is normalized, and the body stops the same frame no key is held.
+/// The child AnimatedSprite2D shows "walk" while movement input is held and "idle" otherwise (Story 030).
+/// It is mirrored when moving left; pure up or down movement keeps the last facing.
 /// </summary>
 /// <example>
 /// Instance PlayerController.tscn in a scene; tune <see cref="MoveSpeed"/> in the Inspector.
+/// Size is the scale of the AnimatedSprite2D node, the walk frame rate is the speed of "walk" in its SpriteFrames.
 /// </example>
 public partial class PlayerController : CharacterBody2D
 {
@@ -18,6 +21,10 @@ public partial class PlayerController : CharacterBody2D
     /// <summary>Health, shield, damage and crit values of the player.</summary>
     public PlayerStats Stats { get; private set; }
 
+    private static readonly StringName IdleAnimation = "idle";
+    private static readonly StringName WalkAnimation = "walk";
+
+    private AnimatedSprite2D _sprite;
     private float _slowFactor = 1f;
     private double _slowLeft;
 
@@ -27,6 +34,7 @@ public partial class PlayerController : CharacterBody2D
         // Gegner finden den Spieler über diese Group (siehe docs/gegner-ki.md).
         AddToGroup("player");
         Stats = GetNode<PlayerStats>("PlayerStats");
+        _sprite = GetNode<AnimatedSprite2D>("AnimatedSprite2D");
     }
 
     /// <summary>Enemies call this on contact (see docs/gegner-ki.md). Forwards to <see cref="PlayerStats.TakeDamage"/>.</summary>
@@ -75,5 +83,12 @@ public partial class PlayerController : CharacterBody2D
         Vector2 direction = Input.GetVector("move_left", "move_right", "move_up", "move_down");
         Velocity = direction * MoveSpeed * speedFactor * Stats.BuffMoveSpeedFactor;
         MoveAndSlide();
+
+        // Visuals follow the input, not the velocity. Play() does not restart an animation that is already running.
+        _sprite.Play(direction == Vector2.Zero ? IdleAnimation : WalkAnimation);
+        if (direction.X != 0)
+        {
+            _sprite.FlipH = direction.X < 0;
+        }
     }
 }
