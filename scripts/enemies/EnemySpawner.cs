@@ -10,6 +10,9 @@ public partial class EnemySpawner : Node2D
 {
 	// Jeder Gegner aus dem normalen Spawn (nicht Bosse, nicht Boss-Helfer), z. B. zum Zählen der Woche
 	[Signal] public delegate void EnemySpawnedEventHandler(Node2D enemy);
+	// Ein Gegner ist aus einem anderen entstanden (Teilung des Hausaufgabenstapels). Kommt sofort beim Tod
+	// von "parent", der neue Gegner wird erst am Ende des Frames eingefügt. Zählt nicht zum Kontingent.
+	[Signal] public delegate void OffspringSpawnedEventHandler(Node2D child, Node2D parent);
 
 	[Export] public PackedScene[] EnemyScenes = new PackedScene[0]; // mögliche Gegnertypen
 	[Export] public double SpawnInterval = 1.5;   // Sekunden zwischen zwei Spawns
@@ -109,6 +112,21 @@ public partial class EnemySpawner : Node2D
 			if (d < bestDistance) { bestDistance = d; best = candidate; }
 		}
 		return best;
+	}
+
+	// Neuer Gegner aus einem sterbenden (Teilung): sofort melden (WaveManager zählt ihn zur Woche, solange der
+	// Elternteil noch da ist), einfügen erst am Ende des Frames. Der Tod passiert oft mitten in der
+	// Treffer-Erkennung der Physik, dort darf kein neuer Körper dazukommen.
+	public void AddOffspring(Node2D child, Vector2 position, Node2D parent)
+	{
+		if (child == null) return;
+		EmitSignal(SignalName.OffspringSpawned, child, parent);
+		Callable.From(() =>
+		{
+			if (!IsInstanceValid(child)) return;
+			if (!IsInsideTree()) { child.Free(); return; }
+			PlaceAt(child, position);
+		}).CallDeferred();
 	}
 
 	// Erzeugt einen Gegner der Szene genau an einer Stelle (z. B. Boss am Ort des vorherigen)

@@ -2278,3 +2278,76 @@ Leben (3000), Schwellen, Kontaktschaden und Phase 1 bleiben gleich. In Phase 1 s
 ### Noch nicht drin (Etappe 2)
 Elite-Gegner, Themenwochen, Hektik, Meilensteine, Doppelprüfung, Obergrenzen für Geschosse und eigene Drops,
 Rekorde (`EndlessRecords`, `user://endless_records.json`).
+
+## 47. Hausaufgabenstapel teilt sich beim Tod in 2 Deadlines
+
+**Datum:** 04.12.2026
+**Dateien:** `scripts/enemies/HomeworkStack.cs`, `Enemy.cs`, `EnemySpawner.cs`, `WaveManager.cs`, `SpawnPlacement.cs`,
+`scenes/enemies/homework_stack.tscn`, `tests/headless/*`
+
+- **Nur beim echten Tod:** `HomeworkStack.Die()` teilt, dann wie bisher `Died` und `QueueFree`. Beim Auflösen
+  (`Dissolve`: Phase 3 des Professors, Semesterferien) gibt es keine Teilung, weil `Dissolve` `Die()` nie aufruft.
+- **Wo:** links und rechts vom Stapel, quer zur Richtung zum Spieler, 40 px von seiner Mitte. Ist die Stelle nicht frei,
+  sucht `SpawnPlacement.FindFreeReachable` die nächste freie in der Nähe. Dabei steht der ganze Körper frei (Arena,
+  Hindernisse), die Stelle ist vom Stapel aus auf gerader Linie erreichbar (nicht hinter einer Wand), und sie liegt im
+  selben Bereich: Stirbt der Stapel in einem Seminarraum (NoSpawnZone), bleiben die Deadlines dort. Gibt es keine freie
+  Stelle, erscheinen sie an der Stelle des Stapels (dort war Platz für den größeren Körper).
+- **Einfügen erst am Ende des Frames** (`EnemySpawner.AddOffspring`, `CallDeferred`): Der Tod passiert oft mitten in der
+  Treffer-Erkennung der Physik, dort darf kein neuer Körper dazukommen.
+- **Werte der Woche:** automatisch über `Enemy._Ready` (`HealthMultiplier`, `DamageMultiplier` des Spawners), auch in
+  der Prüfungsphase und im Endlos-Modus.
+- **Schutz:** `Enemy.SetContactGrace(s)`. So lange kein Kontaktschaden, dazu halb durchsichtig und dann voll sichtbar.
+- **Keine Kette:** Abgespaltene Stapel (falls jemand den Stapel als Gegnertyp einstellt) haben `IsSplitOffspring` und
+  teilen sich nicht.
+- **Woche:** Neues Signal `EnemySpawner.OffspringSpawned(child, parent)`, sofort beim Tod. Gehört der Stapel zur laufenden
+  Woche, zählt der WaveManager die neuen Gegner mit: `WeekTotal` wächst um 2, `EnemiesRemainingChanged` meldet es
+  (Beispiel: „noch 5 / 44" → „noch 6 / 46"). Die Woche endet erst, wenn auch die Deadlines weg sind. Das
+  Spawn-Kontingent des Spawners bleibt gleich. Nach der Notbremse zählt nichts mehr mit.
+- **Bosse:** Teilungen von Nachschub (Professor Phase 1/2) und Helfern (Zwischenprüfung Programmieren) zählen nicht zum
+  Kontingent der Phase. `ReinforcementQuota`, `PhaseEnemiesSpawned`, `PhaseEnemiesTotal` und `MinionTotal` bleiben gleich,
+  die Anzeige zeigt weiter „Nachschub der Phase". Die Deadlines zählen aber bei `SmallEnemyCount` mit, also beim Deckel
+  für gleichzeitige kleine Gegner. Solange sie leben, schickt der Boss weniger Nachschub.
+- **Exports am Stapel (Gruppe „Teilung"):**
+
+  | Export | Standard | Bedeutung |
+  |---|---|---|
+  | `SplitCount` | 2 | neue Gegner beim Tod, 0 = aus |
+  | `SplitScene` | `deadline.tscn` | Gegnertyp (leer = aus) |
+  | `SplitGraceTime` | 0,4 s | kein Kontaktschaden nach dem Erscheinen |
+  | `SplitDistance` | 40 px | Abstand von der Mitte des Stapels |
+  | `SplitXpMultiplier` | 0,5 | `Enemy.XpMultiplier` der neuen Gegner |
+
+- **Neu in `Enemy`:** `XpMultiplier` (Export, Standard 1). Für Elite-Gegner in Etappe 2 gedacht, jetzt schon für die
+  Teilung genutzt.
+
+### XP (für Philipp)
+Die Deadlines lösen normal `Died` aus, Kill-XP kommen also automatisch, im Moment noch voll. Pro Teilung 2 zusätzliche
+Kills. Ohne Halbierung etwa +44 % Kill-XP im Semester (≈ 3.160 zusätzlich zu ≈ 7.190), ≈ +50 % pro Endlos-Woche.
+Mit `XpMultiplier` 0,5 ist es die Hälfte davon (≈ +22 %).
+
+**Was Philipp tun müsste:** In `ExperienceSystem.OnEnemyDied` nach `int gained = XpPerKillByWeek[index];` eine Zeile:
+
+```csharp
+gained = Mathf.Max(1, Mathf.RoundToInt(gained * enemy.XpMultiplier));
+```
+
+### Test
+- `teilen`:
+  - Genau 2 Deadlines, gemeldet sofort, eingefügt am Ende des Frames.
+  - Ganzer Körper frei, 40 px, quer zur Richtung zum Spieler.
+  - Wochenwerte (Woche 9: Leben 7 statt 5), `XpMultiplier` 0,5.
+  - In 0,3 s kein Kontaktschaden, danach schon.
+  - Die neuen Gegner lösen `Died` aus.
+- `teilen_wand`: Stapel unter einem Hindernis und an der Arenawand. Beide Deadlines stehen frei und auf der Seite des
+  Stapels.
+- `teilen_aufloesen`: `Dissolve` → keine Teilung, kein `Died`.
+- `teilen_woche`: 2 Stapel in Woche 9. Die Anzeige läuft 2/2 → 4/4 → 3/4 → 4/6 → 1/6 → 0/6, das Spawn-Kontingent bleibt
+  2, die Woche endet erst nach der letzten Deadline.
+- `teilen_aus`: `SplitCount` 0 → nichts. Stapel als Gegnertyp → 2 Stapel, die sich nicht weiter teilen.
+- `endboss`: neuer Check pro Phase: Teilungen ändern Kontingent, Anzeige und Helferzahl nicht. Der Deckel für
+  gleichzeitige Gegner im Test zählt die abgespaltenen nicht mit.
+- `wochenende boss` angepasst: Er besiegt auch abgespaltene Deadlines und erwartet am Ende „0 von 3 + 2 je Teilung".
+
+### Schnell im Spiel ansehen
+`main.tscn` → `WaveManager`: `Test Start Week` = 9 (Mensa, viele Stapel), mit F6 starten. Danach zurück auf 1, nicht
+committen.

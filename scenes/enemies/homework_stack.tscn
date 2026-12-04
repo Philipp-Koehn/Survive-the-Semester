@@ -2,6 +2,7 @@
 
 [ext_resource type="PackedScene" uid="uid://5vwdpkhf26h8" path="res://scenes/enemies/enemy.tscn" id="1_ma13q"]
 [ext_resource type="Script" path="res://scripts/enemies/HomeworkStack.cs" id="2_script"]
+[ext_resource type="PackedScene" uid="uid://c43dijje2s2yf" path="res://scenes/enemies/deadline.tscn" id="3_split"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_0bqv7"]
 radius = 50.0
@@ -11,6 +12,7 @@ script = ExtResource("2_script")
 Speed = 65.0
 MaxHealth = 40
 ContactDamage = 10
+SplitScene = ExtResource("3_split")
 
 [node name="Sprite2D" parent="." index="0" unique_id=211322272]
 modulate = Color(0.8722665, 0.00053078594, 0.85725015, 1)

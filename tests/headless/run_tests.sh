@@ -61,6 +61,9 @@ wait
 for r in 1 2 4; do run endlos_boss prof "$r" & done
 for r in 1 2 3; do run endlos_boss zp "$r" & done
 wait
+# Teilung des Hausaufgabenstapels: frei, an Wand/Hindernis, nicht beim Auflösen, Wochenzählung, aus/keine Kette
+for m in teilen teilen_wand teilen_aufloesen teilen_woche teilen_aus; do run "$m" & done
+wait
 for c in kills trittbrett boss nachzuegler notbremse; do run wochenende "$c" & done
 wait
 for l in gaenge campus bibliothek mensa hoersaal; do run items "$l" & done

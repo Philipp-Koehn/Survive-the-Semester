@@ -73,6 +73,41 @@ public static class SpawnPlacement
 		return true;
 	}
 
+	// Wie FindFreeNear, aber die Stelle muss von "from" aus auf gerader Linie erreichbar sein (nicht hinter einer
+	// Wand oder einem Hindernis) und im selben Bereich liegen: Steht "from" in einer NoSpawnZone (Seminarraum),
+	// darf die Stelle dort auch liegen, sonst nicht. Gesucht wird höchstens maxDistance um "desired".
+	// Keine freie Stelle: "from" selbst (z. B. die Stelle eines größeren Körpers, der dort stand).
+	// Genutzt für die Teilung des Hausaufgabenstapels.
+	public static Vector2 FindFreeReachable(SceneTree tree, Vector2 from, Vector2 desired, float radius, float maxDistance)
+	{
+		bool fromInZone = InNoSpawnZone(tree, from, 0f);
+		bool Ok(Vector2 p) =>
+			(tree.GetFirstNodeInGroup("arena") is not ArenaFloor arena || arena.IsInside(p, radius))
+			&& InNoSpawnZone(tree, p, fromInZone ? 0f : radius) == fromInZone
+			&& !OverlapsObstacle(tree, p, radius)
+			&& IsPathClear(tree, from, p, radius);
+
+		if (Ok(desired)) return desired;
+		float step = Mathf.Max(radius * 0.75f, 12f);
+		for (float d = step; d <= maxDistance; d += step)
+		{
+			int count = Mathf.Max(8, (int)(Mathf.Tau * d / step));
+			for (int i = 0; i < count; i++)
+			{
+				Vector2 candidate = desired + Vector2.FromAngle(Mathf.Tau * i / count) * d;
+				if (Ok(candidate)) return candidate;
+			}
+		}
+		return from;
+	}
+
+	private static bool InNoSpawnZone(SceneTree tree, Vector2 pos, float grow)
+	{
+		foreach (Node node in tree.GetNodesInGroup("no_spawn"))
+			if (node is NoSpawnZone zone && zone.GlobalRect.Grow(grow).HasPoint(pos)) return true;
+		return false;
+	}
+
 	// Sucht ab "desired" in Ringen nach außen die nächste freie Stelle.
 	// Gibt "desired" zurück, wenn es keine gibt (praktisch nur bei einer voll zugebauten Arena).
 	public static Vector2 FindFreeNear(SceneTree tree, Vector2 desired, float radius, float wallMargin = 0f)

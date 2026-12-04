@@ -25,6 +25,9 @@ public partial class Enemy : CharacterBody2D
 	[Export] public int MaxHealth = 10;
 	[Export] public int ContactDamage = 5;
 	[Export] public double DamageCooldown = 1.0;
+	// Faktor auf die Kill-XP dieses Gegners (1 = normal). Abgespaltene Gegner (Hausaufgabenstapel) 0,5,
+	// später Elite-Gegner mehr. Das ExperienceSystem (Philipp) liest ihn beim Kill, siehe docs/gegner-ki.md Abschnitt 47.
+	[Export] public float XpMultiplier = 1f;
 
 	[ExportGroup("Auseinanderschieben")]
 	[Export] public float SeparationStrength = 200f;  // Schub in px/s bei voller Überlappung
@@ -39,6 +42,19 @@ public partial class Enemy : CharacterBody2D
 
 	protected Node2D Player;
 	private double _cooldownLeft;
+	private double _contactGrace;
+	private double _graceLeft;
+
+	// Schutz nach dem Erscheinen: so lange kein Kontaktschaden (z. B. abgespaltene Deadlines neben dem Spieler).
+	// Vor dem Einfügen aufrufen; der Gegner ist in der Zeit halb durchsichtig und wird dann deutlich.
+	public void SetContactGrace(double seconds)
+	{
+		_contactGrace = Mathf.Max(0, seconds);
+		_graceLeft = _contactGrace;
+	}
+
+	// Noch Schutz übrig? (für Tests)
+	public bool HasContactGrace => _graceLeft > 0;
 
 	// Tempo-Faktoren von Zonen (z. B. Rasensprenger, Ruhezone), je Quelle einer. Der kleinste gilt.
 	private readonly System.Collections.Generic.Dictionary<ulong, float> _speedModifiers = new();
@@ -107,6 +123,12 @@ public partial class Enemy : CharacterBody2D
 		// Eigene Ebene: Gegner sehen nur Ebene 1 (Spieler, Hindernisse, Wände), nicht einander
 		CollisionLayer = EnemyLayer;
 		CollisionMask = WorldLayer;
+
+		if (_contactGrace > 0)
+		{
+			Modulate = new Color(Modulate, 0.45f);
+			CreateTween().TweenProperty(this, "modulate:a", 1f, _contactGrace);
+		}
 	}
 
 	// Wird weich von anderen Gegnern weggeschoben? (Bosse nicht, im Sturmangriff und auf dem Weg zur Tür nicht)
@@ -149,11 +171,13 @@ public partial class Enemy : CharacterBody2D
 
 		// Kontakt mit Abklingzeit
 		_cooldownLeft -= delta;
+		_graceLeft -= delta;
 		for (int i = 0; i < GetSlideCollisionCount(); i++)
 		{
 			if (GetSlideCollision(i).GetCollider() is Node hit
 				&& hit.IsInGroup("player")
-				&& _cooldownLeft <= 0)
+				&& _cooldownLeft <= 0
+				&& _graceLeft <= 0)
 			{
 				OnPlayerContact(hit);
 				_cooldownLeft = DamageCooldown;

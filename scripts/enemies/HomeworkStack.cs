@@ -5,6 +5,10 @@ using Godot;
 // Kein Sturm durch Hindernisse: vor dem Aufladen und beim Festlegen der Richtung wird der Weg in Körperbreite
 // geprüft, im Sprint endet der Sturm beim ersten Anstoßen. Nicht während eines Umwegs oder auf dem Weg zur Tür.
 // Sturm-Logik: DashAttack (dieselbe wie bei den Bossen).
+// Teilung: Stirbt der Stapel wirklich (Die, nicht Dissolve), entstehen SplitCount kleine Gegner (Deadlines)
+// links und rechts neben ihm, quer zur Richtung zum Spieler, an freien, erreichbaren Stellen.
+// Sie bekommen die Werte der Woche (Enemy._Ready), kurz Schutz ohne Kontaktschaden und weniger XP.
+// Abgespaltene Gegner teilen sich nie selbst (keine Kette).
 public partial class HomeworkStack : Enemy
 {
 	[ExportGroup("Sturmangriff")]
@@ -18,6 +22,16 @@ public partial class HomeworkStack : Enemy
 	[Export] public float DashMaxDistance = 420f;    // … und nicht weiter
 	[Export] public double DashRetryTime = 1.0;      // Bedingungen nicht erfüllt: so lange bis zum nächsten Versuch
 	[Export] public Color DashWarningColor = new(1f, 1f, 1f);
+
+	[ExportGroup("Teilung")]
+	[Export] public int SplitCount = 2;                // so viele neue Gegner beim Tod (0 = aus)
+	[Export] public PackedScene SplitScene;            // welcher Typ (leer = keine Teilung), Standard: Deadline
+	[Export] public double SplitGraceTime = 0.4;       // so lange kein Kontaktschaden nach dem Erscheinen
+	[Export] public float SplitDistance = 40f;         // Abstand von der Mitte des Stapels zur Mitte des neuen Gegners
+	[Export] public float SplitXpMultiplier = 0.5f;    // XP-Faktor der neuen Gegner (Enemy.XpMultiplier)
+
+	// Wurde dieser Stapel selbst abgespalten? Dann teilt er sich nicht (gegen eine Endlos-Kette)
+	public bool IsSplitOffspring { get; private set; }
 
 	private readonly DashAttack _dash = new();
 	private double _dashLeft;
@@ -102,4 +116,42 @@ public partial class HomeworkStack : Enemy
 	}
 
 	protected override float GetMoveSpeed() => _dash.IsDashing ? DashSpeed : Speed;
+
+	// Nur beim echten Tod. Dissolve (Phasenwechsel, Semesterferien) ruft Die nie auf.
+	protected override void Die()
+	{
+		Split();
+		base.Die();
+	}
+
+	private void Split()
+	{
+		if (SplitCount <= 0 || SplitScene == null || IsSplitOffspring || !IsInsideTree()) return;
+		var spawner = GetTree().GetFirstNodeInGroup("enemy_spawner") as EnemySpawner;
+		if (spawner == null) return;
+
+		// quer zur Richtung zum Spieler (nicht auf ihn zu), gleichmäßig verteilt
+		Vector2 toPlayer = Player != null && IsInstanceValid(Player)
+			? GlobalPosition.DirectionTo(Player.GlobalPosition) : Vector2.Right;
+		if (toPlayer == Vector2.Zero) toPlayer = Vector2.Right;
+		float baseAngle = toPlayer.Angle() + Mathf.Pi / 2f;
+
+		for (int i = 0; i < SplitCount; i++)
+		{
+			var child = SplitScene.Instantiate<Node2D>();
+			float radius = SpawnPlacement.BodyRadius(child);
+			float angle = baseAngle + Mathf.Tau * i / SplitCount;
+			Vector2 desired = GlobalPosition + Vector2.FromAngle(angle) * SplitDistance;
+			Vector2 pos = SpawnPlacement.FindFreeReachable(GetTree(), GlobalPosition, desired, radius, BodyRadiusCached + SplitDistance * 2f);
+
+			if (child is Enemy enemy)
+			{
+				enemy.XpMultiplier = SplitXpMultiplier;
+				enemy.SetContactGrace(SplitGraceTime);
+				enemy.Waypoint = Waypoint; // im Nebenraum: weiter zur selben Tür
+			}
+			if (child is HomeworkStack stack) stack.IsSplitOffspring = true;
+			spawner.AddOffspring(child, pos, this);
+		}
+	}
 }

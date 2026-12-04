@@ -26,6 +26,9 @@ extends SceneTree
 #                             Semesterferien (Heilung, Auflösen), nächste Runde in den Gängen
 #   ... -- endlos_boss <prof|zp> <runde>  Boss-Skalierung pro Runde (Tabelle), Original-Szene und Phasen bleiben unverändert
 #   ... -- soak_endlos <woche> <sekunden>  Dauerlauf im Endlos-Modus (nur mit SOAK=1 in run_tests.sh)
+#   ... -- teilen | teilen_wand | teilen_aufloesen | teilen_woche | teilen_aus
+#                             Hausaufgabenstapel teilt sich beim Tod in 2 Deadlines: frei, Wochenwerte, Schutz,
+#                             an Wand/Hindernis, nicht beim Auflösen, Wochenzählung, Anzahl 0 = aus, keine Kette
 #   ... -- modus [endlos]     Spielmodus: Standard Semester, mit TestMode Endlos; Semester-Ablauf unverändert
 # Achtung: Läufe können über MetaProgress Credits in den lokalen Spielstand schreiben.
 # run_tests.sh sichert den Spielstand vorher und stellt ihn danach wieder her.
@@ -112,8 +115,16 @@ func _initialize():
 			b.connect("HealthChanged", func(hp, mx): eb_health.append(hp); eb_health_max.append(mx))
 			b.connect("HealthRefilled", func(mx): eb_events.append(["aufgefuellt", mx]))
 			b.connect("SmallEnemiesDissolved", func(n): eb_events.append(["aufgeloest", n])))
+		main.get_node("EnemySpawner").connect("OffspringSpawned", func(c, _p): eb_offspring[c.get_instance_id()] = true)
 	elif mode == "durchlaufen" or mode == "dash" or mode == "muedigkeit":
 		wm.set("TestStartWeek", 3); wm.set("MaxWeekDuration", 0.0)
+	elif mode.begins_with("teilen"):
+		wm.set("TestStartWeek", 9); wm.set("MaxWeekDuration", 0.0)
+		if mode == "teilen_woche":
+			wm.set("TestEnemyCountFactor", 0.05) # 44 × 0,05 = 2 Gegner
+			wm.connect("WeekChanged", func(_wk): main.get_node("EnemySpawner").set("EnemyScenes", [load(STACK_SCENE)]))
+			wm.connect("EnemiesRemainingChanged", func(r, tot): tl_remaining = [r, tot])
+			wm.connect("WeekCleared", func(wk): tl_cleared.append(wk))
 	elif mode == "endlos_start":
 		wm.set("TestMode", 2); wm.set("TestStartWeek", week); wm.set("MaxWeekDuration", 0.0)
 		wm.connect("EndlessRoundStarted", func(r): es_rounds.append(r))
@@ -195,6 +206,13 @@ func _initialize():
 	if LOCATION_WEEKS.has(mode) or mode == "spawn" or mode == "ortswechsel" or mode == "items" or mode == "flaeche" or mode == "haengen" or mode == "ruhezone" or mode == "spender" or mode == "bossort" or mode == "endboss" or mode == "durchlaufen" or mode == "dash" or mode == "muedigkeit":
 		main.get_node("EnemySpawner").process_mode = Node.PROCESS_MODE_DISABLED
 		player.get_node("WeaponInventory").process_mode = Node.PROCESS_MODE_DISABLED
+	if mode.begins_with("teilen"):
+		player.get_node("WeaponInventory").process_mode = Node.PROCESS_MODE_DISABLED
+		if mode != "teilen_woche": main.get_node("EnemySpawner").process_mode = Node.PROCESS_MODE_DISABLED
+		main.get_node("EnemySpawner").connect("OffspringSpawned", func(c, par):
+			tl_children.append(c)
+			tl_parents.append(par)
+			c.connect("Died", func(_e): tl_died += 1))
 	if mode == "endlos_start":
 		main.get_node("EnemySpawner").process_mode = Node.PROCESS_MODE_DISABLED
 		player.get_node("WeaponInventory").process_mode = Node.PROCESS_MODE_DISABLED
@@ -303,6 +321,11 @@ func _process(delta):
 		"endlos_start": return endless_start_test()
 		"endlos_runde": return endless_round_test()
 		"endlos_boss": return endless_boss_test()
+		"teilen": return split_test()
+		"teilen_wand": return split_wall_test()
+		"teilen_aufloesen": return split_dissolve_test()
+		"teilen_woche": return split_week_test()
+		"teilen_aus": return split_off_test()
 	return soak_test()
 
 func soak_test() -> bool:
@@ -983,7 +1006,13 @@ func week_end_test() -> bool:
 					step = 1; probe_hp = int(t * 10)
 				1:
 					if t * 10 < probe_hp + 5: return false
-					check(last_remaining == [0, 3] and cleared.is_empty() and get_nodes_in_group("bosses").size() == 1, "Bosswoche: alle Gegner besiegt, aber Boss lebt, Woche läuft weiter")
+					# Abgespaltene Deadlines (Stapel teilt sich, Abschnitt 47) zählen zur Woche: auch sie besiegen
+					if not week_enemies().is_empty():
+						for e in week_enemies(): e.call("TakeDamage", 100000)
+						probe_hp = int(t * 10)
+						return false
+					check(last_remaining[0] == 0 and last_remaining[1] >= 3 and (last_remaining[1] - 3) % 2 == 0 and cleared.is_empty() and get_nodes_in_group("bosses").size() == 1,
+						"Bosswoche: alle Gegner besiegt (%s, je Teilung +2), aber Boss lebt, Woche läuft weiter" % str(last_remaining))
 					get_nodes_in_group("bosses")[0].call("TakeDamage", 100000000)
 					step = 2; probe_hp = int(t * 10)
 				2:
@@ -1456,6 +1485,8 @@ var eb_refill_start := 0
 var eb_small := {}       # je Phase (ohne Wechselpause): höchstens so viele kleine Gegner gleichzeitig, gesehene Gegner
 var eb_dissolving := []  # kleine Gegner beim Wechsel in Phase 3
 var eb_died_dissolved := 0
+var eb_offspring := {}   # abgespaltene Gegner (Teilung des Hausaufgabenstapels), zählen nicht zum Deckel der Phase
+var eb_split := {}       # je Phase: Teilungen und ob das Kontingent dabei gleich blieb
 
 func eb_small_enemies() -> Array:
 	var out := []
@@ -1471,7 +1502,8 @@ func eb_observe():
 	if eb_boss.velocity.length() > 400.0: eb_seen[ph]["sturm"] = true
 	if not eb_small.has(ph): eb_small[ph] = {"max": 0, "gesehen": {}}
 	var small := eb_small_enemies()
-	eb_small[ph]["max"] = max(eb_small[ph]["max"], small.size())
+	var own := small.filter(func(e): return not eb_offspring.has(e.get_instance_id()))
+	eb_small[ph]["max"] = max(eb_small[ph]["max"], own.size())
 	for e in small: eb_small[ph]["gesehen"][e.get_instance_id()] = e.scene_file_path.get_file()
 
 # Geschosse des Bosses (ohne die verlangsamenden der Müdigkeit aus dem Nachschub)
@@ -1497,7 +1529,19 @@ var eb_remaining := []   # letzte Werte von EnemiesRemainingChanged (WaveManager
 func eb_run_phase(ph: int, quota: int, cap: int, minion_total: int, types: Array, min_types: int) -> bool:
 	if t >= eb_kill_at:
 		eb_kill_at = t + 6.0
-		for e in eb_small_enemies(): e.call("TakeDamage", 100000)
+		# Teilung: Stapel aus dem Nachschub sterben, Kontingent und Anzeige der Phase bleiben unverändert
+		var before := [int(eb_boss.get("PhaseEnemiesSpawned")), int(eb_boss.get("PhaseEnemiesTotal")), int(eb_boss.get("ReinforcementQuota")), int(eb_boss.get("MinionsSummonedTotal"))]
+		var n_off := eb_offspring.size()
+		var stacks := 0
+		for e in eb_small_enemies():
+			if e.scene_file_path.ends_with("homework_stack.tscn") and not e.get("IsSplitOffspring"): stacks += 1
+			e.call("TakeDamage", 100000)
+		var after := [int(eb_boss.get("PhaseEnemiesSpawned")), int(eb_boss.get("PhaseEnemiesTotal")), int(eb_boss.get("ReinforcementQuota")), int(eb_boss.get("MinionsSummonedTotal"))]
+		if stacks > 0:
+			if not eb_split.has(ph): eb_split[ph] = {"stapel": 0, "neu": 0, "gleich": true}
+			eb_split[ph]["stapel"] += stacks
+			eb_split[ph]["neu"] += eb_offspring.size() - n_off
+			if before != after: eb_split[ph]["gleich"] = false
 	var spawned := int(eb_boss.get("PhaseEnemiesSpawned"))
 	var minions := int(eb_boss.get("MinionsSummonedTotal"))
 	var info: Dictionary = eb_small.get(ph, {"max": 0, "gesehen": {}})
@@ -1523,6 +1567,9 @@ func eb_run_phase(ph: int, quota: int, cap: int, minion_total: int, types: Array
 	check(bad.is_empty() and kinds.size() >= min_types, "Phase %d: Mix aus %s (gesehen %s)" % [ph, str(types), str(kinds.keys())])
 	check(eb_remaining.size() == 2 and eb_remaining[0] == 0 and eb_remaining[1] == quota,
 		"Phase %d: EnemiesRemainingChanged zählt bis 0 (%s)" % [ph, str(eb_remaining)])
+	var sp: Dictionary = eb_split.get(ph, {"stapel": 0, "neu": 0, "gleich": true})
+	check(sp["stapel"] > 0 and sp["neu"] == sp["stapel"] * 2 and sp["gleich"],
+		"Phase %d: Teilung ändert Kontingent, Anzeige und Helferzahl nicht (%d Stapel, %d abgespalten)" % [ph, sp["stapel"], sp["neu"]])
 	return true
 
 const EB_MIX_FULL := ["enemy.tscn", "deadline.tscn", "homework_stack.tscn", "tiredness.tscn", "free_rider.tscn"]
@@ -2308,3 +2355,288 @@ func endless_boss_test() -> bool:
 		fresh.free()
 	return finish()
 
+# ---------- Teilung des Hausaufgabenstapels ----------
+
+const STACK_SCENE := "res://scenes/enemies/homework_stack.tscn"
+const DEADLINE_SCENE := "res://scenes/enemies/deadline.tscn"
+var tl_children := []    # über OffspringSpawned gemeldete neue Gegner
+var tl_parents := []
+var tl_died := 0         # Died der neuen Gegner
+var tl_stack: Node2D
+var tl_stack_pos := Vector2.ZERO
+var tl_mark := 0.0
+var tl_hp := 0
+var tl_remaining := []
+var tl_cleared := []
+var tl_obstacle: Node2D
+
+# Freie Stelle für Stapel (r 50) und Spieler daneben, in Richtung dir vom Spieler aus
+func tl_place_pair(offset: Vector2) -> Vector2:
+	var arena = get_first_node_in_group("arena")
+	var b: Rect2 = arena.get("Bounds")
+	for y in range(int(b.position.y) + 120, int(b.end.y) - 120, 40):
+		for x in range(int(b.position.x) + 120, int(b.end.x) - 120, 40):
+			var p := Vector2(x, y)
+			if body_problem(p, 90.0) == "" and body_problem(p - offset, 60.0) == "" and path_clear_gd(p - offset, p, 60.0):
+				return p
+	return b.get_center()
+
+func tl_new_stack(pos: Vector2, props := {}) -> Node2D:
+	var st := spawn_enemy_at(STACK_SCENE, pos, props)
+	st.set("DashInterval", 0.0) # kein Sturm im Test
+	return st
+
+# Prüft die neuen Gegner eines Stapels an "origin": Typ, frei, Abstand, Sichtlinie
+func tl_check_children(kids: Array, origin: Vector2, label: String, exact_distance: bool):
+	var bad := []
+	for c in kids:
+		if not is_instance_valid(c) or not c.is_inside_tree(): bad.append("nicht in der Szene"); continue
+		var p: Vector2 = c.global_position
+		var prob := body_problem(p, body_radius(c))
+		if prob != "": bad.append("%s: %s" % [p.round(), prob])
+		if not path_clear_gd(origin, p, body_radius(c)): bad.append("%s hinter Hindernis" % p.round())
+		var d := p.distance_to(origin)
+		if exact_distance and not is_equal_approx(d, 40.0): bad.append("Abstand %.1f" % d)
+		if d > 50.0 + 40.0 * 2.0 + 1.0: bad.append("zu weit weg %.0f" % d)
+	check(bad.is_empty(), "%s: ganzer Körper frei, vom Stapel aus erreichbar %s" % [label, bad])
+
+func split_test() -> bool:
+	match step:
+		0:
+			if t < 0.5: return false
+			clear_obstacles()
+			step = 1
+		1:
+			if t < 0.7: return false
+			player.global_position = tl_place_pair(Vector2(300, 0)) - Vector2(300, 0)
+			tl_stack = tl_new_stack(player.global_position + Vector2(300, 0))
+			tl_mark = t
+			step = 2
+		2:
+			if t < tl_mark + 0.1: return false # Stapel hat den Spieler gefunden (erster Physik-Schritt)
+			tl_stack_pos = tl_stack.global_position
+			var to_player := tl_stack_pos.direction_to(player.global_position)
+			var died_stack := [0]
+			tl_stack.connect("Died", func(_e): died_stack[0] += 1)
+			tl_stack.call("TakeDamage", 100000)
+			check(died_stack[0] == 1 and tl_children.size() == 2, "Stapel stirbt: Died einmal, sofort 2 neue Gegner gemeldet (%d)" % tl_children.size())
+			check(tl_children.all(func(c): return not c.is_inside_tree()), "Neue Gegner kommen erst am Ende des Frames dazu (CallDeferred)")
+			check(tl_parents.all(func(par): return par == tl_stack), "Signal OffspringSpawned nennt den Stapel als Elternteil")
+			for c in tl_children: c.set("Speed", 0.0) # bis zur Prüfung der Stelle stehen lassen
+			tl_mark = t
+			step = 3
+			set_meta("to_player", to_player)
+		3:
+			if t < tl_mark + 0.05: return false
+			var kids := tl_children.filter(func(c): return is_instance_valid(c))
+			var deadlines := kids.filter(func(c): return c.scene_file_path == DEADLINE_SCENE)
+			var in_scene := 0
+			for e in get_nodes_in_group("enemies"): if e.scene_file_path == DEADLINE_SCENE: in_scene += 1
+			check(deadlines.size() == 2 and in_scene == 2 and count("enemies") == 2, "Genau 2 Deadlines in der Szene (%d, %d Gegner insgesamt)" % [in_scene, count("enemies")])
+			tl_check_children(kids, tl_stack_pos, "Freie Fläche", true)
+			var to_player: Vector2 = get_meta("to_player")
+			var side := true
+			for c in kids: if abs((c.global_position - tl_stack_pos).normalized().dot(to_player)) > 0.05: side = false
+			check(side and kids.size() == 2 and kids[0].global_position.distance_to(kids[1].global_position) > 79.0,
+				"Links und rechts vom Stapel, quer zur Richtung zum Spieler")
+			# Werte der Woche wie normal gespawnte Gegner
+			var spawner = main.get_node("EnemySpawner")
+			var hm: float = spawner.get("HealthMultiplier")
+			var base = load(DEADLINE_SCENE).instantiate()
+			var want_hp: int = max(1, roundi(base.get("MaxHealth") * hm))
+			var ok_vals := kids.all(func(c): return c.get("MaxHealth") == want_hp and c.get("ContactDamage") == base.get("ContactDamage"))
+			check(hm > 1.0 and ok_vals, "Wochenwerte: Leben %d (Basis %d × %.2f), Kontaktschaden %d" % [kids[0].get("MaxHealth"), base.get("MaxHealth"), hm, kids[0].get("ContactDamage")])
+			base.free()
+			check(kids.all(func(c): return is_equal_approx(c.get("XpMultiplier"), 0.5)), "XpMultiplier der neuen Gegner 0,5 (SplitXpMultiplier)")
+			check(kids.all(func(c): return c.get("HasContactGrace") and c.modulate.a < 1.0), "Schutzzeit läuft, Gegner halb durchsichtig")
+			# Schutz: direkt an den Spieler setzen, in 0,3 s kein Schaden, danach schon
+			for c in kids: c.set("Speed", 220.0)
+			for c in kids: c.global_position = player.global_position + Vector2(0, 45 if c == kids[0] else -45)
+			tl_hp = player_hp()
+			tl_mark = t
+			step = 4
+		4:
+			if t < tl_mark + 0.3: return false
+			check(player_hp() == tl_hp, "In den ersten 0,3 s kein Kontaktschaden (%d -> %d)" % [tl_hp, player_hp()])
+			step = 5
+		5:
+			if t < tl_mark + 1.0: return false
+			check(player_hp() < tl_hp, "Nach der Schutzzeit Kontaktschaden (%d -> %d)" % [tl_hp, player_hp()])
+			check(tl_children.all(func(c): return is_instance_valid(c) and is_equal_approx(c.modulate.a, 1.0) and not c.get("HasContactGrace")), "Schutz vorbei, wieder voll sichtbar")
+			for c in tl_children: if is_instance_valid(c): c.call("TakeDamage", 100000)
+			tl_mark = t
+			step = 6
+		6:
+			if t < tl_mark + 0.1: return false
+			check(tl_died == 2 and tl_children.size() == 2 and count("enemies") == 0, "Neue Gegner lösen normal Died aus und teilen sich nicht weiter (%d Died, %d gemeldet)" % [tl_died, tl_children.size()])
+			return finish()
+	return false
+
+# Stapel neben einem Hindernis und an der Arenawand: neue Gegner trotzdem frei und auf der Seite des Stapels
+func split_wall_test() -> bool:
+	match step:
+		0:
+			if t < 0.5: return false
+			clear_obstacles()
+			step = 1
+		1:
+			if t < 0.7: return false
+			# eigenes Hindernis 52 px über dem Stapel: die Wunschstelle oben (40 px) liegt darin
+			var pos := tl_place_pair(Vector2(300, 0))
+			player.global_position = pos - Vector2(300, 0)
+			tl_obstacle = StaticBody2D.new()
+			tl_obstacle.add_to_group("obstacles")
+			var cs := CollisionShape2D.new()
+			var rect := RectangleShape2D.new(); rect.size = Vector2(260, 70)
+			cs.shape = rect
+			tl_obstacle.add_child(cs)
+			main.add_child(tl_obstacle)
+			tl_obstacle.global_position = pos + Vector2(0, -52 - 35)
+			tl_stack = tl_new_stack(pos)
+			tl_mark = t
+			step = 2
+		2:
+			if t < tl_mark + 0.1: return false
+			tl_stack_pos = tl_stack.global_position
+			player.global_position = tl_stack_pos - Vector2(300, 0)
+			tl_stack.call("TakeDamage", 100000)
+			tl_mark = t
+			step = 3
+		3:
+			if t < tl_mark + 0.05: return false
+			var kids := tl_children.duplicate()
+			check(kids.size() == 2, "Am Hindernis: 2 neue Gegner (%d)" % kids.size())
+			tl_check_children(kids, tl_stack_pos, "Am Hindernis", false)
+			var below := kids.all(func(c): return c.global_position.y > tl_stack_pos.y - 52.0 + body_radius(c) - 0.5)
+			check(below, "Am Hindernis: beide auf der Seite des Stapels, nicht dahinter (%s)" % [kids.map(func(c): return c.global_position.round())])
+			for c in kids: c.call("TakeDamage", 100000)
+			tl_obstacle.queue_free()
+			tl_children.clear()
+			# Arenawand oben: Stapel direkt an der Wand, Spieler links daneben
+			var b: Rect2 = get_first_node_in_group("arena").get("Bounds")
+			var wall_pos := Vector2.ZERO
+			for x in range(int(b.position.x) + 400, int(b.end.x) - 100, 40):
+				var p := Vector2(x, b.position.y + 55)
+				if body_problem(p, 50.0) == "" and body_problem(p - Vector2(300, 0), 40.0) == "" and path_clear_gd(p - Vector2(300, 0), p, 40.0):
+					wall_pos = p; break
+			check(wall_pos != Vector2.ZERO, "Freie Stelle an der Arenawand gefunden")
+			player.global_position = wall_pos - Vector2(300, 0)
+			tl_stack = tl_new_stack(wall_pos)
+			tl_mark = t
+			step = 4
+		4:
+			if t < tl_mark + 0.1: return false
+			tl_stack_pos = tl_stack.global_position
+			player.global_position = tl_stack_pos - Vector2(300, 0)
+			tl_stack.call("TakeDamage", 100000)
+			tl_mark = t
+			step = 5
+		5:
+			if t < tl_mark + 0.05: return false
+			check(tl_children.size() == 2, "An der Wand: 2 neue Gegner (%d)" % tl_children.size())
+			tl_check_children(tl_children, tl_stack_pos, "An der Wand", false)
+			return finish()
+	return false
+
+# Auflösen (Phasenwechsel, Semesterferien): keine Teilung
+func split_dissolve_test() -> bool:
+	match step:
+		0:
+			if t < 0.5: return false
+			var pos := player.global_position + Vector2(300, 0)
+			tl_stack = tl_new_stack(pos)
+			tl_mark = t
+			step = 1
+		1:
+			if t < tl_mark + 0.1: return false
+			var died := [0]
+			tl_stack.connect("Died", func(_e): died[0] += 1)
+			set_meta("died", died)
+			tl_stack.call("Dissolve", 0.4)
+			tl_mark = t
+			step = 2
+		2:
+			if t < tl_mark + 0.8: return false
+			var died: Array = get_meta("died")
+			check(not is_instance_valid(tl_stack), "Stapel ist aufgelöst")
+			check(tl_children.is_empty() and count("enemies") == 0 and died[0] == 0, "Beim Auflösen keine Teilung und kein Died (%d gemeldet, %d Gegner)" % [tl_children.size(), count("enemies")])
+			return finish()
+	return false
+
+# Woche mit 2 Stapeln: Gesamtzahl wächst, Kontingent bleibt, Woche endet erst nach den Deadlines
+func split_week_test() -> bool:
+	var wm = main.get_node("WaveManager")
+	var spawner = main.get_node("EnemySpawner")
+	var stacks := get_nodes_in_group("enemies").filter(func(e): return e.scene_file_path == STACK_SCENE)
+	match step:
+		0:
+			if not spawner.get("QuotaReached") or stacks.size() < 2: return timed_out(15.0, "2 Stapel der Woche gespawnt")
+			check(wm.get("WeekTotal") == 2 and tl_remaining == [2, 2], "Woche 9 mit 2 Stapeln: Anzeige 2 von 2 (%s)" % [tl_remaining])
+			stacks[0].call("TakeDamage", 100000)
+			check(wm.get("WeekTotal") == 4 and tl_remaining == [4, 4], "Sofort beim Tod: Gesamtzahl 4, noch 4 (Stapel zählt bis er weg ist) (%s)" % [tl_remaining])
+			tl_mark = t
+			step = 1
+		1:
+			if t < tl_mark + 0.1: return false
+			check(tl_remaining == [3, 4], "Stapel weg: noch 3 von 4 (%s)" % [tl_remaining])
+			check(spawner.get("SpawnQuota") == 2 and spawner.get("SpawnedCount") == 2, "Spawn-Kontingent unverändert 2 (%d/%d)" % [spawner.get("SpawnedCount"), spawner.get("SpawnQuota")])
+			stacks[0].call("TakeDamage", 100000)
+			tl_mark = t
+			step = 2
+		2:
+			if t < tl_mark + 0.1: return false
+			check(wm.get("WeekTotal") == 6 and tl_remaining == [4, 6], "Zweiter Stapel: noch 4 von 6 (%s)" % [tl_remaining])
+			var kids := tl_children.filter(func(c): return is_instance_valid(c))
+			for i in 3: kids[i].call("TakeDamage", 100000)
+			tl_mark = t
+			step = 3
+		3:
+			if t < tl_mark + 1.0: return false
+			check(tl_cleared.is_empty() and tl_remaining == [1, 6] and not wm.get("InWeekBreak"), "1 Deadline übrig: Woche läuft weiter (%s, geschafft %s)" % [tl_remaining, tl_cleared])
+			for c in tl_children: if is_instance_valid(c): c.call("TakeDamage", 100000)
+			tl_mark = t
+			step = 4
+		4:
+			if tl_cleared.is_empty():
+				return timed_out(tl_mark + 2.0, "Woche endet nach der letzten Deadline")
+			check(tl_cleared == [9] and tl_remaining == [0, 6], "Letzte Deadline besiegt: Woche 9 geschafft, Anzeige 0 von 6 (%s)" % [tl_remaining])
+			return finish()
+	return false
+
+# SplitCount 0 = aus; abgespaltene Stapel teilen sich nicht weiter (keine Kette)
+func split_off_test() -> bool:
+	match step:
+		0:
+			if t < 0.5: return false
+			tl_stack = tl_new_stack(player.global_position + Vector2(300, 0), {"SplitCount": 0})
+			tl_mark = t
+			step = 1
+		1:
+			if t < tl_mark + 0.1: return false
+			tl_stack.call("TakeDamage", 100000)
+			tl_mark = t
+			step = 2
+		2:
+			if t < tl_mark + 0.1: return false
+			check(tl_children.is_empty() and count("enemies") == 0, "SplitCount 0: keine Teilung (%d)" % tl_children.size())
+			# Kette: Stapel teilt sich in Stapel, die dürfen sich nicht weiter teilen
+			tl_stack = tl_new_stack(player.global_position + Vector2(300, 0), {"SplitScene": load(STACK_SCENE)})
+			tl_mark = t
+			step = 3
+		3:
+			if t < tl_mark + 0.1: return false
+			tl_stack.call("TakeDamage", 100000)
+			tl_mark = t
+			step = 4
+		4:
+			if t < tl_mark + 0.1: return false
+			var kids := tl_children.duplicate()
+			check(kids.size() == 2 and kids.all(func(c): return c.scene_file_path == STACK_SCENE and c.get("IsSplitOffspring")), "Stapel als Gegnertyp: 2 abgespaltene Stapel")
+			for c in kids: c.call("TakeDamage", 100000)
+			tl_mark = t
+			step = 5
+		5:
+			if t < tl_mark + 0.1: return false
+			check(tl_children.size() == 2 and count("enemies") == 0, "Keine Kette: abgespaltene Stapel teilen sich nicht (%d gemeldet)" % tl_children.size())
+			return finish()
+	return false

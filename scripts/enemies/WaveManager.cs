@@ -162,6 +162,7 @@ public partial class WaveManager : Node
 		}
 
 		Spawner.EnemySpawned += OnEnemySpawned;
+		Spawner.OffspringSpawned += OnOffspringSpawned;
 
 		// Woche 1 startet im ersten Frame, wenn alle Nodes bereit sind
 		CurrentWeek = 0;
@@ -263,6 +264,21 @@ public partial class WaveManager : Node
 		enemy.TreeExiting += () => OnWeekEnemyGone(id);
 	}
 
+	// Teilung (Hausaufgabenstapel): Gehört der sterbende Gegner zur laufenden Woche, zählen die neuen mit.
+	// Die Gesamtzahl der Woche wächst, das Spawn-Kontingent bleibt gleich. Kommt synchron im Die() des
+	// Elternteils, also bevor er die Szene verlässt: Die Woche kann dazwischen nicht enden.
+	// Boss-Helfer und Nachschub der Prüfungsphase gehören nicht zur Woche, ihre Teilung zählt hier nicht.
+	private void OnOffspringSpawned(Node2D child, Node2D parent)
+	{
+		if (InExamPhase || InWeekBreak || CurrentWeek == 0 || parent == null) return;
+		if (!_weekEnemies.ContainsKey(parent.GetInstanceId())) return;
+		WeekTotal++;
+		ulong id = child.GetInstanceId();
+		_weekEnemies[id] = child;
+		child.TreeExiting += () => OnWeekEnemyGone(id);
+		EmitSignal(SignalName.EnemiesRemainingChanged, WeekRemaining, WeekTotal);
+	}
+
 	private void OnWeekEnemyGone(ulong id)
 	{
 		if (!_weekEnemies.Remove(id)) return; // gehört nicht (mehr) zur laufenden Woche
@@ -319,7 +335,7 @@ public partial class WaveManager : Node
 		int moved = 0;
 		foreach (Node2D enemy in candidates)
 		{
-			if (!IsInstanceValid(enemy) || enemy.GlobalPosition.DistanceTo(player.GlobalPosition) <= StragglerMinDistance)
+			if (!IsInstanceValid(enemy) || !enemy.IsInsideTree() || enemy.GlobalPosition.DistanceTo(player.GlobalPosition) <= StragglerMinDistance)
 				continue;
 			if (enemy is Enemy e) e.Waypoint = null;
 			enemy.GlobalPosition = Spawner.FindPositionNearPlayer(enemy);
