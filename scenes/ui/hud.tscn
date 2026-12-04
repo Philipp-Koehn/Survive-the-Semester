@@ -4,6 +4,11 @@
 [ext_resource type="Script" path="res://scripts/ui/Hud.cs" id="2_hud"]
 [ext_resource type="Script" path="res://scripts/ui/LevelUpPanel.cs" id="3_levelup"]
 [ext_resource type="Script" path="res://scripts/ui/EndScreen.cs" id="4_end"]
+[ext_resource type="Script" path="res://scripts/ui/BossDisplay.cs" id="5_boss"]
+[ext_resource type="Script" path="res://scripts/ui/BuffDisplay.cs" id="6_buff"]
+[ext_resource type="Texture2D" path="res://assets/weapons/icon_kaffee_buff.png" id="7_bufficon"]
+[ext_resource type="Script" path="res://scripts/ui/PauseMenu.cs" id="8_pause"]
+[ext_resource type="PackedScene" path="res://scenes/ui/einstellungen.tscn" id="9_settings"]
 
 [node name="Hud" type="CanvasLayer"]
 process_mode = 3
@@ -173,6 +178,134 @@ grow_vertical = 0
 mouse_filter = 2
 theme_override_constants/separation = 12
 
+[node name="Buff" type="PanelContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 0
+offset_left = 16.0
+offset_top = 140.0
+offset_right = 16.0
+offset_bottom = 140.0
+mouse_filter = 2
+script = ExtResource("6_buff")
+BuffIcon = ExtResource("7_bufficon")
+
+[node name="Row" type="HBoxContainer" parent="Root/Buff"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="BuffIconRect" type="TextureRect" parent="Root/Buff/Row"]
+unique_name_in_owner = true
+texture_filter = 4
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Column" type="VBoxContainer" parent="Root/Buff/Row"]
+custom_minimum_size = Vector2(180, 0)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="BuffLabel" type="Label" parent="Root/Buff/Row/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"AccentLabel"
+text = "Buff: noch 5 s"
+
+[node name="CupLabel" type="Label" parent="Root/Buff/Row/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+text = "Becher: bereit"
+
+[node name="Announcements" type="VBoxContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_top = 136.0
+offset_bottom = 136.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+script = ExtResource("5_boss")
+
+[node name="BossPanel" type="PanelContainer" parent="Root/Announcements"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(520, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+
+[node name="Column" type="VBoxContainer" parent="Root/Announcements/BossPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="Header" type="HBoxContainer" parent="Root/Announcements/BossPanel/Column"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="BossName" type="Label" parent="Root/Announcements/BossPanel/Column/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"SmallLabel"
+text = "Der Professor"
+
+[node name="BossValue" type="Label" parent="Root/Announcements/BossPanel/Column/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+text = "3000/3000"
+
+[node name="BossBar" type="ProgressBar" parent="Root/Announcements/BossPanel/Column"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"HealthBar"
+show_percentage = false
+
+[node name="PhaseMarks" type="Control" parent="Root/Announcements/BossPanel/Column/BossBar"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="WarningPanel" type="PanelContainer" parent="Root/Announcements"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+theme_type_variation = &"SlotActive"
+
+[node name="WarningLabel" type="Label" parent="Root/Announcements/WarningPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"DarkLabel"
+text = "Achtung!"
+horizontal_alignment = 1
+
+[node name="LocationLabel" type="Label" parent="Root/Announcements"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+theme_type_variation = &"HeadingLabel"
+theme_override_colors/font_outline_color = Color(0.043, 0.118, 0.137, 1)
+theme_override_constants/outline_size = 12
+text = "Gänge"
+horizontal_alignment = 1
+
 [node name="LevelUp" type="Control" parent="Root"]
 layout_mode = 1
 anchors_preset = 15
@@ -278,3 +411,65 @@ custom_minimum_size = Vector2(340, 72)
 layout_mode = 2
 size_flags_horizontal = 4
 text = "Zum Hauptmenü"
+
+[node name="Pause" type="Control" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("8_pause")
+
+[node name="Dim" type="ColorRect" parent="Root/Pause"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.043, 0.118, 0.137, 0.85)
+
+[node name="PauseButtons" type="CenterContainer" parent="Root/Pause"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Column" type="VBoxContainer" parent="Root/Pause/PauseButtons"]
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="PauseTitle" type="Label" parent="Root/Pause/PauseButtons/Column"]
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+text = "Pause"
+horizontal_alignment = 1
+
+[node name="ResumeButton" type="Button" parent="Root/Pause/PauseButtons/Column"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(340, 72)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Weiter"
+
+[node name="PauseSettingsButton" type="Button" parent="Root/Pause/PauseButtons/Column"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(340, 72)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Einstellungen"
+
+[node name="LeaveButton" type="Button" parent="Root/Pause/PauseButtons/Column"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(340, 72)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Hauptmenü"
+
+[node name="PauseSettings" parent="Root/Pause" instance=ExtResource("9_settings")]
+unique_name_in_owner = true
+layout_mode = 1

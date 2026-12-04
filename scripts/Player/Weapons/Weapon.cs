@@ -70,6 +70,9 @@ public abstract partial class Weapon : Node2D
     /// <summary>True while this weapon is the one the player currently uses. Set by <see cref="WeaponInventory"/>.</summary>
     public bool IsActive { get; set; }
 
+    /// <summary>Seconds until the next attack is possible, 0 when ready (for the HUD).</summary>
+    public double CooldownLeft => Mathf.Max(0.0, _cooldownLeft);
+
     /// <summary>Raises the level by one: more damage, shorter cooldown. Does nothing on the maximum level.</summary>
     public void LevelUp()
     {

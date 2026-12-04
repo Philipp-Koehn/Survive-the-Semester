@@ -146,6 +146,26 @@ border_width_right = 3
 border_width_bottom = 3
 border_color = Color(0.961, 0.659, 0.141, 1)
 
+[sub_resource type="StyleBoxFlat" id="slider_bg"]
+content_margin_top = 7.0
+content_margin_bottom = 7.0
+bg_color = Color(0.043, 0.118, 0.137, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.957, 0.918, 0.835, 1)
+
+[sub_resource type="StyleBoxFlat" id="slider_fill"]
+content_margin_top = 7.0
+content_margin_bottom = 7.0
+bg_color = Color(0.961, 0.659, 0.141, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.957, 0.918, 0.835, 1)
+
 [resource]
 default_font = ExtResource("1_font")
 default_font_size = 32
@@ -180,6 +200,12 @@ HeadingLabel/colors/font_color = Color(0.957, 0.918, 0.835, 1)
 SmallLabel/base_type = &"Label"
 SmallLabel/font_sizes/font_size = 28
 SmallLabel/colors/font_color = Color(0.957, 0.918, 0.835, 1)
+AccentLabel/base_type = &"Label"
+AccentLabel/font_sizes/font_size = 28
+AccentLabel/colors/font_color = Color(0.961, 0.659, 0.141, 1)
+HSlider/styles/slider = SubResource("slider_bg")
+HSlider/styles/grabber_area = SubResource("slider_fill")
+HSlider/styles/grabber_area_highlight = SubResource("slider_fill")
 DarkLabel/base_type = &"Label"
 DarkLabel/font_sizes/font_size = 28
 DarkLabel/colors/font_color = Color(0.043, 0.118, 0.137, 1)
