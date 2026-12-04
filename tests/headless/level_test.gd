@@ -121,7 +121,7 @@ func _initialize():
 	elif mode.begins_with("teilen"):
 		wm.set("TestStartWeek", 9); wm.set("MaxWeekDuration", 0.0)
 		if mode == "teilen_woche":
-			wm.set("TestEnemyCountFactor", 0.05) # 44 × 0,05 = 2 Gegner
+			wm.set("TestEnemyCountFactor", 0.03) # 74 × 0,03 = 2 Gegner
 			wm.connect("WeekChanged", func(_wk): main.get_node("EnemySpawner").set("EnemyScenes", [load(STACK_SCENE)]))
 			wm.connect("EnemiesRemainingChanged", func(r, tot): tl_remaining = [r, tot])
 			wm.connect("WeekCleared", func(wk): tl_cleared.append(wk))
@@ -183,11 +183,11 @@ func _initialize():
 		var test_case: String = args[1]
 		wm.set("MaxWeekDuration", 0.0)
 		match test_case:
-			"kills": wm.set("TestStartWeek", 1); wm.set("TestEnemyCountFactor", 0.25)        # 5 Gegner
-			"trittbrett": wm.set("TestStartWeek", 1); wm.set("TestEnemyCountFactor", 0.1)   # 2 Gegner
-			"boss": wm.set("TestStartWeek", 5); wm.set("TestEnemyCountFactor", 0.17)        # 3 Gegner (18 × 0,17) + Zwischenprüfung
-			"nachzuegler": wm.set("TestStartWeek", 2); wm.set("TestEnemyCountFactor", 0.2); wm.set("StragglerTime", 2.0) # 4 Gegner (Regel ab <= 5)
-			"notbremse": wm.set("TestStartWeek", 3); wm.set("TestEnemyCountFactor", 0.2); wm.set("MaxWeekDuration", 6.0)  # 5 Gegner
+			"kills": wm.set("TestStartWeek", 1); wm.set("TestEnemyCountFactor", 0.2)         # 5 Gegner (25 × 0,2)
+			"trittbrett": wm.set("TestStartWeek", 1); wm.set("TestEnemyCountFactor", 0.08)  # 2 Gegner (25 × 0,08)
+			"boss": wm.set("TestStartWeek", 5); wm.set("TestEnemyCountFactor", 0.125)       # 3 Gegner (24 × 0,125) + Zwischenprüfung
+			"nachzuegler": wm.set("TestStartWeek", 2); wm.set("TestEnemyCountFactor", 0.13); wm.set("StragglerTime", 2.0) # 4 Gegner (30 × 0,13; Regel ab <= 5)
+			"notbremse": wm.set("TestStartWeek", 3); wm.set("TestEnemyCountFactor", 0.15); wm.set("MaxWeekDuration", 6.0)  # 5 Gegner (35 × 0,15)
 		wm.connect("EnemiesRemainingChanged", func(r, tot): last_remaining = [r, tot])
 		wm.connect("WeekCleared", func(w): cleared.append(w))
 		wm.connect("WeekChanged", func(w): started.append(w))
@@ -234,7 +234,7 @@ func _on_node_added(node: Node):
 		md_max_burst = max(md_max_burst, md_burst)
 		node.connect("HitPlayer", func(_p): md_hits += 1)
 	if mode == "zwischenpruefung" and node is Area2D and node.get_script() != null \
-		and node.get_script().resource_path.ends_with("EnemyProjectile.cs") and zp_boss != null and step == 0:
+		and node.get_script().resource_path.ends_with("EnemyProjectile.cs") and zp_boss != null and step == 0 		and float(node.get("SlowFactor")) >= 1.0: # nur Boss-Geschosse, nicht die verlangsamenden der Müdigkeit
 		zp_projectiles += 1
 		var f := Engine.get_physics_frames()
 		zp_burst = zp_burst + 1 if f == zp_burst_frame else 1
@@ -1692,7 +1692,8 @@ func endboss_test() -> bool:
 
 # ---------------------------------------------------------------- Zwischenprüfung: Gegner insgesamt begrenzt
 
-const MIDTERM_LIMITS := { 5: {"woche": 18, "helfer": 15, "gleichzeitig": 22}, 10: {"woche": 30, "helfer": 8, "gleichzeitig": 24} }
+# gleichzeitig = MaxEnemies der Bosswoche (semester_balance.tres) + gleichzeitige Helfer des Bosses
+const MIDTERM_LIMITS := { 5: {"woche": 24, "helfer": 15, "gleichzeitig": 24}, 10: {"woche": 40, "helfer": 8, "gleichzeitig": 28} }
 var zp_boss: Node
 var zp_week_spawned := 0
 var zp_cleared := -1.0
@@ -2144,15 +2145,15 @@ func endless_curve_test() -> bool:
 			bad.append("W%d %s statt %s" % [wk, got, exp])
 		if prev != null and (got["anzahl"] < prev["anzahl"] or got["intervall"] > prev["intervall"] + 0.0001 			or got["gruppe"] < prev["gruppe"] or got["max"] < prev["max"] or got["leben"] <= prev["leben"] or got["schaden"] < prev["schaden"]):
 			bad.append("W%d leichter als W%d" % [wk, wk - 1])
-		if got["anzahl"] > 220 or got["max"] > 100 or got["gruppe"] > 5 or got["intervall"] < 0.55 - 0.0001 or got["schaden"] > 2.0001:
+		if got["anzahl"] > 250 or got["max"] > 100 or got["gruppe"] > 5 or got["intervall"] < 0.5 - 0.0001 or got["schaden"] > 2.0001:
 			bad.append("W%d über einer Grenze" % wk)
 		prev = got
 	check(bad.is_empty(), "Woche 15-100: Werte = Formel, steigen an, Grenzen halten %s" % [bad.slice(0, 3)])
 
 	# Stichproben aus dem Plan (Tabelle in docs/endlos-modus.md)
 	var table := {
-		15: [106, 0.885, 3, 62, 1.89, 1.02], 19: [130, 0.825, 3, 70, 2.38, 1.10], 24: [160, 0.75, 4, 80, 3.19, 1.20],
-		34: [220, 0.60, 5, 100, 5.71, 1.40], 44: [220, 0.55, 5, 100, 10.2, 1.60], 64: [220, 0.55, 5, 100, 32.8, 2.0]}
+		15: [141, 0.835, 3, 76, 2.21, 1.42], 19: [165, 0.775, 3, 84, 2.78, 1.50], 24: [195, 0.70, 4, 94, 3.73, 1.60],
+		34: [250, 0.55, 5, 100, 6.67, 1.80], 44: [250, 0.50, 5, 100, 11.95, 2.0], 64: [250, 0.50, 5, 100, 38.3, 2.0]}
 	var off := []
 	for wk in table:
 		var r: Array = table[wk]
@@ -2161,15 +2162,19 @@ func endless_curve_test() -> bool:
 			off.append("W%d %s" % [wk, g])
 	check(off.is_empty(), "Stichproben W15/19/24/34/44/64 wie in der Plan-Tabelle %s" % [off])
 
-	# Anschluss: Startwerte = Woche 14 des Semesters, Semester ohne Schaden-Faktor
+	# Anschluss: Startwerte = Woche 14 des Semesters (auch der Schaden-Faktor)
 	var sb = load("res://data/Enemies/semester_balance.tres")
 	var w14 = sb.get("Weeks")[13]
-	check(w14.get("EnemyCount") == eb.get("EnemyCountStart") and is_equal_approx(w14.get("SpawnInterval"), eb.get("SpawnIntervalStart")) 		and w14.get("EnemiesPerSpawn") == eb.get("EnemiesPerSpawnStart") and w14.get("MaxEnemies") == eb.get("MaxEnemiesStart") 		and is_equal_approx(w14.get("HealthMultiplier"), eb.get("HealthStart")), "Startwerte schließen an Woche 14 an")
-	var dmg_one := true
-	for w in sb.get("Weeks"):
-		if not is_equal_approx(w.get("DamageMultiplier"), 1.0): dmg_one = false
-	if not is_equal_approx(sb.get("ExamPhase").get("DamageMultiplier"), 1.0): dmg_one = false
-	check(dmg_one, "Semester: Schaden-Faktor überall 1 (unverändert)")
+	check(w14.get("EnemyCount") == eb.get("EnemyCountStart") and is_equal_approx(w14.get("SpawnInterval"), eb.get("SpawnIntervalStart")) 		and w14.get("EnemiesPerSpawn") == eb.get("EnemiesPerSpawnStart") and w14.get("MaxEnemies") == eb.get("MaxEnemiesStart") 		and is_equal_approx(w14.get("HealthMultiplier"), eb.get("HealthStart")) and is_equal_approx(w14.get("DamageMultiplier"), eb.get("DamageStart")),
+		"Startwerte schließen an Woche 14 an (auch Schaden %.2f)" % eb.get("DamageStart"))
+	# Semester-Schaden: Woche 1-6 = 1, ab Woche 7 +0,05 pro Woche bis 1,40, Prüfungsphase wie Woche 14
+	var dmg_bad := []
+	var weeks: Array = sb.get("Weeks")
+	for i in weeks.size():
+		var want: float = 1.0 if i < 6 else 1.0 + 0.05 * (i - 5)
+		if not is_equal_approx(weeks[i].get("DamageMultiplier"), want): dmg_bad.append("W%d %.2f" % [i + 1, weeks[i].get("DamageMultiplier")])
+	if not is_equal_approx(sb.get("ExamPhase").get("DamageMultiplier"), 1.4): dmg_bad.append("Prüfung")
+	check(dmg_bad.is_empty(), "Semester: Schaden-Faktor 1 bis Woche 6, dann bis 1,40 in Woche 14 %s" % [dmg_bad])
 	return finish()
 
 # ---------- Endlos-Start und Rundenende (Endlos-Modus Schritt 3) ----------
@@ -2444,8 +2449,10 @@ func split_test() -> bool:
 			var hm: float = spawner.get("HealthMultiplier")
 			var base = load(DEADLINE_SCENE).instantiate()
 			var want_hp: int = max(1, roundi(base.get("MaxHealth") * hm))
-			var ok_vals := kids.all(func(c): return c.get("MaxHealth") == want_hp and c.get("ContactDamage") == base.get("ContactDamage"))
-			check(hm > 1.0 and ok_vals, "Wochenwerte: Leben %d (Basis %d × %.2f), Kontaktschaden %d" % [kids[0].get("MaxHealth"), base.get("MaxHealth"), hm, kids[0].get("ContactDamage")])
+			var dm: float = spawner.get("DamageMultiplier")
+			var want_dmg: int = max(1, roundi(base.get("ContactDamage") * dm))
+			var ok_vals := kids.all(func(c): return c.get("MaxHealth") == want_hp and c.get("ContactDamage") == want_dmg)
+			check(hm > 1.0 and dm > 1.0 and ok_vals, "Wochenwerte: Leben %d (Basis %d × %.2f), Kontaktschaden %d (Basis %d × %.2f)" % [kids[0].get("MaxHealth"), base.get("MaxHealth"), hm, kids[0].get("ContactDamage"), base.get("ContactDamage"), dm])
 			base.free()
 			check(kids.all(func(c): return is_equal_approx(c.get("XpMultiplier"), 0.5)), "XpMultiplier der neuen Gegner 0,5 (SplitXpMultiplier)")
 			check(kids.all(func(c): return c.get("HasContactGrace") and c.modulate.a < 1.0), "Schutzzeit läuft, Gegner halb durchsichtig")

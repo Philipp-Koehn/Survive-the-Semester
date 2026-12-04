@@ -4,22 +4,22 @@
 
 [resource]
 script = ExtResource("1_endless")
-EnemyCountStart = 100
+EnemyCountStart = 135
 EnemyCountPerWeek = 6.0
-EnemyCountMax = 220
-SpawnIntervalStart = 0.9
+EnemyCountMax = 250
+SpawnIntervalStart = 0.85
 SpawnIntervalPerWeek = -0.015
-SpawnIntervalMin = 0.55
+SpawnIntervalMin = 0.5
 EnemiesPerSpawnStart = 3
 WeeksPerExtraEnemyPerSpawn = 10
 EnemiesPerSpawnMax = 5
-MaxEnemiesStart = 60
+MaxEnemiesStart = 74
 MaxEnemiesPerWeek = 2.0
 MaxEnemiesMax = 100
-HealthStart = 1.78
+HealthStart = 2.08
 HealthGrowthPerWeek = 0.06
 HealthMax = 0.0
-DamageStart = 1.0
+DamageStart = 1.4
 DamagePerWeek = 0.02
 DamageMax = 2.0
 RoundWeeks = 10

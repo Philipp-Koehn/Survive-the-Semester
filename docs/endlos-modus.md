@@ -1,4 +1,4 @@
-# Endlos-Modus (Stand: 04.12.2026, Etappe 1)
+# Endlos-Modus (Stand: 04.12.2026, Etappe 1, Kurve angepasst)
 
 > Written for: das Team (Philipp, Tim, Fabian). Beschreibt, was der Endlos-Modus heute kann, wie man ihn startet, welche Signale es gibt und was von euch gebraucht wird. Gegner, Wellen und Bosse: Mert.
 
@@ -51,18 +51,22 @@ Tipp: `Test Enemy Count Factor` = 0 beendet jede Woche sofort. So kommt man schn
 ## Schwierigkeit ab Woche 15
 
 Alle Werte stehen in `data/Enemies/endless_balance.tres` und sind im Inspektor einstellbar. In den Formeln ist n = Woche − 14.
+Die Startwerte sind genau die Werte von Woche 14 des Semesters (neue Kurve, `docs/gegner-ki.md` Abschnitt 48), damit es
+nahtlos weitergeht. Ein Test prüft das.
 
 | Wert | Formel | W15 | W19 | W24 | W34 | W44 | W64 |
 |---|---|---|---|---|---|---|---|
-| Gegner pro Woche | 100 + 6n, max. 220 | 106 | 130 | 160 | 220 | 220 | 220 |
-| Spawn-Intervall (s) | 0,9 − 0,015n, min. 0,55 | 0,885 | 0,825 | 0,75 | 0,60 | 0,55 | 0,55 |
+| Gegner pro Woche | 135 + 6n, max. 250 | 141 | 165 | 195 | 250 | 250 | 250 |
+| Spawn-Intervall (s) | 0,85 − 0,015n, min. 0,5 | 0,835 | 0,775 | 0,70 | 0,55 | 0,50 | 0,50 |
 | Gegner pro Spawn | 3 + n/10, max. 5 | 3 | 3 | 4 | 5 | 5 | 5 |
-| Max. gleichzeitig | 60 + 2n, max. 100 | 62 | 70 | 80 | 100 | 100 | 100 |
-| Leben-Faktor | 1,78 × 1,06ⁿ, ohne Grenze | 1,89 | 2,38 | 3,19 | 5,71 | 10,2 | 32,8 |
-| Kontaktschaden-Faktor | 1 + 0,02n, max. 2 | 1,02 | 1,10 | 1,20 | 1,40 | 1,60 | 2,0 |
+| Max. gleichzeitig | 74 + 2n, max. 100 | 76 | 84 | 94 | 100 | 100 | 100 |
+| Leben-Faktor | 2,08 × 1,06ⁿ, ohne Grenze | 2,21 | 2,78 | 3,73 | 6,67 | 11,9 | 38,3 |
+| Kontaktschaden-Faktor | 1,40 + 0,02n, max. 2 | 1,42 | 1,50 | 1,60 | 1,80 | 2,0 | 2,0 |
 
 - **Warum ohne Grenze beim Leben:** Ab etwa Level 15 sind alle Waffen voll ausgebaut. Die Gegner werden aber weiter um 6 % pro Woche zäher, deshalb endet jeder Run irgendwann. Ziel: Gute Spieler schaffen Woche 30–40.
-- **Gegnermix:** wie im Semester ab Woche 14, also alle Typen.
+- **Gegnermix:** wie im Semester ab Woche 14, also alle Typen. Ein Viertel davon sind Hausaufgabenstapel, die sich beim
+  Tod in 2 Deadlines teilen (Abschnitt 47). Echt sind es also etwa 1,5-mal so viele Gegner wie in der Tabelle.
+- **Max. gleichzeitig bleibt bei 100,** bis die Dauerläufe (`SOAK=1`) die Leistung geprüft haben.
 - **Notbremse:** Ab Woche 15 endet eine Woche spätestens nach 300 s statt nach 240 s.
 
 ## Bosse pro Runde

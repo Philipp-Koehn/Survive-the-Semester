@@ -9,14 +9,14 @@ using System.Collections.Generic;
 public partial class EndlessBalance : Resource
 {
 	[ExportGroup("Gegner pro Woche")]
-	[Export] public int EnemyCountStart = 100;       // Wert bei n = 0 (so viele hatte Woche 14)
+	[Export] public int EnemyCountStart = 135;       // Wert bei n = 0 (so viele hatte Woche 14)
 	[Export] public float EnemyCountPerWeek = 6f;
-	[Export] public int EnemyCountMax = 220;         // 0 = ohne Grenze
+	[Export] public int EnemyCountMax = 250;         // 0 = ohne Grenze
 
 	[ExportGroup("Spawn-Intervall")]
-	[Export] public double SpawnIntervalStart = 0.9;
+	[Export] public double SpawnIntervalStart = 0.85;
 	[Export] public double SpawnIntervalPerWeek = -0.015;
-	[Export] public double SpawnIntervalMin = 0.55;
+	[Export] public double SpawnIntervalMin = 0.5;
 
 	[ExportGroup("Gegner pro Spawn")]
 	[Export] public int EnemiesPerSpawnStart = 3;
@@ -24,17 +24,17 @@ public partial class EndlessBalance : Resource
 	[Export] public int EnemiesPerSpawnMax = 5;
 
 	[ExportGroup("Gleichzeitig lebende Gegner")]
-	[Export] public int MaxEnemiesStart = 60;
+	[Export] public int MaxEnemiesStart = 74;
 	[Export] public float MaxEnemiesPerWeek = 2f;
 	[Export] public int MaxEnemiesMax = 100;
 
 	[ExportGroup("Leben normaler Gegner")]
-	[Export] public float HealthStart = 1.78f;
+	[Export] public float HealthStart = 2.08f;
 	[Export] public float HealthGrowthPerWeek = 0.06f; // pro Woche × (1 + Wert), also +6 %
 	[Export] public float HealthMax = 0f;              // 0 = ohne Grenze
 
 	[ExportGroup("Kontaktschaden normaler Gegner")]
-	[Export] public float DamageStart = 1f;
+	[Export] public float DamageStart = 1.4f;               // = Woche 14 des Semesters
 	[Export] public float DamagePerWeek = 0.02f;
 	[Export] public float DamageMax = 2f;
 
