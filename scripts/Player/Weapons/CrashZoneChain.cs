@@ -8,7 +8,7 @@ using Godot;
 /// Quelle der Bremse ist dieser Knoten: Zonen desselben Schusses zählen einmal, bei Zonen anderer Quellen
 /// gilt der kleinste Faktor, doppelt gebremst wird nie.
 /// Als Kind der Waffe steht der Knoten in der Level-Up-Pause still und bleibt nach einem Waffenwechsel liegen.
-/// Macht keinen Schaden. Die Waffe setzt alle Werte; dort sind sie exportiert.
+/// Macht nur mit der Skilltree-Wahl Virus Schaden (<see cref="VirusDamage"/>). Die Waffe setzt alle Werte; dort sind sie exportiert.
 /// </summary>
 /// <example>
 /// <c>AddChild(new CrashZoneChain { TopLevel = true, Position = hit, Centers = new[] { hit }, Radius = 80,
@@ -72,6 +72,43 @@ public partial class CrashZoneChain : Node2D
     /// <summary>Bildfolge der Funken des Netzwerk-Absturzes. Null oder leer = ohne Ultimate, keine Funken.</summary>
     public IReadOnlyList<Texture2D> SparkTextures { get; init; }
 
+    /// <summary>
+    /// Virus (Story 029): Schaden je Tick an jedem Gegner in den Zonen. Der erste Tick kommt nach einem
+    /// Intervall. 0 = kein Virus.
+    /// </summary>
+    public int VirusDamage { get; init; }
+
+    /// <summary>Virus: Sekunden zwischen zwei Ticks. Muss über 0 liegen, wenn es Schaden gibt.</summary>
+    public double VirusTickInterval { get; init; }
+
+    /// <summary>Backup (Story 029): zeichnet den Schildring. Das Nachladen macht die Waffe.</summary>
+    public bool ShowsBackup { get; init; }
+
+    /// <summary>Virus: Symbol, das in jeder Zone kreist. Null = keins.</summary>
+    public Texture2D VirusSymbol { get; init; }
+
+    /// <summary>Backup: Symbol in der Mitte jeder Zone. Null = keins.</summary>
+    public Texture2D BackupSymbol { get; init; }
+
+    private const int VirusSymbols = 3;
+    private const float VirusSymbolOrbit = 0.55f;
+    private const float VirusSymbolTurn = 0.8f;
+    private const float ZoneSymbolScale = 0.75f;
+    private const float ZoneSymbolAlpha = 0.75f;
+
+    // Nur Aussehen.
+    private const float VirusRingInset = 14.0f;
+    private const float BackupRingInset = 22.0f;
+    private const float SkillRingWidth = 4.0f;
+    private const int VirusDashes = 16;
+    private static readonly Color VirusColor = new(0.85f, 0.2f, 1.0f);
+    private static readonly Color BackupColor = new(0.3f, 0.7f, 1.0f);
+
+    // Absorbs the rounding error of summed frame deltas, so the tick at the very end is not lost.
+    private const double TimeTolerance = 1e-6;
+
+    private int _virusTicks;
+
     private bool HasSparks => SparkTextures != null && SparkTextures.Count > 0;
 
     private double _elapsed;
@@ -106,10 +143,19 @@ public partial class CrashZoneChain : Node2D
     public override void _PhysicsProcess(double delta)
     {
         _elapsed += delta;
-        // Die Zahlen der Verbindungen wechseln, die Funken laufen.
-        if (Centers.Count > 1 || HasSparks)
+        // Die Zahlen der Verbindungen wechseln, die Funken und der Virusring laufen.
+        if (Centers.Count > 1 || HasSparks || VirusDamage > 0)
         {
             QueueRedraw();
+        }
+
+        if (VirusDamage > 0)
+        {
+            int ticksDue = (int)((Mathf.Min(_elapsed, Duration) + TimeTolerance) / VirusTickInterval);
+            for (; _virusTicks < ticksDue; _virusTicks++)
+            {
+                Weapon.DamageEnemies(GetTree(), Covers, VirusDamage);
+            }
         }
 
         if (_elapsed >= Duration)
@@ -142,6 +188,17 @@ public partial class CrashZoneChain : Node2D
             Vector2 local = center - Position;
             DrawCircle(local, Radius, new Color(CrashColor, FillAlpha));
             DrawPixelEdge(local);
+            if (VirusDamage > 0)
+            {
+                DrawVirusRing(local);
+            }
+
+            if (ShowsBackup)
+            {
+                DrawArc(local, Radius - BackupRingInset, 0.0f, Mathf.Tau, EdgeSegments, BackupColor, SkillRingWidth);
+            }
+
+            DrawSkillSymbols(local);
         }
 
         // Die Sprünge als Datenleitung mit Zahlen von Mitte zu Mitte, über den Flächen.
@@ -177,6 +234,40 @@ public partial class CrashZoneChain : Node2D
         {
             Vector2 point = (Vector2.FromAngle(Mathf.Tau * i / blocks) * radius).Snapped(grid);
             DrawRect(new Rect2(center + point - size / 2.0f, size), i % EdgeLightEvery == 0 ? EdgeLightColor : CrashColor);
+        }
+    }
+
+    // Liegt wie die Zone unter Spieler und Gegnern.
+    private void DrawSkillSymbols(Vector2 center)
+    {
+        if (BackupSymbol != null)
+        {
+            // Über der Mitte, dort steht beim Einschlag meist der getroffene Gegner.
+            WeaponArt.DrawCentered(this, BackupSymbol, center + Vector2.Up * (Radius * VirusSymbolOrbit),
+                ZoneSymbolAlpha, ZoneSymbolScale);
+        }
+
+        if (VirusSymbol == null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < VirusSymbols; i++)
+        {
+            float angle = Mathf.Tau * i / VirusSymbols + (float)_elapsed * VirusSymbolTurn;
+            WeaponArt.DrawCentered(this, VirusSymbol, center + Vector2.FromAngle(angle) * (Radius * VirusSymbolOrbit),
+                ZoneSymbolAlpha, ZoneSymbolScale);
+        }
+    }
+
+    // Drehender, gestrichelter Ring in der Virusfarbe.
+    private void DrawVirusRing(Vector2 center)
+    {
+        float dash = Mathf.Tau / VirusDashes;
+        for (int i = 0; i < VirusDashes; i++)
+        {
+            float from = dash * i + (float)_elapsed;
+            DrawArc(center, Radius - VirusRingInset, from, from + dash / 2.0f, 4, VirusColor, SkillRingWidth);
         }
     }
 

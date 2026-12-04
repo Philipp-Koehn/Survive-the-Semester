@@ -6,6 +6,8 @@ using Godot;
 /// nach jedem Treffer den nächsten Gegner im Suchradius. Findet es keinen, fliegt es geradeaus, prallt von
 /// Wänden und Hindernissen ab und sucht dabei weiter. Es verschwindet nach seinem letzten Treffer oder nach
 /// <see cref="Lifetime"/>. Auf dem Weg zu einem Ziel fliegt es über Hindernisse hinweg.
+/// Mit Bumerang (Story 029) fliegt es statt zu verschwinden zum Spieler zurück, über Hindernisse hinweg, und
+/// trifft unterwegs jeden Gegner noch einmal, je Wurf höchstens einmal.
 /// Als Kind der Waffe steht es in der Level-Up-Pause still und fliegt nach einem Waffenwechsel weiter.
 /// Die Waffe setzt alle Werte; dort sind sie exportiert.
 /// </summary>
@@ -24,6 +26,14 @@ public partial class EraserProjectile : Node2D
     private const float TrailScale = 1.7f;
     private const float TrailMinAlpha = 0.35f;
     private const float SplitBurstScale = 2.5f;
+    private const float ReturnRingRadius = 17.0f;
+    private const float SwingScalePerHit = 0.12f;
+    private const float SwingMaxScale = 2.2f;
+    private const float SwingHaloRadius = 13.0f;
+    private const float SymbolLift = 30.0f;
+    private const double SymbolSeconds = 0.4;
+    private static readonly Color ReturnColor = new(0.35f, 0.9f, 1.0f);
+    private static readonly Color SwingColor = new(1.0f, 0.35f, 0.1f, 0.5f);
     private static readonly Vector2 BodySize = new(22.0f, 13.0f);
     private static readonly Color PinkColor = new(1.0f, 0.5f, 0.65f);
     private static readonly Color BlueColor = new(0.25f, 0.4f, 0.85f);
@@ -67,6 +77,9 @@ public partial class EraserProjectile : Node2D
     /// </summary>
     public HashSet<ulong> Claimed { get; init; }
 
+    /// <summary>Was alle Gummis eines Wurfs teilen, mit den Skilltree-Wahlen.</summary>
+    public EraserThrow Throw { get; init; } = new();
+
     /// <summary>Grafik des Gummis. Null = Platzhalter.</summary>
     public Texture2D Texture { get; init; }
 
@@ -79,6 +92,8 @@ public partial class EraserProjectile : Node2D
     private Node2D _target;
     private Vector2 _direction = Vector2.Right;
     private double _age;
+    private bool _isReturning;
+    private double _returnLeft;
 
     // Die letzten Weltpositionen als Ringpuffer, dort liegen die Krümel der Spur.
     private readonly Vector2[] _trail = new Vector2[TrailPoints];
@@ -122,13 +137,30 @@ public partial class EraserProjectile : Node2D
     public override void _PhysicsProcess(double delta)
     {
         _age += delta;
-        if (_age >= Lifetime)
+        RecordTrail(delta);
+        Throw.Trail?.Add(GlobalPosition);
+
+        if (_isReturning)
         {
-            QueueFree();
+            FlyBack(delta);
+            QueueRedraw();
             return;
         }
 
-        RecordTrail(delta);
+        if (_age >= Lifetime)
+        {
+            // Ohne einen Treffer im ganzen Wurf gibt es keinen Rückflug.
+            if (Throw.Returns && Throw.HitCount > 0)
+            {
+                StartReturn();
+            }
+            else
+            {
+                QueueFree();
+            }
+
+            return;
+        }
 
         if (!IsTargetable(_target))
         {
@@ -153,7 +185,20 @@ public partial class EraserProjectile : Node2D
     {
         DrawCrumbTrail();
 
-        DrawSetTransform(Vector2.Zero, (float)_age * SpinSpeed, Vector2.One);
+        // Radierschwung: mit jedem Treffer des Wurfs wird das Gummi größer und glüht.
+        float scale = 1.0f;
+        if (Throw.SwingBonus > 0 && Throw.HitCount > 0)
+        {
+            scale = Mathf.Min(SwingMaxScale, 1.0f + SwingScalePerHit * Throw.HitCount);
+            DrawCircle(Vector2.Zero, SwingHaloRadius * scale, SwingColor);
+        }
+
+        if (_isReturning)
+        {
+            DrawArc(Vector2.Zero, ReturnRingRadius * scale, 0.0f, Mathf.Tau, 24, ReturnColor, 3.0f);
+        }
+
+        DrawSetTransform(Vector2.Zero, (float)_age * SpinSpeed, new Vector2(scale, scale));
         if (Texture != null)
         {
             WeaponArt.DrawCentered(this, Texture, Vector2.Zero);
@@ -254,10 +299,7 @@ public partial class EraserProjectile : Node2D
     private void Hit(Node2D enemy)
     {
         _target = null;
-        if (enemy.HasMethod("TakeDamage"))
-        {
-            enemy.Call("TakeDamage", Damage);
-        }
+        DealHit(enemy);
 
         HitsLeft--;
         if (SplitCount > 0)
@@ -266,6 +308,81 @@ public partial class EraserProjectile : Node2D
             QueueFree();
         }
         else if (HitsLeft <= 0)
+        {
+            if (Throw.Returns)
+            {
+                // Der Gegner am Wendepunkt zählt nicht als "unterwegs".
+                Throw.ReturnHits.Add(enemy.GetInstanceId());
+                StartReturn();
+            }
+            else
+            {
+                QueueFree();
+            }
+        }
+    }
+
+    private void DealHit(Node2D enemy)
+    {
+        int damage = Throw.CountHit(Damage);
+        if (enemy.HasMethod("TakeDamage"))
+        {
+            enemy.Call("TakeDamage", damage);
+        }
+
+        Throw.OnHit?.Invoke();
+
+        // Erst ab dem zweiten Treffer macht der Radierschwung mehr Schaden.
+        if (Throw.HitCount > 1)
+        {
+            ShowSymbol("radierschwung", Throw.SwingSymbol);
+        }
+    }
+
+    private void StartReturn()
+    {
+        _isReturning = true;
+        _target = null;
+        _returnLeft = Throw.MaxReturnSeconds;
+        ShowSymbol("bumerang", Throw.ReturnSymbol);
+    }
+
+    // An der Waffe, also höchstens eines je Art; es bleibt an der Stelle des Gummis stehen.
+    private void ShowSymbol(StringName key, Texture2D symbol)
+    {
+        SkillSymbol.Show(GetParent<Node2D>(), key, symbol, GlobalPosition + Vector2.Up * SymbolLift, SymbolSeconds,
+            isTopLevel: true);
+    }
+
+    // Das Ziel ist die Waffe, also der Spieler. Die Zeitgrenze beendet den Flug auch, wenn er nie ankommt.
+    private void FlyBack(double delta)
+    {
+        _returnLeft -= delta;
+        Vector2 home = GetParent<Node2D>().GlobalPosition;
+        Vector2 from = GlobalPosition;
+        float step = Speed * (float)delta;
+        bool arrives = from.DistanceTo(home) <= step + HitRadius;
+        Vector2 next = arrives ? home : from + from.DirectionTo(home) * step;
+        GlobalPosition = next;
+
+        foreach (Node node in GetTree().GetNodesInGroup(EnemyGroup))
+        {
+            if (node is not Node2D enemy || enemy.IsQueuedForDeletion()
+                || Throw.ReturnHits.Contains(enemy.GetInstanceId()))
+            {
+                continue;
+            }
+
+            float reach = HitRadius + (enemy is Enemy body ? body.BodyRadiusCached : 0.0f);
+            Vector2 closest = Geometry2D.GetClosestPointToSegment(enemy.GlobalPosition, from, next);
+            if (closest.DistanceTo(enemy.GlobalPosition) <= reach)
+            {
+                Throw.ReturnHits.Add(enemy.GetInstanceId());
+                DealHit(enemy);
+            }
+        }
+
+        if (arrives || _returnLeft <= 0)
         {
             QueueFree();
         }
@@ -281,6 +398,7 @@ public partial class EraserProjectile : Node2D
             float angle = Mathf.DegToRad(SplitSpreadDegrees) * (i - (SplitCount - 1) / 2.0f);
             var piece = new EraserProjectile
             {
+                Throw = Throw,
                 TopLevel = true,
                 Position = GlobalPosition,
                 Damage = Damage,

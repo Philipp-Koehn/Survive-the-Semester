@@ -3,6 +3,8 @@
 [ext_resource type="Theme" path="res://assets/ui/theme.tres" id="1_theme"]
 [ext_resource type="Script" path="res://scripts/ui/Shop.cs" id="2_script"]
 [ext_resource type="Texture2D" path="res://assets/ui/professor.png" id="3_prof"]
+[ext_resource type="Script" path="res://scripts/ui/SkillTreePanel.cs" id="4_trees"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_wert_schloss.png" id="5_lock"]
 
 [node name="Shop" type="Control"]
 layout_mode = 3
@@ -25,6 +27,7 @@ mouse_filter = 2
 color = Color(0.043, 0.118, 0.137, 1)
 
 [node name="Margin" type="MarginContainer" parent="."]
+unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -113,9 +116,175 @@ layout_mode = 2
 size_flags_vertical = 3
 mouse_filter = 2
 
-[node name="BackButton" type="Button" parent="Margin/Halves/Wares"]
+[node name="Footer" type="HBoxContainer" parent="Margin/Halves/Wares"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="BackButton" type="Button" parent="Margin/Halves/Wares/Footer"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(220, 0)
 layout_mode = 2
-size_flags_horizontal = 0
 text = "Zurück"
+
+[node name="SkillTreeButton" type="Button" parent="Margin/Halves/Wares/Footer"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Waffen-Skilltree"
+
+[node name="SkillTreePanel" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("4_trees")
+LockIcon = ExtResource("5_lock")
+
+[node name="TreeMargin" type="MarginContainer" parent="SkillTreePanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 12
+
+[node name="Column" type="VBoxContainer" parent="SkillTreePanel/TreeMargin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Header" type="HBoxContainer" parent="SkillTreePanel/TreeMargin/Column"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="SkillTreePanel/TreeMargin/Column/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"HeadingLabel"
+text = "Waffen-Skilltree"
+
+[node name="TreeCredits" type="Label" parent="SkillTreePanel/TreeMargin/Column/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.961, 0.659, 0.141, 1)
+text = "0 Credits"
+vertical_alignment = 1
+
+[node name="TreeSpeech" type="Label" parent="SkillTreePanel/TreeMargin/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+
+[node name="Body" type="HBoxContainer" parent="SkillTreePanel/TreeMargin/Column"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 16
+
+[node name="WeaponList" type="VBoxContainer" parent="SkillTreePanel/TreeMargin/Column/Body"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(250, 0)
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Nodes" type="Control" parent="SkillTreePanel/TreeMargin/Column/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="TreeFooter" type="HBoxContainer" parent="SkillTreePanel/TreeMargin/Column"]
+layout_mode = 2
+
+[node name="TreeBackButton" type="Button" parent="SkillTreePanel/TreeMargin/Column/TreeFooter"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(250, 0)
+layout_mode = 2
+theme_type_variation = &"ShopButton"
+text = "Zurück"
+
+[node name="Gap" type="Control" parent="SkillTreePanel/TreeMargin/Column/TreeFooter"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="ResetButton" type="Button" parent="SkillTreePanel/TreeMargin/Column/TreeFooter"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(300, 0)
+layout_mode = 2
+theme_type_variation = &"ShopButton"
+text = "Zurücksetzen"
+
+[node name="Confirm" type="Control" parent="SkillTreePanel"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Dim" type="ColorRect" parent="SkillTreePanel/Confirm"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.75)
+
+[node name="Center" type="CenterContainer" parent="SkillTreePanel/Confirm"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Box" type="PanelContainer" parent="SkillTreePanel/Confirm/Center"]
+custom_minimum_size = Vector2(600, 0)
+layout_mode = 2
+
+[node name="Question" type="VBoxContainer" parent="SkillTreePanel/Confirm/Center/Box"]
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="ConfirmText" type="Label" parent="SkillTreePanel/Confirm/Center/Box/Question"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+horizontal_alignment = 1
+
+[node name="Answers" type="HBoxContainer" parent="SkillTreePanel/Confirm/Center/Box/Question"]
+layout_mode = 2
+theme_override_constants/separation = 32
+alignment = 1
+
+[node name="YesButton" type="Button" parent="SkillTreePanel/Confirm/Center/Box/Question/Answers"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 0)
+layout_mode = 2
+focus_neighbor_left = NodePath(".")
+focus_neighbor_top = NodePath(".")
+focus_neighbor_right = NodePath("../NoButton")
+focus_neighbor_bottom = NodePath(".")
+focus_next = NodePath("../NoButton")
+focus_previous = NodePath("../NoButton")
+text = "Ja"
+
+[node name="NoButton" type="Button" parent="SkillTreePanel/Confirm/Center/Box/Question/Answers"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 0)
+layout_mode = 2
+focus_neighbor_left = NodePath("../YesButton")
+focus_neighbor_top = NodePath(".")
+focus_neighbor_right = NodePath(".")
+focus_neighbor_bottom = NodePath(".")
+focus_next = NodePath("../YesButton")
+focus_previous = NodePath("../YesButton")
+text = "Nein"

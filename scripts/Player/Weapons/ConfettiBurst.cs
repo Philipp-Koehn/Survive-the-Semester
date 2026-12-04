@@ -19,6 +19,7 @@ public partial class ConfettiBurst : Node2D
     private static readonly Color ConeColor = new(1.0f, 0.55f, 0.08f);
     private static readonly Color BrightConeColor = new(1.0f, 0.78f, 0.22f);
     private static readonly Color BrightEdgeColor = new(1.0f, 0.95f, 0.7f);
+    private static readonly Color BulkOrderColor = new(1.0f, 0.12f, 0.1f);
 
     private static readonly Color[] PieceColors =
     {
@@ -45,6 +46,9 @@ public partial class ConfettiBurst : Node2D
 
     /// <summary>Hellere Salve mit Rand und größeren Schnipseln (zweite Salve der Doppellochung).</summary>
     public bool IsBright { get; init; }
+
+    /// <summary>Roter Kegel mit Rand: verstärkte Salve des Großauftrags (Story 029).</summary>
+    public bool IsBulkOrder { get; init; }
 
     // Ziel jedes Schnipsels, relativ zur Salve.
     private Vector2[] _targets;
@@ -89,12 +93,12 @@ public partial class ConfettiBurst : Node2D
         }
 
         float fade = 1.0f - progress;
-        DrawColoredPolygon(cone, IsBright
-            ? new Color(BrightConeColor, BrightConeAlpha * fade)
-            : new Color(ConeColor, ConeAlpha * fade));
-        if (IsBright)
+        Color fill = IsBulkOrder ? BulkOrderColor : IsBright ? BrightConeColor : ConeColor;
+        bool strong = IsBright || IsBulkOrder;
+        DrawColoredPolygon(cone, new Color(fill, (strong ? BrightConeAlpha : ConeAlpha) * fade));
+        if (strong)
         {
-            var edge = new Color(BrightEdgeColor, fade);
+            var edge = new Color(IsBulkOrder ? BulkOrderColor : BrightEdgeColor, fade);
             float angle = Direction.Angle();
             DrawArc(Vector2.Zero, Radius - BrightEdgeWidth / 2.0f, angle - HalfAngle, angle + HalfAngle, ArcSteps * 2,
                 edge, BrightEdgeWidth);
@@ -109,7 +113,7 @@ public partial class ConfettiBurst : Node2D
             if (PieceTextures != null && PieceTextures.Count > 0)
             {
                 WeaponArt.DrawCentered(this, PieceTextures[i % PieceTextures.Count], _targets[i] * travel,
-                    scale: IsBright ? BrightPieceScale : 1.0f);
+                    scale: IsBright || IsBulkOrder ? BrightPieceScale : 1.0f);
                 continue;
             }
 

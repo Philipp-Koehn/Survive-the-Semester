@@ -67,6 +67,8 @@ public partial class PlayerStats : Node
     private float _buffCooldownFactor = 1.0f;
     private float _buffMoveSpeedFactor = 1.0f;
     private bool _buffSlowImmune;
+    private float _buffCritBonus;
+    private float _buffDamageTakenFactor = 1.0f;
 
     /// <inheritdoc/>
     public override void _Ready()
@@ -106,11 +108,25 @@ public partial class PlayerStats : Node
         _buffCooldownFactor = cooldownFactor;
         _buffMoveSpeedFactor = moveSpeedFactor;
         _buffSlowImmune = slowImmune;
+        _buffCritBonus = 0.0f;
+        _buffDamageTakenFactor = 1.0f;
     }
 
     /// <summary>
-    /// Takes damage from the shield first, then from the health. Emits <see cref="Died"/> once
-    /// when the health reaches 0. Zero or negative damage and damage to a dead player are ignored.
+    /// Extra effects of the running buff (story 029, coffee: Wachmacher and Thermobecher). Call after
+    /// <see cref="ApplyBuff"/>, which clears them. They end with the buff.
+    /// </summary>
+    /// <param name="critBonus">Added to <see cref="CritChance"/> while the buff runs.</param>
+    /// <param name="damageTakenFactor">Factor on incoming damage while the buff runs.</param>
+    public void SetBuffExtras(float critBonus, float damageTakenFactor)
+    {
+        _buffCritBonus = critBonus;
+        _buffDamageTakenFactor = damageTakenFactor;
+    }
+
+    /// <summary>
+    /// Takes damage from the shield first, then from the health. A buff may reduce it first, a hit still
+    /// deals at least 1. Emits <see cref="Died"/> once when the health reaches 0. Zero or negative damage and damage to a dead player are ignored.
     /// </summary>
     /// <param name="amount">Damage to take.</param>
     public void TakeDamage(int amount)
@@ -118,6 +134,11 @@ public partial class PlayerStats : Node
         if (amount <= 0 || IsDead)
         {
             return;
+        }
+
+        if (IsBuffActive && _buffDamageTakenFactor < 1.0f)
+        {
+            amount = Mathf.Max(1, Mathf.RoundToInt(amount * _buffDamageTakenFactor));
         }
 
         int absorbed = Mathf.Min(Shield, amount);
@@ -185,9 +206,10 @@ public partial class PlayerStats : Node
     /// a running buff and a random crit.
     /// </summary>
     /// <param name="baseDamage">Damage of the weapon.</param>
-    public int RollDamage(int baseDamage)
+    /// <param name="weaponFactor">Factor of this weapon alone, for example its skill tree. Applied before rounding.</param>
+    public int RollDamage(int baseDamage, float weaponFactor = 1.0f)
     {
-        return ResolveDamage(baseDamage, GD.Randf());
+        return ResolveDamage(baseDamage, GD.Randf(), weaponFactor);
     }
 
     /// <summary>
@@ -195,10 +217,11 @@ public partial class PlayerStats : Node
     /// </summary>
     /// <param name="baseDamage">Damage of the weapon.</param>
     /// <param name="critRoll">A random value from 0 to 1.</param>
-    public int ResolveDamage(int baseDamage, float critRoll)
+    /// <param name="weaponFactor">Factor of this weapon alone. Applied before rounding.</param>
+    public int ResolveDamage(int baseDamage, float critRoll, float weaponFactor = 1.0f)
     {
-        float damage = baseDamage * DamageMultiplier * (IsBuffActive ? _buffDamageFactor : 1.0f);
-        if (critRoll < CritChance)
+        float damage = baseDamage * weaponFactor * DamageMultiplier * (IsBuffActive ? _buffDamageFactor : 1.0f);
+        if (critRoll < CritChance + (IsBuffActive ? _buffCritBonus : 0.0f))
         {
             damage *= CritMultiplier;
         }

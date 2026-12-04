@@ -1,0 +1,359 @@
+[gd_resource type="Resource" script_class="SkillTree" format=3]
+
+[ext_resource type="Script" path="res://scripts/Player/SkillChoice.cs" id="1_38xgn"]
+[ext_resource type="PackedScene" path="res://scenes/Player/Weapons/Pen.tscn" id="2_gkra2"]
+[ext_resource type="Script" path="res://scripts/Player/WeaponSkillTree.cs" id="3_a2wxo"]
+[ext_resource type="PackedScene" path="res://scenes/Player/Weapons/Calculator.tscn" id="4_cfbvo"]
+[ext_resource type="PackedScene" path="res://scenes/Player/Weapons/Laptop.tscn" id="5_4jr3e"]
+[ext_resource type="PackedScene" path="res://scenes/Player/Weapons/HolePunch.tscn" id="6_4m76k"]
+[ext_resource type="PackedScene" path="res://scenes/Player/Weapons/Eraser.tscn" id="7_u1kn0"]
+[ext_resource type="PackedScene" path="res://scenes/Player/Weapons/Coffee.tscn" id="8_61asy"]
+[ext_resource type="Script" path="res://scripts/Player/SkillTree.cs" id="9_easm3"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_stift_zweitstift.png" id="s_stift_zweitstift"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_stift_rotstift.png" id="s_stift_rotstift"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_stift_pruefungsfueller.png" id="s_stift_pruefungsfueller"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_stift_tintenklecks.png" id="s_stift_tintenklecks"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_rechner_nachrechnen.png" id="s_rechner_nachrechnen"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_rechner_wurzelziehen.png" id="s_rechner_wurzelziehen"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_rechner_zinseszins.png" id="s_rechner_zinseszins"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_rechner_solarzelle.png" id="s_rechner_solarzelle"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_laptop_virus.png" id="s_laptop_virus"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_laptop_zweiter_tab.png" id="s_laptop_zweiter_tab"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_laptop_bluescreen.png" id="s_laptop_bluescreen"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_laptop_backup.png" id="s_laptop_backup"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_locher_tacker.png" id="s_locher_tacker"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_locher_konfettiregen.png" id="s_locher_konfettiregen"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_locher_grossauftrag.png" id="s_locher_grossauftrag"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_locher_aktenordner.png" id="s_locher_aktenordner"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_gummi_bumerang.png" id="s_gummi_bumerang"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_gummi_kruemelspur.png" id="s_gummi_kruemelspur"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_gummi_radierschwung.png" id="s_gummi_radierschwung"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_gummi_uebereifer.png" id="s_gummi_uebereifer"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_kaffee_espresso.png" id="s_kaffee_espresso"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_kaffee_milchkaffee.png" id="s_kaffee_milchkaffee"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_kaffee_wachmacher.png" id="s_kaffee_wachmacher"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_kaffee_thermobecher.png" id="s_kaffee_thermobecher"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_gummi_ultimate.png" id="s_gummi_ultimate"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_kaffee_ultimate.png" id="s_kaffee_ultimate"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_laptop_ultimate.png" id="s_laptop_ultimate"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_locher_ultimate.png" id="s_locher_ultimate"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_rechner_ultimate.png" id="s_rechner_ultimate"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_stift_ultimate.png" id="s_stift_ultimate"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_wert_abklingzeit.png" id="s_wert_abklingzeit"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_wert_dauer.png" id="s_wert_dauer"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_wert_radius.png" id="s_wert_radius"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_wert_reichweite.png" id="s_wert_reichweite"]
+[ext_resource type="Texture2D" path="res://assets/weapons/skills/skill_wert_schaden.png" id="s_wert_schaden"]
+
+[sub_resource type="Resource" id="Resource_q6eya"]
+script = ExtResource("1_38xgn")
+Name = "+20 % Schaden"
+Symbol = ExtResource("s_wert_schaden")
+Description = "Jeder Treffer macht 20 % mehr Schaden."
+Stat = 1
+Value = 0.2
+
+[sub_resource type="Resource" id="Resource_5l4nf"]
+script = ExtResource("1_38xgn")
+Name = "-15 % Abklingzeit"
+Symbol = ExtResource("s_wert_abklingzeit")
+Description = "Der Stift schießt häufiger."
+Stat = 2
+Value = 0.15
+
+[sub_resource type="Resource" id="Resource_qyq5t"]
+script = ExtResource("1_38xgn")
+Name = "Zweitstift"
+Symbol = ExtResource("s_stift_zweitstift")
+Description = "Zweiter Stift auf einen anderen Gegner, falls da."
+
+[sub_resource type="Resource" id="Resource_ssxor"]
+script = ExtResource("1_38xgn")
+Name = "Rotstift"
+Symbol = ExtResource("s_stift_rotstift")
+Description = "+50 % Schaden gegen Bosse."
+
+[sub_resource type="Resource" id="Resource_6ydpi"]
+script = ExtResource("1_38xgn")
+Name = "Prüfungsfüller"
+Symbol = ExtResource("s_stift_pruefungsfueller")
+Description = "Jeder 4. Schuss ist sicher ein Krit."
+
+[sub_resource type="Resource" id="Resource_v0vnp"]
+script = ExtResource("1_38xgn")
+Name = "Tintenklecks"
+Symbol = ExtResource("s_stift_tintenklecks")
+Description = "3 s lang alle 0,5 s 20 % des Treffers. Stapelt nicht."
+
+[sub_resource type="Resource" id="Resource_sas1w"]
+script = ExtResource("1_38xgn")
+Name = "Durchschlag"
+Symbol = ExtResource("s_stift_ultimate")
+Description = "Trifft alle Gegner auf der Linie, mehr Schaden und Reichweite."
+
+[sub_resource type="Resource" id="Resource_dbpvd"]
+script = ExtResource("3_a2wxo")
+Weapon = ExtResource("2_gkra2")
+Choices = [SubResource("Resource_q6eya"), SubResource("Resource_5l4nf"), SubResource("Resource_qyq5t"), SubResource("Resource_ssxor"), SubResource("Resource_6ydpi"), SubResource("Resource_v0vnp"), SubResource("Resource_sas1w")]
+
+[sub_resource type="Resource" id="Resource_csw2t"]
+script = ExtResource("1_38xgn")
+Name = "+20 % Schaden"
+Symbol = ExtResource("s_wert_schaden")
+Description = "Jeder Puls macht 20 % mehr Schaden."
+Stat = 1
+Value = 0.2
+
+[sub_resource type="Resource" id="Resource_x35js"]
+script = ExtResource("1_38xgn")
+Name = "+15 % Radius"
+Symbol = ExtResource("s_wert_radius")
+Description = "Der Puls reicht weiter."
+Stat = 3
+Value = 0.15
+
+[sub_resource type="Resource" id="Resource_oxr7j"]
+script = ExtResource("1_38xgn")
+Name = "Nachrechnen"
+Symbol = ExtResource("s_rechner_nachrechnen")
+Description = "0,3 s später ein zweiter Puls mit 40 % Schaden."
+
+[sub_resource type="Resource" id="Resource_1nckv"]
+script = ExtResource("1_38xgn")
+Name = "Wurzelziehen"
+Symbol = ExtResource("s_rechner_wurzelziehen")
+Description = "Getroffene laufen 1 s mit 70 % Tempo."
+
+[sub_resource type="Resource" id="Resource_tfiug"]
+script = ExtResource("1_38xgn")
+Name = "Zinseszins"
+Symbol = ExtResource("s_rechner_zinseszins")
+Description = "+5 % Pulsschaden je Treffer, höchstens +50 %."
+
+[sub_resource type="Resource" id="Resource_hjxye"]
+script = ExtResource("1_38xgn")
+Name = "Solarzelle"
+Symbol = ExtResource("s_rechner_solarzelle")
+Description = "Ab 3 Treffern lädt ein Puls 2 Schild nach."
+
+[sub_resource type="Resource" id="Resource_bel53"]
+script = ExtResource("1_38xgn")
+Name = "Nachleuchten"
+Symbol = ExtResource("s_rechner_ultimate")
+Description = "Jeder Puls lässt ein Feld zurück, das weiter schadet."
+
+[sub_resource type="Resource" id="Resource_in8hl"]
+script = ExtResource("3_a2wxo")
+Weapon = ExtResource("4_cfbvo")
+Choices = [SubResource("Resource_csw2t"), SubResource("Resource_x35js"), SubResource("Resource_oxr7j"), SubResource("Resource_1nckv"), SubResource("Resource_tfiug"), SubResource("Resource_hjxye"), SubResource("Resource_bel53")]
+
+[sub_resource type="Resource" id="Resource_2sol5"]
+script = ExtResource("1_38xgn")
+Name = "+30 % Schaden"
+Symbol = ExtResource("s_wert_schaden")
+Description = "Jeder Treffer macht 30 % mehr Schaden."
+Stat = 1
+Value = 0.3
+
+[sub_resource type="Resource" id="Resource_r38ap"]
+script = ExtResource("1_38xgn")
+Name = "Zone +1 s"
+Symbol = ExtResource("s_wert_dauer")
+Description = "Die Slow-Zone bleibt 1 s länger liegen."
+Stat = 4
+Value = 1.0
+
+[sub_resource type="Resource" id="Resource_q0445"]
+script = ExtResource("1_38xgn")
+Name = "Virus"
+Symbol = ExtResource("s_laptop_virus")
+Description = "In der Zone: je Sekunde 30 % des Waffenschadens."
+
+[sub_resource type="Resource" id="Resource_hr6xe"]
+script = ExtResource("1_38xgn")
+Name = "Zweiter Tab"
+Symbol = ExtResource("s_laptop_zweiter_tab")
+Description = "Zweiter Schuss mit eigener Zone auf einen anderen Gegner."
+
+[sub_resource type="Resource" id="Resource_dmmui"]
+script = ExtResource("1_38xgn")
+Name = "Bluescreen"
+Symbol = ExtResource("s_laptop_bluescreen")
+Description = "Treffer hält das Ziel 0,5 s fast an, keine Bosse."
+
+[sub_resource type="Resource" id="Resource_2yu8y"]
+script = ExtResource("1_38xgn")
+Name = "Backup"
+Symbol = ExtResource("s_laptop_backup")
+Description = "In der eigenen Zone lädt der Schild 2 pro Sekunde nach."
+
+[sub_resource type="Resource" id="Resource_g4ii6"]
+script = ExtResource("1_38xgn")
+Name = "Netzwerk-Absturz"
+Symbol = ExtResource("s_laptop_ultimate")
+Description = "Die Zone springt auf nahe Gegner über."
+
+[sub_resource type="Resource" id="Resource_ojkwr"]
+script = ExtResource("3_a2wxo")
+Weapon = ExtResource("5_4jr3e")
+Choices = [SubResource("Resource_2sol5"), SubResource("Resource_r38ap"), SubResource("Resource_q0445"), SubResource("Resource_hr6xe"), SubResource("Resource_dmmui"), SubResource("Resource_2yu8y"), SubResource("Resource_g4ii6")]
+
+[sub_resource type="Resource" id="Resource_b3eaa"]
+script = ExtResource("1_38xgn")
+Name = "+20 % Reichweite"
+Symbol = ExtResource("s_wert_reichweite")
+Description = "Der Konfetti-Kegel reicht weiter."
+Stat = 3
+Value = 0.2
+
+[sub_resource type="Resource" id="Resource_tcy84"]
+script = ExtResource("1_38xgn")
+Name = "-15 % Abklingzeit"
+Symbol = ExtResource("s_wert_abklingzeit")
+Description = "Der Locher stanzt häufiger."
+Stat = 2
+Value = 0.15
+
+[sub_resource type="Resource" id="Resource_102k1"]
+script = ExtResource("1_38xgn")
+Name = "Tacker"
+Symbol = ExtResource("s_locher_tacker")
+Description = "Getroffene laufen 1,5 s mit 60 % Tempo."
+
+[sub_resource type="Resource" id="Resource_0xb0n"]
+script = ExtResource("1_38xgn")
+Name = "Konfettiregen"
+Symbol = ExtResource("s_locher_konfettiregen")
+Description = "Konfetti bleibt 1,5 s liegen: je 0,5 s 15 % des Treffers."
+
+[sub_resource type="Resource" id="Resource_sn5nu"]
+script = ExtResource("1_38xgn")
+Name = "Großauftrag"
+Symbol = ExtResource("s_locher_grossauftrag")
+Description = "Jede 3. Salve macht doppelten Schaden."
+
+[sub_resource type="Resource" id="Resource_jyrvd"]
+script = ExtResource("1_38xgn")
+Name = "Aktenordner"
+Symbol = ExtResource("s_locher_aktenordner")
+Description = "Jede Salve, die trifft, lädt 3 Schild nach."
+
+[sub_resource type="Resource" id="Resource_fr415"]
+script = ExtResource("1_38xgn")
+Name = "Doppellochung"
+Symbol = ExtResource("s_locher_ultimate")
+Description = "Zwei Salven nacheinander, Getroffene brennen."
+
+[sub_resource type="Resource" id="Resource_80o8n"]
+script = ExtResource("3_a2wxo")
+Weapon = ExtResource("6_4m76k")
+Choices = [SubResource("Resource_b3eaa"), SubResource("Resource_tcy84"), SubResource("Resource_102k1"), SubResource("Resource_0xb0n"), SubResource("Resource_sn5nu"), SubResource("Resource_jyrvd"), SubResource("Resource_fr415")]
+
+[sub_resource type="Resource" id="Resource_byqm4"]
+script = ExtResource("1_38xgn")
+Name = "+20 % Reichweite"
+Symbol = ExtResource("s_wert_reichweite")
+Description = "Erreicht weiter entfernte Gegner."
+Stat = 3
+Value = 0.2
+
+[sub_resource type="Resource" id="Resource_pfxhl"]
+script = ExtResource("1_38xgn")
+Name = "-15 % Abklingzeit"
+Symbol = ExtResource("s_wert_abklingzeit")
+Description = "Der Radiergummi fliegt häufiger los."
+Stat = 2
+Value = 0.15
+
+[sub_resource type="Resource" id="Resource_jtn4i"]
+script = ExtResource("1_38xgn")
+Name = "Bumerang"
+Symbol = ExtResource("s_gummi_bumerang")
+Description = "Fliegt am Ende zurück und trifft unterwegs erneut."
+
+[sub_resource type="Resource" id="Resource_8anbk"]
+script = ExtResource("1_38xgn")
+Name = "Krümelspur"
+Symbol = ExtResource("s_gummi_kruemelspur")
+Description = "1 s lange Spur: je 0,5 s 25 % des Treffers."
+
+[sub_resource type="Resource" id="Resource_8s0nc"]
+script = ExtResource("1_38xgn")
+Name = "Radierschwung"
+Symbol = ExtResource("s_gummi_radierschwung")
+Description = "Jeder Treffer eines Wurfs macht mehr Schaden: 15 % je Treffer."
+
+[sub_resource type="Resource" id="Resource_ndi52"]
+script = ExtResource("1_38xgn")
+Name = "Übereifer"
+Symbol = ExtResource("s_gummi_uebereifer")
+Description = "Jeder Treffer kürzt die Abklingzeit um 0,1 s."
+
+[sub_resource type="Resource" id="Resource_uv0f2"]
+script = ExtResource("1_38xgn")
+Name = "Krümel-Teilung"
+Symbol = ExtResource("s_gummi_ultimate")
+Description = "Teilt sich beim ersten Treffer in drei Gummis."
+
+[sub_resource type="Resource" id="Resource_k33l7"]
+script = ExtResource("3_a2wxo")
+Weapon = ExtResource("7_u1kn0")
+Choices = [SubResource("Resource_byqm4"), SubResource("Resource_pfxhl"), SubResource("Resource_jtn4i"), SubResource("Resource_8anbk"), SubResource("Resource_8s0nc"), SubResource("Resource_ndi52"), SubResource("Resource_uv0f2")]
+
+[sub_resource type="Resource" id="Resource_oae0x"]
+script = ExtResource("1_38xgn")
+Name = "-15 % Abklingzeit"
+Symbol = ExtResource("s_wert_abklingzeit")
+Description = "Der Becher ist früher wieder bereit."
+Stat = 2
+Value = 0.15
+
+[sub_resource type="Resource" id="Resource_qa3ry"]
+script = ExtResource("1_38xgn")
+Name = "Buff +1 s"
+Symbol = ExtResource("s_wert_dauer")
+Description = "Der Kaffee-Buff hält 1 s länger."
+Stat = 4
+Value = 1.0
+
+[sub_resource type="Resource" id="Resource_7d1ga"]
+script = ExtResource("1_38xgn")
+Name = "Espresso"
+Symbol = ExtResource("s_kaffee_espresso")
+Description = "Buff-Schaden 1,5 statt 1,25, aber 2 s kürzer."
+
+[sub_resource type="Resource" id="Resource_7b3hw"]
+script = ExtResource("1_38xgn")
+Name = "Milchkaffee"
+Symbol = ExtResource("s_kaffee_milchkaffee")
+Description = "Beim Trinken 15 Leben heilen."
+
+[sub_resource type="Resource" id="Resource_hh011"]
+script = ExtResource("1_38xgn")
+Name = "Wachmacher"
+Symbol = ExtResource("s_kaffee_wachmacher")
+Description = "Während des Buffs +10 % Krit-Chance."
+
+[sub_resource type="Resource" id="Resource_bpdb8"]
+script = ExtResource("1_38xgn")
+Name = "Thermobecher"
+Symbol = ExtResource("s_kaffee_thermobecher")
+Description = "Während des Buffs 25 % weniger Schaden nehmen."
+
+[sub_resource type="Resource" id="Resource_kpcpv"]
+script = ExtResource("1_38xgn")
+Name = "Koffeinschock"
+Symbol = ExtResource("s_kaffee_ultimate")
+Description = "Längerer Buff, mehr Tempo, keine Verlangsamung."
+
+[sub_resource type="Resource" id="Resource_5engo"]
+script = ExtResource("3_a2wxo")
+Weapon = ExtResource("8_61asy")
+Choices = [SubResource("Resource_oae0x"), SubResource("Resource_qa3ry"), SubResource("Resource_7d1ga"), SubResource("Resource_7b3hw"), SubResource("Resource_hh011"), SubResource("Resource_bpdb8"), SubResource("Resource_kpcpv")]
+
+[resource]
+script = ExtResource("9_easm3")
+NodeTitles = PackedStringArray("Werte", "Spezial 1", "Spezial 2", "Ultimate")
+Prices = PackedInt32Array(70, 120, 160, 220)
+ResetFee = 150
+Weapons = [SubResource("Resource_dbpvd"), SubResource("Resource_in8hl"), SubResource("Resource_ojkwr"), SubResource("Resource_80o8n"), SubResource("Resource_k33l7"), SubResource("Resource_5engo")]

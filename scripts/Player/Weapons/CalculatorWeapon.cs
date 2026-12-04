@@ -1,8 +1,12 @@
+using System.Collections.Generic;
 using Godot;
 
 /// <summary>
 /// Taschenrechner (design/waffen-konzept.md, 3.2): ein Puls trifft alle Gegner im Radius um den Spieler.
 /// Ultimate "Nachleuchten" (Story 014): jeder Puls lässt ein <see cref="AfterglowField"/> liegen.
+/// Skilltree (Story 029, design/upgrade-konzept.md, 2.4): Knoten 2 Nachrechnen (A) oder Wurzelziehen (B),
+/// Knoten 3 Zinseszins (A) oder Solarzelle (B). Der zweite Puls des Nachrechnens ist ein vollwertiger Puls,
+/// Knoten 3 und das Ultimate wirken auch bei ihm.
 /// </summary>
 public partial class CalculatorWeapon : Weapon
 {
@@ -33,6 +37,65 @@ public partial class CalculatorWeapon : Weapon
     [Export]
     public Godot.Collections.Array<Texture2D> SymbolTextures { get; set; } = new();
 
+    /// <summary>Nachrechnen: Sekunden zwischen dem Puls und dem zweiten.</summary>
+    [ExportGroup("Skilltree")]
+    [Export]
+    public double EchoDelay { get; set; } = 0.3;
+
+    /// <summary>Nachrechnen: Anteil des Pulsschadens beim zweiten Puls.</summary>
+    [Export(PropertyHint.Range, "0,1,0.05,or_greater")]
+    public float EchoDamageFraction { get; set; } = 0.4f;
+
+    /// <summary>Wurzelziehen: Tempo-Faktor der Getroffenen.</summary>
+    [Export(PropertyHint.Range, "0,1,0.05")]
+    public float RootSlowFactor { get; set; } = 0.7f;
+
+    /// <summary>Wurzelziehen: Sekunden, die die Bremse hält.</summary>
+    [Export]
+    public double RootSlowDuration { get; set; } = 1.0;
+
+    /// <summary>Zinseszins: zusätzlicher Anteil Pulsschaden je getroffenem Gegner.</summary>
+    [Export]
+    public float CompoundBonusPerHit { get; set; } = 0.05f;
+
+    /// <summary>Zinseszins: höchster zusätzlicher Anteil.</summary>
+    [Export]
+    public float CompoundMaxBonus { get; set; } = 0.5f;
+
+    /// <summary>Solarzelle: so viele Treffer braucht ein Puls.</summary>
+    [Export]
+    public int SolarMinHits { get; set; } = 3;
+
+    /// <summary>Solarzelle: nachgeladener Schild.</summary>
+    [Export]
+    public int SolarShield { get; set; } = 2;
+
+    // Nur Aussehen. Die Symbole liegen über dem Text der Pulswelle.
+    private const float SymbolLift = 88.0f;
+    private static readonly Color EchoColor = new(1.0f, 0.55f, 0.15f);
+    private static readonly Color SolarColor = new(1.0f, 0.9f, 0.2f);
+
+    // Nachrechnen: der ausstehende zweite Puls.
+    private double _echoLeft;
+    private int _echoDamage;
+
+    /// <inheritdoc/>
+    public override void _PhysicsProcess(double delta)
+    {
+        // Läuft auch nach einem Waffenwechsel zu Ende und steht in der Pause still.
+        if (_echoLeft > 0)
+        {
+            _echoLeft -= delta;
+            if (_echoLeft <= 0)
+            {
+                Pulse(_echoDamage, EchoColor);
+                ShowSkillAbovePlayer(2, SymbolLift);
+            }
+        }
+
+        base._PhysicsProcess(delta);
+    }
+
     /// <inheritdoc/>
     protected override bool TryFire()
     {
@@ -42,11 +105,62 @@ public partial class CalculatorWeapon : Weapon
         }
 
         int hitDamage = RollHitDamage();
-        DamageEnemies(GetTree(), position => GlobalPosition.DistanceTo(position) <= Range, hitDamage);
+        Pulse(hitDamage, PulseColor);
+        if (HasSkill(2, SkillSide.A))
+        {
+            _echoLeft = EchoDelay;
+            _echoDamage = Mathf.Max(1, Mathf.RoundToInt(hitDamage * EchoDamageFraction));
+        }
+
+        SoundManager.PlayWennDa("taschenrechner");
+        return true;
+    }
+
+    // Ein Puls um die aktuelle Position mit allen Skilltree-Effekten.
+    private void Pulse(int damage, Color color)
+    {
+        var hits = new List<Node2D>();
+        foreach (Node node in GetTree().GetNodesInGroup("enemies"))
+        {
+            if (node is Node2D enemy
+                && !enemy.IsQueuedForDeletion()
+                && GlobalPosition.DistanceTo(enemy.GlobalPosition) <= Range
+                && enemy.HasMethod("TakeDamage"))
+            {
+                hits.Add(enemy);
+            }
+        }
+
+        string caption = null;
+        if (HasSkill(3, SkillSide.A) && hits.Count > 0)
+        {
+            float bonus = Mathf.Min(CompoundMaxBonus, CompoundBonusPerHit * hits.Count);
+            damage = Mathf.RoundToInt(damage * (1.0f + bonus));
+            caption = $"+{Mathf.RoundToInt(bonus * 100.0f)} %";
+            ShowSkillAbovePlayer(3, SymbolLift);
+        }
+
+        foreach (Node2D hit in hits)
+        {
+            hit.Call("TakeDamage", damage);
+            if (HasSkill(2, SkillSide.B) && hit is Enemy enemy)
+            {
+                TimedSlow.Apply(enemy, "wurzelziehen", RootSlowFactor, RootSlowDuration, PulseColor);
+                ShowSkillOnEnemy(enemy, 2);
+            }
+        }
+
+        if (HasSkill(3, SkillSide.B) && hits.Count >= SolarMinHits)
+        {
+            Stats?.RestoreShield(SolarShield);
+            color = SolarColor;
+            caption = $"+{SolarShield} Schild";
+            ShowSkillAbovePlayer(3, SymbolLift);
+        }
 
         if (HasUltimate)
         {
-            LeaveAfterglow(hitDamage);
+            LeaveAfterglow(damage);
         }
 
         // "Top level": die Welle bleibt dort, wo der Puls getroffen hat.
@@ -56,10 +170,10 @@ public partial class CalculatorWeapon : Weapon
             Position = GlobalPosition,
             Radius = Range,
             SymbolTextures = SymbolTextures,
+            WaveColor = color,
+            Caption = caption,
         });
-        SoundManager.PlayWennDa("taschenrechner");
         ShowFlash();
-        return true;
     }
 
     /// <inheritdoc/>

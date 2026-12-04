@@ -22,10 +22,21 @@ public partial class CalculatorPulseWave : Node2D
     private const float SymbolStartScale = 1.6f;
     private const float SymbolEndScale = 2.4f;
     private const float SymbolTurn = 0.6f;
+    private const float CaptionWidth = 160.0f;
+    private const float CaptionLift = 36.0f;
+    private const float CaptionRise = 20.0f;
+    private const int CaptionSize = 18;
+    private const int CaptionOutline = 4;
     private static readonly Color EdgeColor = new(0.85f, 1.0f, 0.95f);
 
     /// <summary>Reichweite des Pulses in Pixeln, die Welle endet genau dort.</summary>
     public float Radius { get; init; }
+
+    /// <summary>Farbe von Fläche und Welle.</summary>
+    public Color WaveColor { get; init; } = CalculatorWeapon.PulseColor;
+
+    /// <summary>Kurzer Text über der Pulsmitte (Zinseszins, Solarzelle). Null = keiner.</summary>
+    public string Caption { get; init; }
 
     /// <summary>Rechenzeichen, reihum verwendet. Null oder leer = nur Blitz und Welle.</summary>
     public IReadOnlyList<Texture2D> SymbolTextures { get; init; }
@@ -60,14 +71,23 @@ public partial class CalculatorPulseWave : Node2D
         // Schnell raus, dann langsamer.
         float travel = 1.0f - fade * fade;
 
-        DrawCircle(Vector2.Zero, Radius, new Color(CalculatorWeapon.PulseColor, FlashAlpha * fade * fade));
+        DrawCircle(Vector2.Zero, Radius, new Color(WaveColor, FlashAlpha * fade * fade));
 
         float outer = Radius * Mathf.Lerp(WaveStartFraction, 1.0f, travel);
         float width = WaveWidth * fade;
         DrawArc(Vector2.Zero, outer - width / 2.0f, 0.0f, Mathf.Tau, WaveSegments,
-            new Color(CalculatorWeapon.PulseColor, fade), width);
+            new Color(WaveColor, fade), width);
         DrawArc(Vector2.Zero, outer - WaveEdgeWidth / 2.0f, 0.0f, Mathf.Tau, WaveSegments,
             new Color(EdgeColor, fade), WaveEdgeWidth);
+
+        if (Caption != null)
+        {
+            Font font = ThemeDB.FallbackFont;
+            var position = new Vector2(-CaptionWidth / 2.0f, -CaptionLift - CaptionRise * travel);
+            DrawStringOutline(font, position, Caption, HorizontalAlignment.Center, CaptionWidth, CaptionSize,
+                CaptionOutline, Colors.Black);
+            DrawString(font, position, Caption, HorizontalAlignment.Center, CaptionWidth, CaptionSize, WaveColor);
+        }
 
         if (SymbolTextures == null || SymbolTextures.Count == 0)
         {

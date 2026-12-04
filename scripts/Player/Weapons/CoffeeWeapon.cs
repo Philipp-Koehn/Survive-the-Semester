@@ -8,6 +8,8 @@ using Godot;
 /// Ultimate "Koffeinschock": längerer Buff, mehr Lauftempo und keine Verlangsamung.
 /// Solange der Buff läuft, ist er als brauner Ring mit Dampf um den Spieler zu sehen, beim Koffeinschock
 /// zusätzlich mit goldenem Ring und kreisenden Blitzen.
+/// Skilltree (Story 029, design/upgrade-konzept.md, 2.4): Knoten 2 Espresso (A) oder Milchkaffee (B),
+/// Knoten 3 Wachmacher (A) oder Thermobecher (B).
 /// </summary>
 public partial class CoffeeWeapon : Weapon
 {
@@ -33,6 +35,24 @@ public partial class CoffeeWeapon : Weapon
     private static readonly Color CoffeeColor = new(0.55f, 0.32f, 0.14f);
     private static readonly Color CreamColor = new(0.97f, 0.88f, 0.7f);
     private static readonly Color ShockColor = new(1.0f, 0.78f, 0.15f);
+    private static readonly Color EspressoColor = new(0.28f, 0.1f, 0.04f);
+    private static readonly Color EspressoRimColor = new(0.9f, 0.2f, 0.1f);
+    private static readonly Color MilkColor = new(1.0f, 0.97f, 0.9f);
+    private static readonly Color AwakeColor = new(1.0f, 0.95f, 0.2f);
+    private static readonly Color ThermoColor = new(0.55f, 0.8f, 1.0f);
+    private const double HealFlashSeconds = 1.0;
+    private const int HealPlusCount = 4;
+    private const float HealPlusSize = 9.0f;
+    private const float HealPlusWidth = 5.0f;
+    private const float HealPlusSpacing = 26.0f;
+    private const float HealRise = 40.0f;
+    private const int AwakeRays = 12;
+    private const float AwakeRayLength = 12.0f;
+    private const float AwakeRayWidth = 3.0f;
+    private const double DrinkSymbolSeconds = 1.4;
+    private const int ThermoSides = 6;
+    private const float ThermoGap = 20.0f;
+    private const float ThermoWidth = 5.0f;
 
     /// <summary>Bildfolge des Dampfs über dem Spieler. Leer = kein Dampf.</summary>
     [Export]
@@ -74,7 +94,29 @@ public partial class CoffeeWeapon : Weapon
     [Export]
     public float UltimateMoveSpeedMultiplier { get; set; } = 1.3f;
 
+    /// <summary>Espresso: Schadensfaktor des Buffs statt <see cref="BuffDamageMultiplier"/>.</summary>
+    [ExportGroup("Skilltree")]
+    [Export]
+    public float EspressoDamageMultiplier { get; set; } = 1.5f;
+
+    /// <summary>Espresso: so viele Sekunden ist der Buff kürzer.</summary>
+    [Export]
+    public double EspressoDurationPenalty { get; set; } = 2.0;
+
+    /// <summary>Milchkaffee: so viel Leben heilt ein Schluck.</summary>
+    [Export]
+    public int MilkCoffeeHeal { get; set; } = 15;
+
+    /// <summary>Wachmacher: zusätzliche Krit-Chance während des Buffs.</summary>
+    [Export(PropertyHint.Range, "0,1,0.01")]
+    public float WakeUpCritBonus { get; set; } = 0.1f;
+
+    /// <summary>Thermobecher: Anteil, um den der Schaden am Spieler während des Buffs sinkt.</summary>
+    [Export(PropertyHint.Range, "0,1,0.01")]
+    public float ThermoDamageReduction { get; set; } = 0.25f;
+
     private double _steamTime;
+    private double _healFlashLeft;
     private bool _wasBuffed;
 
     /// <inheritdoc/>
@@ -94,13 +136,27 @@ public partial class CoffeeWeapon : Weapon
             return false;
         }
 
+        bool espresso = HasSkill(2, SkillSide.A);
+        double duration = (HasUltimate ? UltimateBuffDuration : BuffDuration + BuffDurationPerLevel * (Level - 1))
+            + SkillDurationBonus - (espresso ? EspressoDurationPenalty : 0.0);
         Stats.ApplyBuff(
-            HasUltimate ? UltimateBuffDuration : BuffDuration + BuffDurationPerLevel * (Level - 1),
-            BuffDamageMultiplier,
+            duration,
+            espresso ? EspressoDamageMultiplier : BuffDamageMultiplier,
             BuffCooldownMultiplier,
             HasUltimate ? UltimateMoveSpeedMultiplier : 1.0f,
             slowImmune: HasUltimate);
+        Stats.SetBuffExtras(
+            HasSkill(3, SkillSide.A) ? WakeUpCritBonus : 0.0f,
+            HasSkill(3, SkillSide.B) ? 1.0f - ThermoDamageReduction : 1.0f);
+        if (HasSkill(2, SkillSide.B))
+        {
+            Stats.Heal(MilkCoffeeHeal);
+            _healFlashLeft = HealFlashSeconds;
+        }
+
         Stats.RestoreShield(ShieldRestore + ShieldRestorePerLevel * (Level - 1));
+        ShowSkillAbovePlayer(2, seconds: DrinkSymbolSeconds);
+        ShowSkillAbovePlayer(3, seconds: DrinkSymbolSeconds);
         SoundManager.PlayWennDa("kaffee");
         return true;
     }
@@ -114,6 +170,7 @@ public partial class CoffeeWeapon : Weapon
         if (buffed)
         {
             _steamTime += delta;
+            _healFlashLeft -= delta;
         }
 
         // Ein letztes Mal nach dem Ende, damit der Ring verschwindet.
@@ -133,9 +190,28 @@ public partial class CoffeeWeapon : Weapon
             return;
         }
 
-        DrawCircle(Vector2.Zero, RingRadius, new Color(CoffeeColor, RingFillAlpha));
-        DrawArc(Vector2.Zero, RingRadius, 0.0f, Mathf.Tau, RingSegments, CoffeeColor, RingWidth);
-        DrawArc(Vector2.Zero, RingRadius - RingWidth, 0.0f, Mathf.Tau, RingSegments, CreamColor, InnerRingWidth);
+        bool espresso = HasSkill(2, SkillSide.A);
+        Color ring = espresso ? EspressoColor : CoffeeColor;
+        DrawCircle(Vector2.Zero, RingRadius, new Color(ring, RingFillAlpha));
+        DrawArc(Vector2.Zero, RingRadius, 0.0f, Mathf.Tau, RingSegments, ring, RingWidth);
+        Color rim = espresso ? EspressoRimColor : HasSkill(2, SkillSide.B) ? MilkColor : CreamColor;
+        DrawArc(Vector2.Zero, RingRadius - RingWidth, 0.0f, Mathf.Tau, RingSegments, rim, InnerRingWidth);
+
+        if (HasSkill(3, SkillSide.A))
+        {
+            DrawAwake();
+        }
+
+        if (HasSkill(3, SkillSide.B))
+        {
+            // Sechseck wie eine Thermowand.
+            DrawArc(Vector2.Zero, RingRadius + ThermoGap, 0.0f, Mathf.Tau, ThermoSides + 1, ThermoColor, ThermoWidth);
+        }
+
+        if (_healFlashLeft > 0)
+        {
+            DrawHeal();
+        }
 
         // Koffeinschock (Immunität gibt es nur mit Ultimate).
         if (Stats.IsSlowImmune)
@@ -144,6 +220,30 @@ public partial class CoffeeWeapon : Weapon
         }
 
         DrawSteam();
+    }
+
+    // Wachmacher: kurze gelbe Strahlen außen am Ring.
+    private void DrawAwake()
+    {
+        for (int i = 0; i < AwakeRays; i++)
+        {
+            Vector2 outward = Vector2.FromAngle(Mathf.Tau * i / AwakeRays);
+            DrawLine(outward * RingRadius, outward * (RingRadius + AwakeRayLength), AwakeColor, AwakeRayWidth);
+        }
+    }
+
+    // Milchkaffee: helle Pluszeichen steigen nach dem Trinken auf.
+    private void DrawHeal()
+    {
+        float progress = 1.0f - (float)(_healFlashLeft / HealFlashSeconds);
+        var color = new Color(MilkColor, 1.0f - progress);
+        for (int i = 0; i < HealPlusCount; i++)
+        {
+            var center = new Vector2((i - (HealPlusCount - 1) / 2.0f) * HealPlusSpacing,
+                -progress * HealRise - (i % 2) * HealPlusSize);
+            DrawLine(center + Vector2.Left * HealPlusSize, center + Vector2.Right * HealPlusSize, color, HealPlusWidth);
+            DrawLine(center + Vector2.Up * HealPlusSize, center + Vector2.Down * HealPlusSize, color, HealPlusWidth);
+        }
     }
 
     // Goldener Ring und Blitze, die um den Spieler kreisen und flackern.

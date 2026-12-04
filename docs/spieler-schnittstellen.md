@@ -1,4 +1,4 @@
-# Spieler- und UI-Schnittstellen (Stand: 04.12.2026)
+# Spieler- und UI-Schnittstellen (Stand: 04.12.2026, Story 029 Schritt 1)
 
 > Written for: das Team. Menü und Ingame-Interface liegen seit dem 03.12.2026 bei Philipp.
 
@@ -21,6 +21,38 @@ Aussehen: `assets/ui/theme.tres` (Schrift Jersey 10, Lizenz liegt daneben). Neue
 ## Shop
 
 Der Shop zeigt, was `MetaProgress.GetPurchaseList()` liefert. Preise und Namen stehen in `data/Player/PassiveUpgrades.tres`; die Spalte für Waffengrafik fehlt noch (Fabian, `Shop.AddRow`). Der Händler ist `assets/ui/professor.png`.
+
+## Waffen-Skilltree (Story 029)
+
+Konzept: `design/upgrade-konzept.md`. Die Shop-Seite ist Teil von `shop.tscn` (`scripts/ui/SkillTreePanel.cs`), erreichbar über "Waffen-Skilltree".
+
+**Daten:** `data/Player/SkillTree.tres` (`SkillTree` > `WeaponSkillTree` je Waffe > 7 `SkillChoice`: 1A, 1B, 2A, 2B, 3A, 3B, Ultimate). Dort stehen Knotentitel, Preise (70/120/160/220), Reset-Gebühr (150), Namen, Beschreibungen und die Werte der Wahl 1 (`Stat`, `Value`). Beschreibungen sind fester Text: bei Wertänderungen mitpflegen.
+
+**Spielstand:** `MetaProgress`: `GetSkills(szenenpfad)`, `TryBuyNode(szenenpfad, seite)`, `GetResetRefund`, `CanResetTree`, `TryResetTree`. In `meta_progress.json` neu: `SkillTrees` (Szenenpfad -> Seiten je Knoten, 0 = A, 1 = B). Alte Stände laden mit leeren Bäumen; unbekannte oder kaputte Einträge fallen weg. Waffenszenen nicht umbenennen. Zurückgezahlt werden die **aktuellen** Preise aus der Datenressource.
+
+**Symbole:** Jede Spezial-Wahl hat `SkillChoice.Symbol` (`assets/weapons/skills/`, 128 px = 32 Spielpixel, mit Mipmaps). Shop: auf der Karte. Im Spiel zeigt `SkillSymbol.Show` es kurz an (je Elternknoten und Schlüssel höchstens eines, insgesamt höchstens 16); die Laptop-Zone zeichnet Virus und Backup selbst. Nur Optik.
+
+**Im Run:** `WeaponInventory` gibt jeder Waffe beim Einsetzen einmal ihre Knoten (`Weapon.ApplySkills`).
+
+| Abfrage an `Weapon` | Bedeutung |
+|---|---|
+| `HasSkill(knoten, SkillSide.A oder B)` | Knoten 1 bis 4 mit dieser Seite gekauft |
+| `IsUltimateUnlocked` | Knoten 4 gekauft; nur dann bietet das Level-Up die Ultimate an |
+| `EffectiveCooldown` | Abklingzeit mit Wahl 1, nie unter `MinCooldown` |
+| `SkillDurationBonus` (protected) | Zusatzsekunden für Laptop-Zone und Kaffee-Buff |
+
+Der Schadensbonus zählt beim Treffer (`PlayerStats.RollDamage(basis, faktor)`), gerundet wird einmal am Ende.
+
+**Spezialeffekte (Schritt 2a und 2b, Stand 04.12.2026):** Alle 36 Wahlen wirken, die Spezialeffekte stehen in `design/upgrade-konzept.md`, 2.4. Neu in 2b: `PlayerStats.SetBuffExtras(krit, schadensfaktor)` (nach `ApplyBuff` aufrufen, endet mit dem Buff), `Weapon.ReduceCooldown(sekunden)` (protected, nie unter `MinCooldown` zwischen zwei Angriffen), `EraserThrow` (gemeinsamer Zustand eines Wurfs), `ConfettiField`, `CrumbTrail`.
+
+- Alle Werte sind Exporte in der Gruppe "Skilltree" an den sechs Waffenklassen (`PenWeapon`, `CalculatorWeapon`, `LaptopWeapon`, `HolePunchWeapon`, `EraserWeapon`, `CoffeeWeapon`) (nicht in `SkillTree.tres`).
+- `TimedSlow.Apply(gegner, id, faktor, dauer, farbe)`: befristete Bremse als Kind des Gegners, nutzt `Enemy.SetSpeedModifier`; die stärkste Bremse gilt.
+- `BurnEffect.Apply(..., kind)`: je `kind` stapelt nichts, verschiedene Arten laufen nebeneinander (Brand `burn`, Tintenklecks `tinte`).
+- `Weapon.RollHitDamage(true)` ist ein sicherer Krit, `Weapon.HitDamageWithoutCrit()` der Waffenschaden ohne Krit (Virus).
+
+## Level-Up ohne Auswahl
+
+Ist nichts mehr zur Wahl, bietet `UpgradeManager` zwei Karten: `UpgradeKind.Break` (`BreakHeal` Leben, Schild voll) und `UpgradeKind.SideJob` (`SideJobCredits`, im Run gesammelt in `SideJobCreditsEarned`, ausgezahlt vom `RunManager` am Run-Ende). Beide Werte sind Exporte am `UpgradeManager`. Ein abgebrochener Run zahlt auch diese Credits nicht aus.
 
 ## Run-Ende
 

@@ -4,6 +4,7 @@ using Godot;
 /// <summary>
 /// The player's weapon slots. Holds up to <see cref="MaxSlots"/> weapons and selects which one is active.
 /// Only the active weapon fires. Keys 1-3 select a slot; the mouse wheel steps through them.
+/// Every weapon gets its bought skill tree nodes when it enters a slot (story 029).
 /// </summary>
 /// <example>
 /// Add weapon scenes as children, or call <see cref="TryAddWeapon"/> with a weapon scene at runtime.
@@ -36,6 +37,7 @@ public partial class WeaponInventory : Node2D
             if (child is Weapon weapon && _slots.Count < MaxSlots)
             {
                 _slots.Add(weapon);
+                ApplySkills(weapon);
             }
         }
 
@@ -90,6 +92,7 @@ public partial class WeaponInventory : Node2D
         Weapon weapon = weaponScene.Instantiate<Weapon>();
         AddChild(weapon);
         _slots.Add(weapon);
+        ApplySkills(weapon);
 
         if (ActiveIndex < 0)
         {
@@ -101,6 +104,12 @@ public partial class WeaponInventory : Node2D
         }
 
         return true;
+    }
+
+    private static void ApplySkills(Weapon weapon)
+    {
+        MetaProgress meta = MetaProgress.Instance;
+        weapon.ApplySkills(meta.SkillTree.Find(weapon.SceneFilePath), meta.GetSkills(weapon.SceneFilePath));
     }
 
     /// <summary>Makes the weapon at <paramref name="index"/> the active one. Out-of-range indices are ignored.</summary>

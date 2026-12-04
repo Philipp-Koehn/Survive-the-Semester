@@ -26,8 +26,9 @@ func _initialize() -> void:
 	shots = "bild" in OS.get_cmdline_user_args()
 	if FileAccess.file_exists(SAVE):
 		old_save = FileAccess.get_file_as_string(SAVE)
-	# Teststand mit dem Laptop als Startwaffe, vor dem ersten Zugriff auf MetaProgress
-	_write(SAVE, '{"Credits":0,"UnlockedStarters":["%s"],"SelectedStarter":"%s","PassiveLevels":[0,0,0]}' % [LAPTOP, LAPTOP])
+	# Teststand mit dem Laptop als Startwaffe, vor dem ersten Zugriff auf MetaProgress.
+	# Der Skilltree des Laptops ist voll gekauft (Story 029), sonst wird keine Ultimate angeboten.
+	_write(SAVE, '{"Credits":0,"UnlockedStarters":["%s"],"SelectedStarter":"%s","PassiveLevels":[0,0,0],"SkillTrees":{"%s":[0,0,0,0]}}' % [LAPTOP, LAPTOP, LAPTOP])
 
 	main = load("res://main.tscn").instantiate()
 	# Keine Wellen und Spawns: der Test braucht keine Gegner

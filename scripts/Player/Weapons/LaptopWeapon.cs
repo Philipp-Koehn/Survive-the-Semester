@@ -7,6 +7,8 @@ using Godot;
 /// wächst. Gegner, die in keiner dieser Zonen stehen, kommen zuerst, der nächste zuerst.
 /// Schaden nimmt nur das Ziel.
 /// Ultimate "Netzwerk-Absturz": die Zone springt auf Gegner knapp außerhalb weiter und bildet eine Kette.
+/// Skilltree (Story 029, design/upgrade-konzept.md, 2.4): Knoten 2 Virus (A) oder Zweiter Tab (B),
+/// Knoten 3 Bluescreen (A) oder Backup (B).
 /// </summary>
 public partial class LaptopWeapon : Weapon
 {
@@ -58,20 +60,77 @@ public partial class LaptopWeapon : Weapon
     [Export]
     public Godot.Collections.Array<Texture2D> SparkTextures { get; set; } = new();
 
+    /// <summary>Virus: Anteil des Waffenschadens (ohne Krit) je Tick, mindestens 1 Schaden.</summary>
+    [ExportGroup("Skilltree")]
+    [Export(PropertyHint.Range, "0,1,0.05,or_greater")]
+    public float VirusDamageFraction { get; set; } = 0.3f;
+
+    /// <summary>Virus: Sekunden zwischen zwei Ticks.</summary>
+    [Export(PropertyHint.Range, "0.05,5,0.05,or_greater")]
+    public double VirusTickInterval { get; set; } = 1.0;
+
+    /// <summary>Bluescreen: Tempo-Faktor des Ziels, Bosse ausgenommen.</summary>
+    [Export(PropertyHint.Range, "0,1,0.05")]
+    public float BluescreenSpeedFactor { get; set; } = 0.1f;
+
+    /// <summary>Bluescreen: Sekunden, die das Ziel fast steht.</summary>
+    [Export]
+    public double BluescreenDuration { get; set; } = 0.5;
+
+    /// <summary>Backup: Schild je Sekunde, solange der Spieler in einer eigenen Zone steht.</summary>
+    [Export]
+    public float BackupShieldPerSecond { get; set; } = 2.0f;
+
+    // Nur Aussehen.
+    private static readonly Color BluescreenColor = new(0.15f, 0.35f, 1.0f);
+
+    // Absorbs the rounding error of summed frame deltas.
+    private const double ChargeTolerance = 1e-4;
+
+    private double _backupCharge;
+
     // Die Zonen früherer Schüsse, solange sie liegen.
     private readonly List<CrashZoneChain> _zones = new();
 
     /// <inheritdoc/>
+    public override void _PhysicsProcess(double delta)
+    {
+        base._PhysicsProcess(delta);
+        if (HasSkill(3, SkillSide.B))
+        {
+            ChargeBackup(delta);
+        }
+    }
+
+    /// <inheritdoc/>
     protected override bool TryFire()
     {
-        _zones.RemoveAll(zone => !IsInstanceValid(zone) || zone.IsQueuedForDeletion());
-
-        Node2D target = FindNearestEnemy(enemy => !IsInZone(enemy.GlobalPosition)) ?? FindNearestEnemy();
+        Node2D target = FindTarget(null);
         if (target == null)
         {
             return false;
         }
 
+        Shoot(target);
+        if (HasSkill(2, SkillSide.B) && FindTarget(target) is Node2D other)
+        {
+            Shoot(other);
+            ShowSkillAbovePlayer(2);
+        }
+
+        SoundManager.PlayWennDa("laptop");
+        return true;
+    }
+
+    // Gegner außerhalb aller Zonen zuerst, ohne den bereits gewählten.
+    private Node2D FindTarget(Node2D taken)
+    {
+        return FindNearestEnemy(enemy => enemy != taken && !IsInZone(enemy.GlobalPosition))
+            ?? FindNearestEnemy(enemy => enemy != taken);
+    }
+
+    private void Shoot(Node2D target)
+    {
         // Ein Schadenswurf pro Schuss, beim Abschuss.
         int damage = RollHitDamage();
         AddChild(new DigitProjectile
@@ -88,17 +147,22 @@ public partial class LaptopWeapon : Weapon
                 if (hit != null && hit.HasMethod("TakeDamage"))
                 {
                     hit.Call("TakeDamage", damage);
+                    if (HasSkill(3, SkillSide.A) && hit is Enemy enemy && !enemy.IsInGroup("bosses"))
+                    {
+                        TimedSlow.Apply(enemy, "bluescreen", BluescreenSpeedFactor, BluescreenDuration,
+                            BluescreenColor);
+                        ShowSkillOnEnemy(enemy, 3);
+                    }
                 }
 
                 PlaceZones(position);
             },
         });
-        SoundManager.PlayWennDa("laptop");
-        return true;
     }
 
     private bool IsInZone(Vector2 point)
     {
+        _zones.RemoveAll(zone => !IsInstanceValid(zone) || zone.IsQueuedForDeletion());
         foreach (CrashZoneChain zone in _zones)
         {
             if (zone.Covers(point))
@@ -108,6 +172,24 @@ public partial class LaptopWeapon : Weapon
         }
 
         return false;
+    }
+
+    // Mehrere eigene Zonen übereinander laden nicht schneller.
+    private void ChargeBackup(double delta)
+    {
+        if (!IsInZone(GlobalPosition))
+        {
+            _backupCharge = 0.0;
+            return;
+        }
+
+        _backupCharge += BackupShieldPerSecond * delta;
+        int whole = (int)(_backupCharge + ChargeTolerance);
+        if (whole > 0)
+        {
+            _backupCharge -= whole;
+            Stats?.RestoreShield(whole);
+        }
     }
 
     // Auch wenn das Ziel am Treffer gestorben ist, liegt die Zone an der Trefferstelle.
@@ -127,12 +209,19 @@ public partial class LaptopWeapon : Weapon
             Position = hitPosition,
             Centers = centers,
             Radius = radius,
-            Duration = ZoneDuration,
+            Duration = ZoneDuration + SkillDurationBonus,
             SpeedFactor = ZoneSpeedFactor,
             BossSpeedFactor = BossSpeedFactor,
             ZeroTexture = DigitZeroTexture,
             OneTexture = DigitOneTexture,
             SparkTextures = HasUltimate ? SparkTextures : null,
+            VirusDamage = HasSkill(2, SkillSide.A)
+                ? Mathf.Max(1, Mathf.RoundToInt(HitDamageWithoutCrit() * VirusDamageFraction))
+                : 0,
+            VirusTickInterval = VirusTickInterval,
+            ShowsBackup = HasSkill(3, SkillSide.B),
+            VirusSymbol = HasSkill(2, SkillSide.A) ? GetSkillSymbol(2) : null,
+            BackupSymbol = HasSkill(3, SkillSide.B) ? GetSkillSymbol(3) : null,
         };
         AddChild(zone);
         _zones.Add(zone);

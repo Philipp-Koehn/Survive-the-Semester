@@ -245,10 +245,9 @@ Bewertung: Der Stift fällt ab Woche 3 deutlich ab, das ist bewusst so. Er wird 
 
 ## 7. Später geplant (nicht Teil dieser Story)
 
-- **Passive Upgrades beim Level-Up:** Neben Waffen-Upgrades und neuen Waffen kommen passive Upgrades in die Level-Up-Auswahl, zum Beispiel für Schaden oder Abklingzeit.
-- **Passive Waffen:** Waffen, die nicht selbst schießen, sondern andere Waffen verstärken. Sie sollen vor allem den Stift im späteren Run wieder stark machen.
+- **Skilltree und Waffen-Level** (`upgrade-konzept.md`, Stories 029 und 028): ersetzen die früher geplanten passiven Upgrades beim Level-Up.
 
-Wenn diese Upgrades da sind, wird die Balance aus diesem Dokument erneut geprüft, besonders Stift-DPS ab Woche 3.
+Wenn diese Systeme da sind, wird die Balance aus diesem Dokument erneut geprüft, besonders Stift-DPS ab Woche 3.
 
 ## 8. Vorschläge an Mert (Gegnerwerte, nicht von mir geändert)
 

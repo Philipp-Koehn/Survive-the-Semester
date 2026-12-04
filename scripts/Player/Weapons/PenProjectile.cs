@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Godot;
 
@@ -27,12 +28,19 @@ public partial class PenProjectile : HomingProjectile
     private const float DropSize = 3.0f;
     private const float PierceDropSize = 5.0f;
     private const float SplatScale = 2.2f;
+    private const float GlowRadius = 17.0f;
+    private const float GlowAlpha = 0.45f;
+    private const float GlowWidth = 2.0f;
+    private const int GlowSegments = 32;
     private static readonly Color InkColor = new(0.08f, 0.42f, 0.95f);
     private static readonly Color InkDarkColor = new(0.03f, 0.08f, 0.32f);
     private static readonly Color InkLightColor = new(0.45f, 0.75f, 1.0f);
 
     /// <summary>Grafik des Stifts, Spitze nach rechts. Null = Platzhalter.</summary>
     public Texture2D Texture { get; init; }
+
+    /// <summary>Leuchten um den Stift (Rotstift, Prüfungsfüller). Null = keins.</summary>
+    public Color? Glow { get; init; }
 
     /// <summary>Flugweite beim Durchschlag in Pixeln. 0 = kein Durchschlag.</summary>
     public float PierceRange { get; init; }
@@ -43,8 +51,14 @@ public partial class PenProjectile : HomingProjectile
     /// <summary>Durchschlag: Flugrichtung.</summary>
     public Vector2 PierceDirection { get; init; }
 
-    /// <summary>Durchschlag: Schaden je Gegner.</summary>
-    public int PierceDamage { get; init; }
+    /// <summary>Durchschlag: wird für jeden getroffenen Gegner aufgerufen und teilt den Schaden aus.</summary>
+    public Action<Node2D> PierceHit { get; init; }
+
+    /// <summary>
+    /// Durchschlag: schon getroffene Bosse. Stifte desselben Schusses teilen sich die Menge, damit der
+    /// Zweitstift keinen Boss doppelt trifft (design/upgrade-konzept.md, 2.4).
+    /// </summary>
+    public HashSet<ulong> HitBosses { get; init; } = new();
 
     /// <summary>Durchschlag: Bildfolge des Tintenklecks bei jedem Treffer. Null oder leer = kein Klecks.</summary>
     public IReadOnlyList<Texture2D> SplatTextures { get; init; }
@@ -90,6 +104,12 @@ public partial class PenProjectile : HomingProjectile
     {
         DrawSetTransform(Vector2.Zero, Direction.Angle(), Vector2.One);
         DrawInkTrail();
+        if (Glow is Color glow)
+        {
+            DrawCircle(Vector2.Zero, GlowRadius, new Color(glow, GlowAlpha));
+            DrawArc(Vector2.Zero, GlowRadius, 0.0f, Mathf.Tau, GlowSegments, glow, GlowWidth);
+        }
+
         if (Texture != null)
         {
             WeaponArt.DrawCentered(this, Texture, Vector2.Zero);
@@ -161,14 +181,15 @@ public partial class PenProjectile : HomingProjectile
             if (along < 0 || along < previous - PierceHalfWidth || along > _travelled
                 || offset.Length() > PierceRange
                 || (offset - Direction * along).Length() > PierceHalfWidth
-                || !_pierced.Add(enemy.GetInstanceId()))
+                || !_pierced.Add(enemy.GetInstanceId())
+                || (enemy.IsInGroup("bosses") && !HitBosses.Add(enemy.GetInstanceId())))
             {
                 continue;
             }
 
             // Ort vor dem Treffer merken: der Gegner kann daran sterben.
             Vector2 hitPosition = enemy.GlobalPosition;
-            enemy.Call("TakeDamage", PierceDamage);
+            PierceHit(enemy);
             SpriteBurst.Spawn(GetParent(), hitPosition, SplatTextures, SplatScale);
         }
     }

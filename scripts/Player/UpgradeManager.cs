@@ -12,6 +12,12 @@ public enum UpgradeKind
 
     /// <summary>Add a new weapon into a free slot.</summary>
     NewWeapon,
+
+    /// <summary>Filler when nothing else is left: heal and refill the shield.</summary>
+    Break,
+
+    /// <summary>Filler when nothing else is left: credits paid out at the end of the run.</summary>
+    SideJob,
 }
 
 /// <summary>One choice offered on a level-up.</summary>
@@ -20,7 +26,7 @@ public sealed class UpgradeOption
     /// <summary>What the option does.</summary>
     public UpgradeKind Kind { get; init; }
 
-    /// <summary>The weapon to upgrade (null for a new weapon).</summary>
+    /// <summary>The weapon to upgrade (null for a new weapon and the fillers).</summary>
     public Weapon Weapon { get; init; }
 
     /// <summary>The scene of the new weapon (null for an upgrade).</summary>
@@ -36,6 +42,8 @@ public sealed class UpgradeOption
 /// <summary>
 /// Offers random upgrade options on a level-up and applies the chosen one.
 /// The game is paused during the choice. The HUD shows it (see <c>LevelUpPanel</c>).
+/// Story 029: the ultimate is only offered when the weapon's skill tree unlocked it, and with nothing left
+/// there are two fillers (design/upgrade-konzept.md, section 4).
 /// </summary>
 /// <example>
 /// Call <see cref="TriggerLevelUp"/> when the player levels up; the choice is made with keys 1-3 or by click.
@@ -62,6 +70,17 @@ public partial class UpgradeManager : Node
     [Export]
     public int OptionCount { get; set; } = 3;
 
+    /// <summary>Health the filler "Pause machen" restores. It also refills the shield.</summary>
+    [Export]
+    public int BreakHeal { get; set; } = 30;
+
+    /// <summary>Credits the filler "Nebenjob" adds to the run-end award.</summary>
+    [Export]
+    public int SideJobCredits { get; set; } = 10;
+
+    /// <summary>Credits collected with "Nebenjob" in this run. The <see cref="RunManager"/> pays them out.</summary>
+    public int SideJobCreditsEarned { get; private set; }
+
     private readonly List<UpgradeOption> _offered = new();
     private readonly RandomNumberGenerator _rng = new();
     private WeaponInventory _inventory;
@@ -83,7 +102,7 @@ public partial class UpgradeManager : Node
     }
 
 
-    /// <summary>Starts a level-up: offers options and pauses. Does nothing when no option exists.</summary>
+    /// <summary>Starts a level-up: offers options and pauses.</summary>
     public void TriggerLevelUp()
     {
         // No level-up while choosing, and none after death: the run is over and the game is paused.
@@ -93,12 +112,6 @@ public partial class UpgradeManager : Node
         }
 
         _offered.AddRange(BuildOptions());
-        if (_offered.Count == 0)
-        {
-            GD.Print("Level-Up: keine Optionen, übersprungen");
-            return;
-        }
-
         GetTree().Paused = true;
         GD.Print("Level-Up! Wähle mit 1-" + _offered.Count + ":");
         for (int i = 0; i < _offered.Count; i++)
@@ -143,6 +156,14 @@ public partial class UpgradeManager : Node
             case UpgradeKind.NewWeapon:
                 _inventory.TryAddWeapon(option.Scene);
                 break;
+            case UpgradeKind.Break:
+                var stats = GetNode<PlayerStats>("../PlayerStats");
+                stats.Heal(BreakHeal);
+                stats.RestoreShield(stats.MaxShield);
+                break;
+            case UpgradeKind.SideJob:
+                SideJobCreditsEarned += SideJobCredits;
+                break;
         }
 
         GD.Print($"Gewählt: {option.Label}");
@@ -170,7 +191,7 @@ public partial class UpgradeManager : Node
                     Label = $"{weapon.WeaponName}: Level {weapon.Level} -> {weapon.Level + 1}",
                 });
             }
-            else if (!weapon.HasUltimate)
+            else if (!weapon.HasUltimate && weapon.IsUltimateUnlocked)
             {
                 candidates.Add(new UpgradeOption
                 {
@@ -200,6 +221,15 @@ public partial class UpgradeManager : Node
                     Label = $"Neue Waffe: {name}",
                 });
             }
+        }
+
+        if (candidates.Count == 0)
+        {
+            return new List<UpgradeOption>
+            {
+                new() { Kind = UpgradeKind.Break, Label = "Pause machen" },
+                new() { Kind = UpgradeKind.SideJob, Label = "Nebenjob" },
+            };
         }
 
         Shuffle(candidates);

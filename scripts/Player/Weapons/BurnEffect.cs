@@ -6,6 +6,8 @@ using Godot;
 /// Abständen <c>TakeDamage(int)</c> auf. Weil der Effekt am Gegner hängt, läuft er auch nach einem
 /// Waffenwechsel weiter, verschwindet mit dem Gegner und steht in der Level-Up-Pause still.
 /// Er stapelt nicht: ein neuer Treffer setzt nur die Anzahl der Ticks zurück.
+/// Story 029: mit eigenem <c>kind</c> trägt er auch andere Schäden über Zeit (Tintenklecks), die unabhängig
+/// vom Brand laufen.
 /// </summary>
 /// <example>
 /// <c>BurnEffect.Apply(enemy, 5, 0.5, 3.0);</c>
@@ -21,6 +23,7 @@ public partial class BurnEffect : Node2D
     private const double FlameFrameSeconds = 0.09;
     private static readonly StringName EnemyGroup = "enemies";
 
+    private StringName _kind;
     private int _damage;
     private double _interval;
     private int _ticksLeft;
@@ -37,13 +40,14 @@ public partial class BurnEffect : Node2D
     /// <param name="interval">Sekunden zwischen zwei Ticks.</param>
     /// <param name="duration">Brenndauer in Sekunden.</param>
     /// <param name="flames">Bildfolge der Flammen. Null oder leer = keine sichtbaren Flammen.</param>
+    /// <param name="kind">Art des Effekts. Je Art stapelt nichts, verschiedene Arten laufen nebeneinander.</param>
     public static void Apply(Node2D enemy, int damage, double interval, double duration,
-        IReadOnlyList<Texture2D> flames = null)
+        IReadOnlyList<Texture2D> flames = null, string kind = "burn")
     {
-        BurnEffect effect = Find(enemy);
+        BurnEffect effect = Find(enemy, kind);
         if (effect == null)
         {
-            effect = new BurnEffect { _nextTickIn = interval, ZIndex = FlameZ, TextureFilter = WeaponArt.Filter };
+            effect = new BurnEffect { _kind = kind, _nextTickIn = interval, ZIndex = FlameZ, TextureFilter = WeaponArt.Filter };
             enemy.AddChild(effect);
         }
 
@@ -95,11 +99,11 @@ public partial class BurnEffect : Node2D
         }
     }
 
-    private static BurnEffect Find(Node enemy)
+    private static BurnEffect Find(Node enemy, StringName kind)
     {
         foreach (Node child in enemy.GetChildren())
         {
-            if (child is BurnEffect effect && !effect.IsQueuedForDeletion())
+            if (child is BurnEffect effect && effect._kind == kind && !effect.IsQueuedForDeletion())
             {
                 return effect;
             }

@@ -126,7 +126,7 @@ public partial class RunManager : Node
         }
     }
 
-    /// <summary>Gives the credits for level, week and bosses once per run and saves them.</summary>
+    /// <summary>Gives the credits for level, week, bosses and side jobs once per run and saves them.</summary>
     private void AwardCredits()
     {
         if (_awarded)
@@ -136,10 +136,11 @@ public partial class RunManager : Node
 
         _awarded = true;
         int week = _waves?.CurrentWeek ?? 0;
-        int credits = _experience.Level * CreditsPerLevel + week * CreditsPerWeek + _bossesDefeated * CreditsPerBoss;
+        int sideJobs = GetNode<UpgradeManager>("../UpgradeManager").SideJobCreditsEarned;
+        int credits = _experience.Level * CreditsPerLevel + week * CreditsPerWeek + _bossesDefeated * CreditsPerBoss + sideJobs;
         _earnedCredits = credits;
         MetaProgress.Instance.AddCredits(credits);
-        GD.Print($"[Meta] Run-Ende: +{credits} Credits (Level {_experience.Level}, Woche {week}, Bosse {_bossesDefeated}), gesamt {MetaProgress.Instance.Credits}");
+        GD.Print($"[Meta] Run-Ende: +{credits} Credits (Level {_experience.Level}, Woche {week}, Bosse {_bossesDefeated}, Nebenjob {sideJobs}), gesamt {MetaProgress.Instance.Credits}");
     }
 
     private void OnSemesterFinished()

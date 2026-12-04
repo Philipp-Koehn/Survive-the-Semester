@@ -3,6 +3,7 @@ using Godot;
 
 /// <summary>
 /// The credit shop (story 022): an old professor sells permanent upgrades and starter weapons between runs.
+/// A second page, <see cref="SkillTreePanel"/>, sells the weapon skill trees (story 029).
 /// All prices, names and states come from <see cref="MetaProgress"/>; this screen only shows them and forwards clicks.
 /// Every button stays focusable, so keyboard navigation never jumps; a click that cannot buy anything only
 /// makes the professor say why.
@@ -52,6 +53,26 @@ public partial class Shop : Control
         var back = GetNode<Button>("%BackButton");
         back.Pressed += Leave;
         HoverFocus.Follow(back);
+
+        var wares = GetNode<Control>("%Margin");
+        var trees = GetNode<SkillTreePanel>("%SkillTreePanel");
+        var openTrees = GetNode<Button>("%SkillTreeButton");
+
+        // Without tree data (MetaProgress warns) the page would have nothing to show.
+        openTrees.Disabled = MetaProgress.Instance.SkillTree.Weapons.Length == 0;
+        openTrees.Pressed += () =>
+        {
+            wares.Visible = false;
+            trees.Open();
+        };
+        trees.Closed += () =>
+        {
+            wares.Visible = true;
+            // The trees spend the same credits.
+            Refresh();
+            openTrees.GrabFocus();
+        };
+        HoverFocus.Follow(openTrees);
 
         Refresh();
         Say("Ah, die Sprechstunde. Was darf es sein?");

@@ -3,7 +3,7 @@ using Godot;
 /// <summary>
 /// Shows the options of a level-up as cards (story 021). A card is picked by click, by Enter on the
 /// focused card, or with keys 1-3, which the <see cref="UpgradeManager"/> reads itself.
-/// Each card shows the weapon icon above its name (story 025).
+/// Each card shows the weapon icon above its name (story 025). The two filler cards of story 029 have no icon.
 /// </summary>
 public partial class LevelUpPanel : Control
 {
@@ -42,7 +42,8 @@ public partial class LevelUpPanel : Control
     private void Open()
     {
         Clear();
-        _title.Text = $"Level {_experience.Level}! Wähle ein Upgrade";
+        bool filler = _upgrades.Offered[0].Kind is UpgradeKind.Break or UpgradeKind.SideJob;
+        _title.Text = $"Level {_experience.Level}! {(filler ? "Was jetzt?" : "Wähle ein Upgrade")}";
         for (int i = 0; i < _upgrades.Offered.Count; i++)
         {
             _cards.AddChild(CreateCard(i, _upgrades.Offered[i]));
@@ -88,8 +89,8 @@ public partial class LevelUpPanel : Control
         return card;
     }
 
-    /// <summary>Splits an option into the weapon name and what the option does with it.</summary>
-    private static (string Name, string Detail) Describe(UpgradeOption option)
+    /// <summary>Splits an option into its name and what choosing it does.</summary>
+    private (string Name, string Detail) Describe(UpgradeOption option)
     {
         switch (option.Kind)
         {
@@ -97,6 +98,10 @@ public partial class LevelUpPanel : Control
                 return (option.Weapon.WeaponName, $"Level {option.Weapon.Level} -> {option.Weapon.Level + 1}");
             case UpgradeKind.WeaponUltimate:
                 return (option.Weapon.WeaponName, "Ultimatives Upgrade");
+            case UpgradeKind.Break:
+                return (option.Label, $"+{_upgrades.BreakHeal} Leben\nSchild voll");
+            case UpgradeKind.SideJob:
+                return (option.Label, $"+{_upgrades.SideJobCredits} Credits\nam Run-Ende");
             default:
                 // The label reads "Neue Waffe: <name>".
                 return (option.Label[(option.Label.IndexOf(':') + 1)..].Trim(), "Neue Waffe");

@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 /// <summary>
@@ -6,6 +8,8 @@ using Godot;
 /// All values are exported so balancing needs no code change.
 /// Story 017: jedes Verhalten ist eine eigene Unterklasse (design/waffen-konzept.md, Abschnitt 3),
 /// sie überschreibt <see cref="TryFire"/> und zeichnet sich in <c>_Draw</c> selbst.
+/// Story 029: die gekauften Skilltree-Knoten (design/upgrade-konzept.md, 2) kommen über <see cref="ApplySkills"/>,
+/// Effekte einzelner Wahlen fragen <see cref="HasSkill"/>.
 /// </summary>
 /// <example>
 /// Add a weapon scene under <see cref="WeaponInventory"/>; the inventory sets <see cref="IsActive"/>.
@@ -73,6 +77,59 @@ public abstract partial class Weapon : Node2D
     /// <summary>Seconds until the next attack is possible, 0 when ready (for the HUD).</summary>
     public double CooldownLeft => Mathf.Max(0.0, _cooldownLeft);
 
+    /// <summary>True when the ultimate node of this weapon's skill tree is bought, so a level-up may offer the ultimate.</summary>
+    public bool IsUltimateUnlocked => _skills.Length >= SkillTree.UltimateNode;
+
+    /// <summary>
+    /// The seconds between two attacks with the cooldown choice of the skill tree, never below
+    /// <see cref="MinCooldown"/>. A running buff shortens it further.
+    /// </summary>
+    public double EffectiveCooldown => Mathf.Max(MinCooldown, Cooldown * _skillCooldownFactor);
+
+    /// <summary>Seconds the skill tree adds to a lasting effect (laptop zone, coffee buff).</summary>
+    protected double SkillDurationBonus { get; private set; }
+
+    /// <summary>
+    /// True when node <paramref name="node"/> (1 to <see cref="SkillTree.NodeCount"/>) was bought with this side.
+    /// </summary>
+    /// <example><c>bool secondPen = HasSkill(2, SkillSide.A);</c></example>
+    public bool HasSkill(int node, SkillSide side)
+    {
+        return node >= 1 && node <= _skills.Length && _skills[node - 1] == side;
+    }
+
+    /// <summary>
+    /// Takes over the bought skill tree nodes and applies their plain values. The <see cref="WeaponInventory"/>
+    /// calls this exactly once, when the weapon enters it.
+    /// </summary>
+    /// <param name="tree">Tree of this weapon. May be null when nothing is bought.</param>
+    /// <param name="bought">Bought sides in node order.</param>
+    public void ApplySkills(WeaponSkillTree tree, IReadOnlyList<SkillSide> bought)
+    {
+        _skills = bought.ToArray();
+        _symbols = new Texture2D[_skills.Length];
+        for (int node = 1; node <= _skills.Length; node++)
+        {
+            SkillChoice choice = tree.GetChoice(node, _skills[node - 1]);
+            _symbols[node - 1] = choice.Symbol;
+            switch (choice.Stat)
+            {
+                case SkillStat.Damage:
+                    _skillDamageFactor += choice.Value;
+                    break;
+                case SkillStat.Cooldown:
+                    _skillCooldownFactor -= choice.Value;
+                    break;
+                case SkillStat.Range:
+                    Range *= 1.0f + choice.Value;
+                    break;
+                case SkillStat.Duration:
+                    SkillDurationBonus += choice.Value;
+                    break;
+            }
+        }
+    }
+
     /// <summary>Raises the level by one: more damage, shorter cooldown. Does nothing on the maximum level.</summary>
     public void LevelUp()
     {
@@ -99,14 +156,48 @@ public abstract partial class Weapon : Node2D
         Range *= UltimateRangeMultiplier;
     }
 
+    // Nur Aussehen der Skill-Symbole.
+    private const double PlayerSymbolSeconds = 0.7;
+    private const double EnemySymbolSeconds = 0.5;
+    private const float EnemySymbolScale = 0.75f;
+    private const float EnemySymbolGap = 10.0f;
+    private const float SymbolSideOffset = 18.0f;
+
+    /// <summary>Symbol der gekauften Wahl dieses Knotens, oder null.</summary>
+    protected Texture2D GetSkillSymbol(int node) => node >= 1 && node <= _symbols.Length ? _symbols[node - 1] : null;
+
+    /// <summary>
+    /// Zeigt kurz das Symbol der Wahl über dem Spieler, Knoten 2 links und Knoten 3 rechts. Nur Anzeige.
+    /// </summary>
+    protected void ShowSkillAbovePlayer(int node, float lift = 76.0f, double seconds = PlayerSymbolSeconds)
+    {
+        var position = new Vector2(node == 2 ? -SymbolSideOffset : SymbolSideOffset, -lift);
+        SkillSymbol.Show(this, $"{WeaponName}{node}", GetSkillSymbol(node), position, seconds);
+    }
+
+    /// <summary>Zeigt kurz das kleine Symbol der Wahl über einem getroffenen Gegner. Nur Anzeige.</summary>
+    protected void ShowSkillOnEnemy(Node2D enemy, int node)
+    {
+        float radius = enemy is Enemy body ? body.BodyRadiusCached : 0.0f;
+        var position = new Vector2((node == 2 ? -0.5f : 0.5f) * SymbolSideOffset, -radius - EnemySymbolGap);
+        SkillSymbol.Show(enemy, $"{WeaponName}{node}", GetSkillSymbol(node), position, EnemySymbolSeconds,
+            EnemySymbolScale);
+    }
+
+    private Texture2D[] _symbols = System.Array.Empty<Texture2D>();
+    private SkillSide[] _skills = System.Array.Empty<SkillSide>();
+    private float _skillDamageFactor = 1.0f;
+    private float _skillCooldownFactor = 1.0f;
     private PlayerStats _stats;
     private double _cooldownLeft;
+    private double _sinceShot;
     private double _flashLeft;
 
     /// <inheritdoc/>
     public override void _PhysicsProcess(double delta)
     {
         _cooldownLeft -= delta;
+        _sinceShot += delta;
 
         if (_flashLeft > 0)
         {
@@ -126,8 +217,25 @@ public abstract partial class Weapon : Node2D
         {
             // Der Buff zählt nur für Cooldowns, die während des Buffs beginnen.
             float factor = UsesAttackCooldownBuff ? Stats?.BuffCooldownFactor ?? 1.0f : 1.0f;
-            _cooldownLeft = Cooldown * factor;
+            _cooldownLeft = EffectiveCooldown * factor;
+            _sinceShot = 0;
         }
+    }
+
+    /// <summary>
+    /// Verkürzt den laufenden Cooldown. Zwischen zwei Angriffen bleiben dabei mindestens
+    /// <see cref="MinCooldown"/> Sekunden; ohne laufenden Cooldown passiert nichts.
+    /// </summary>
+    /// <param name="seconds">So viele Sekunden früher ist die Waffe bereit.</param>
+    protected void ReduceCooldown(double seconds)
+    {
+        if (_cooldownLeft <= 0)
+        {
+            return;
+        }
+
+        double shortened = Mathf.Max(_cooldownLeft - seconds, MinCooldown - _sinceShot);
+        _cooldownLeft = Mathf.Min(_cooldownLeft, shortened);
     }
 
     /// <summary>False, wenn der Cooldown dieser Waffe kein Angriffs-Cooldown ist und Buffs ihn nicht verkürzen.</summary>
@@ -194,11 +302,29 @@ public abstract partial class Weapon : Node2D
     }
 
     /// <summary>
-    /// Hit damage with the player's damage multiplier and crit. Without a player it is the plain damage.
+    /// Hit damage with the skill tree's damage choice, the player's damage multiplier and crit. The result is
+    /// rounded once, at the end. Without a player only the damage choice counts.
     /// </summary>
     protected int RollHitDamage()
     {
-        return Stats?.RollDamage(Damage) ?? Damage;
+        return Stats?.RollDamage(Damage, _skillDamageFactor) ?? Mathf.RoundToInt(Damage * _skillDamageFactor);
+    }
+
+    /// <summary>Same as <see cref="RollHitDamage()"/> with a sure crit when <paramref name="forceCrit"/> is true.</summary>
+    protected int RollHitDamage(bool forceCrit)
+    {
+        // A roll below every crit chance is always a crit.
+        return forceCrit && Stats != null
+            ? Stats.ResolveDamage(Damage, float.MinValue, _skillDamageFactor)
+            : RollHitDamage();
+    }
+
+    /// <summary>The weapon's damage with all factors but never a crit, for effects based on the weapon damage.</summary>
+    protected int HitDamageWithoutCrit()
+    {
+        // A roll above every crit chance is never a crit.
+        return Stats?.ResolveDamage(Damage, float.MaxValue, _skillDamageFactor)
+            ?? Mathf.RoundToInt(Damage * _skillDamageFactor);
     }
 
     // Damages every enemy whose position passes isHit, each one once.
