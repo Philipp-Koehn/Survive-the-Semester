@@ -55,46 +55,34 @@ DamageMultiplier = 1.4
 script = ExtResource("7_60fda")
 EnemyCount = 25
 SpawnInterval = 1.2
-EnemiesPerSpawn = 1
 MaxEnemies = 32
-HealthMultiplier = 1.0
-DamageMultiplier = 1.0
 
 [sub_resource type="Resource" id="Resource_gvrob"]
 script = ExtResource("7_60fda")
-EnemyCount = 30
 SpawnInterval = 1.1
-EnemiesPerSpawn = 1
 MaxEnemies = 34
 HealthMultiplier = 1.07
-DamageMultiplier = 1.0
 
 [sub_resource type="Resource" id="Resource_5447p"]
 script = ExtResource("7_60fda")
 EnemyCount = 35
 SpawnInterval = 1.0
-EnemiesPerSpawn = 1
 MaxEnemies = 38
 HealthMultiplier = 1.14
-DamageMultiplier = 1.0
 
 [sub_resource type="Resource" id="Resource_17jj0"]
 script = ExtResource("7_60fda")
 EnemyCount = 40
 SpawnInterval = 0.9
-EnemiesPerSpawn = 1
 MaxEnemies = 42
 HealthMultiplier = 1.21
-DamageMultiplier = 1.0
 
 [sub_resource type="Resource" id="Resource_e51pg"]
 script = ExtResource("7_60fda")
 EnemyCount = 24
 SpawnInterval = 1.0
-EnemiesPerSpawn = 1
 MaxEnemies = 18
 HealthMultiplier = 1.28
-DamageMultiplier = 1.0
 
 [sub_resource type="Resource" id="Resource_g5ssm"]
 script = ExtResource("7_60fda")
@@ -103,14 +91,12 @@ SpawnInterval = 1.6
 EnemiesPerSpawn = 2
 MaxEnemies = 46
 HealthMultiplier = 1.36
-DamageMultiplier = 1.0
 
 [sub_resource type="Resource" id="Resource_abwvs"]
 script = ExtResource("7_60fda")
 EnemyCount = 56
 SpawnInterval = 1.45
 EnemiesPerSpawn = 2
-MaxEnemies = 50
 HealthMultiplier = 1.44
 DamageMultiplier = 1.05
 

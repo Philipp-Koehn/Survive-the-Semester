@@ -44,6 +44,7 @@ public partial class SoundManager : Node
 		{ "mensa_musik", 2f },      // ein bisschen lauter als die Spielmusik
 		{ "campus_musik", 20f },     // draußen: war viel zu leise (immer noch zu leise? Zahl höher machen, z. B. 6)
 		{ "boss_musik", -9f },      // die Datei ist SEHR laut, aber der Boss soll etwas lauter sein als der Rest
+		{ "gaenge_musik", 20f },
 		// Durchsagen
 		{ "boss_kommt", -1f },      // neuer Boss-Sound (Eye of Cthulhu) ist leiser als der alte (der alte hatte -6)
 		{ "woche_neu", -1f },
@@ -130,8 +131,10 @@ public partial class SoundManager : Node
 		Eintragen("shop_musik", "res://assets/sounds/music/shop_musik.mp3");     // eigenes Lied für den Shop – Datei rein und // wegmachen
 		Eintragen("mensa_musik", "res://assets/sounds/lvl 4 sounds/mensa_musik.mp3");   // eigenes Lied für die Mensa (siehe MusikFuerOrt unten)
 		Eintragen("campus_musik", "res://assets/sounds/lvl 2 sounds/campus_musik.mp3"); // eigenes Lied für draußen (Outdoor-Campus) – Datei rein und // wegmachen
+		Eintragen("hoersaal_musik", "res://assets/sounds/lvl 5 sounds/hoersaal_musik.mp3"); // eigenes Lied für den Hörsaal
 		// Endboss "Der Professor" (spielt automatisch, im ganzen Kampf)
-		Eintragen("boss_musik", "res://assets/sounds/lvl 5 sounds/boss_musik.mp3");                 // Godrick the Grafted (Elden Ring OST)
+		Eintragen("boss_musik", "res://assets/sounds/lvl 5 sounds/boss_musik.mp3"); // Godrick the Grafted (Elden Ring OST)
+		Eintragen("gaenge_musik", "res://assets/sounds/lvl 1 sounds/gaenge_musik.mp3"); // eigenes Lied für die Gänge
 		// Optional: eigenes Lied ab Phase 3 (1 gegen 1). Ohne diese Zeile läuft "boss_musik" einfach weiter.
 		// Eintragen("boss_musik_finale", "res://assets/sounds/music/boss_musik_finale.mp3");
 
@@ -211,6 +214,8 @@ public partial class SoundManager : Node
 		MusikFuerSzene("hauptmenue", "menu_musik");     // Hauptmenü
 		MusikFuerSzene("shop", "shop_musik");           // Upgrade-Shop (eigenes Lied; solange es fehlt, läuft die Menü-Musik weiter)
 		MusikFuerSzene("main", "spiel_musik");           // das eigentliche Spiel
+		MusikFuerOrt("Hörsaal", "hoersaal_musik");
+		MusikFuerOrt("Gänge", "gaenge_musik");
 		// ==========================================
 
 		// ===== EIGENES LIED FÜR EINZELNE MAPS =====
