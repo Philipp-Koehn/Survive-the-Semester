@@ -27,6 +27,9 @@ Passive Upgrades beim Level-Up gibt es nicht (Story 019 am 04.12.2026 gestrichen
 - Die Ultimate ist die vorhandene. Im Run erscheint sie wie bisher erst nach Waffen-Level 4.
 - **Zurücksetzen:** pro Waffe, kostet **150 Credits**. Alle Knoten dieser Waffe werden entfernt, ihre Kaufpreise
   zurückgezahlt, die Gebühr wird dabei verrechnet. Danach kauft man neu.
+- **Rückzahlung:** Ein Reset zahlt je Knoten den Preis zurück, der **beim Kauf gezahlt wurde** (er steht im Spielstand),
+  auch wenn die Preise später geändert werden. Knoten aus alten Spielständen ohne gespeicherten Preis zählen mit dem
+  aktuellen Preis.
 
 ### 2.2 Preise
 

@@ -30,7 +30,7 @@ Der Charakter trägt höchstens **3 von 6 Waffen**. Nur die aktive Waffe wirkt, 
 
 | Waffe | Schwäche |
 |---|---|
-| Stift | nur ein Gegner pro Schuss (bis zur Ultimate), langsame Schussfolge |
+| Stift | ein Gegner pro Schuss, ab Level 3 nur 2 bis 3 auf einer Linie (alle erst mit der Ultimate), langsame Schussfolge |
 | Taschenrechner | kurze Reichweite |
 | Laptop | sehr wenig Schaden |
 | Locher | muss ganz nah ran, nur eine Richtung |
@@ -45,9 +45,28 @@ Alle Werte sind im Inspektor einstellbar.
 
 DPS = Schaden pro Sekunde je getroffenem Gegner, ohne Krit, Schadens-Multiplikator 1,0.
 
+**Waffen-Level sichtbar (Story 028, 04.12.2026, Konzept: `upgrade-konzept.md`, Abschnitt 3):** Jedes Level verändert
+zusätzlich zu Schaden und Cooldown etwas Sichtbares. Level 1 ist bewusst schwach (kleine Fläche, wenige Treffer),
+Level 4 deutlich stärker. Schaden und Cooldown je Level bleiben, die DPS je Gegner ändern sich also nicht, nur die
+Zahl der getroffenen Gegner oder die Fläche. Die Rollen aus Abschnitt 1 bleiben. Die Skilltree-Wahlen (Story 029)
+wirken auf diese Level-Werte: Faktoren multiplizieren, Zusätze addieren sich wie bisher.
+
+| Waffe | Level 1 | Level 2 | Level 3 | Level 4 |
+|---|---|---|---|---|
+| Stift | dünnes, langsames Geschoss | größer, schneller | durchschlägt 1 Gegner | durchschlägt 2 Gegner |
+| Taschenrechner (Radius) | 100 px | 115 px | 130 px | 145 px |
+| Laptop (Zone) | 80 px | 100 px | 120 px | 140 px und 1 Sprung |
+| Locher (Kegel) | 50° | 60° | 70° | 80° |
+| Radiergummi (Treffer je Wurf) | 2 | 3 | 4 | 5 |
+| Kaffeebecher (nur Optik) | 1 Dampfschwaden | 2 | 3 | 3 und zweiter Ring |
+
 ### 3.1 Stift
 
-- Schießt ein Projektil auf den nächsten Gegner in Reichweite; es folgt ihm, der Schaden kommt beim Einschlag (Story 024, 700 px/s).
+- Schießt ein Projektil auf den nächsten Gegner in Reichweite; es folgt ihm, der Schaden kommt beim Einschlag (Story 024).
+- **Level (Story 028):** Level 1 ein dünnes Geschoss (Größe 0,7) mit 600 px/s. Ab Level 2 größer (1,0) und schneller
+  (700 px/s). Level 3 **durchschlägt 1 Gegner**: Zusätzlich zum Ziel trifft der Stift den nächsten Gegner dahinter auf der
+  Linie Spieler–Ziel (höchstens 20 px neben der Linie, bis zur Reichweite), mit demselben Schaden. Level 4 durchschlägt 2.
+  Ein Boss zählt dabei nur einmal je Schuss (auch mit Zweitstift).
 - **Ultimate „Durchschlag“** (schon gebaut, Story 014): trifft alle Gegner auf der Linie.
 - Neu: `DamagePerLevel` 4 → **10**. Level 1 bleibt unverändert. So ist der Stift der Boss-Töter.
 
@@ -58,12 +77,15 @@ DPS = Schaden pro Sekunde je getroffenem Gegner, ohne Krit, Schadens-Multiplikat
 ### 3.2 Taschenrechner
 
 - Trifft alle Gegner im Radius.
-- **Ultimate „Nachleuchten“** (schon gebaut, Story 014): ein Feld bleibt kurz liegen und schadet weiter.
-- Werte unverändert.
+- **Level (Story 028):** Der Radius wächst mit dem Level: 100 / 115 / 130 / 145 px (vorher fest 120 px). Schaden und Cooldown
+  bleiben.
+- **Ultimate „Nachleuchten“** (schon gebaut, Story 014): ein Feld bleibt kurz liegen und schadet weiter. Die Ultimate
+  gibt wie bei allen Waffen Reichweite × 1,5, also auf Level 4 bis zu 217,5 px (vorher 180 px). Das ist die Folge des
+  größeren Level-Radius.
 
 | Schaden | Cooldown | Reichweite | L1 | L2 | L3 | L4 | Ultimate |
 |---|---|---|---|---|---|---|---|
-| 5 (+2) | 1,2 s | 120 px | 4,2 | 6,1 | 8,2 | 10,5 | 21,0 bis 32,4 (mit Nachleuchten) |
+| 5 (+2) | 1,2 s | 100 px (+15) | 4,2 | 6,1 | 8,2 | 10,5 | 21,0 bis 32,4 (mit Nachleuchten) |
 
 ### 3.3 Laptop (eigene Funktion: „Absturz“)
 
@@ -78,6 +100,8 @@ DPS = Schaden pro Sekunde je getroffenem Gegner, ohne Krit, Schadens-Multiplikat
 - **Bosse** werden nur auf 75 % Tempo gebremst.
 - „In der Zone“ heißt: Der Mittelpunkt des Gegners liegt darin.
 - Der Zonenradius wächst mit dem Level: 80 / 100 / 120 / 140 px. Schaden nimmt nur das Ziel.
+- **Level 4 (Story 028):** ein Sprung, also eine zweite Zone von 140 px (Regeln wie bei der Ultimate, auch ohne Ultimate).
+  Zonen pro Schuss: 1 / 1 / 1 / 2.
 - Zonen verlangsamen nicht doppelt, es gilt der kleinste Faktor.
 - **Ultimate „Netzwerk-Absturz“** (Kette, die Sprünge als Ketten aus 0 und 1): Steht ein Gegner außerhalb, aber höchstens 120 px vom Zonenrand entfernt,
   entsteht um ihn eine weitere Zone, und von dort wird genauso weitergesucht. Genommen wird immer der Gegner, der der
@@ -91,7 +115,8 @@ DPS = Schaden pro Sekunde je getroffenem Gegner, ohne Krit, Schadens-Multiplikat
 
 ### 3.4 Locher
 
-- Konfetti-Kegel von 60° in Richtung des nächsten Gegners. Jeder Gegner im Kegel wird einmal getroffen.
+- Konfetti-Kegel in Richtung des nächsten Gegners, Öffnungswinkel mit dem Level (Story 028): 50° / 60° / 70° / 80°.
+  Jeder Gegner im Kegel wird einmal getroffen.
 - **Wirkt wie eine Schrotflinte** (am 03.12.2026 geändert): Voller Schaden bis 45 px zum Rand des Gegners
   (Berührung = 28 px), danach gleichmäßig weniger, an der Reichweitengrenze noch **30 %**.
 - Reichweite und Entfernung zählen bis zum **Rand** des Gegners, nicht bis zur Mitte. Sonst wären große Bosse nie erreichbar.
@@ -100,8 +125,8 @@ DPS = Schaden pro Sekunde je getroffenem Gegner, ohne Krit, Schadens-Multiplikat
 
 | Schaden | Cooldown | Reichweite | Entfernung | L1 | L2 | L3 | L4 | Ultimate (beide Salven) |
 |---|---|---|---|---|---|---|---|---|
-| 26 (+10) | 2,4 s | 110 px | ganz nah | 10,8 | 15,3 | 20,0 | 24,9 | 49,8 + 10 Brand = 59,8 |
-| | | Ultimate 165 px | am Rand | 3,3 | 4,7 | 6,1 | 7,6 | 15,1 + 10 Brand = 25,1 |
+| 26 (+10) | 2,4 s | 140 px | ganz nah | 10,8 | 15,3 | 20,0 | 24,9 | 49,8 + 10 Brand = 59,8 |
+| | | Ultimate 210 px | am Rand | 3,3 | 4,7 | 6,1 | 7,6 | 15,1 + 10 Brand = 25,1 |
 
 Ganz nah liegt der Locher auf jeder Stufe über dem Stift (5,0 / 10,3 / 15,8 / 21,6 / 43,2), am Rand klar darunter.
 Dafür muss man direkt an den Gegner heran und riskiert Kontaktschaden.
@@ -109,7 +134,7 @@ Dafür muss man direkt an den Gegner heran und riskiert Kontaktschaden.
 ### 3.5 Radiergummi
 
 - Fliegt zuerst auf den **am weitesten entfernten** Gegner in Reichweite und springt dann von Gegner zu Gegner.
-- Höchstens 4 Treffer pro Wurf, jeder Gegner höchstens einmal pro Wurf.
+- Höchstens 2 / 3 / 4 / 5 Treffer pro Wurf (Level 1 bis 4, Story 028; vorher fest 4), jeder Gegner höchstens einmal pro Wurf.
 - Findet er kein nächstes Ziel, fliegt er geradeaus weiter und prallt von Wänden ab.
 - **Ultimate „Krümel-Teilung“**: Beim ersten Treffer teilt er sich in 3 Gummis, die je bis zu 3 weitere Gegner
   treffen (höchstens 10 Treffer pro Wurf). Schadensfaktor **1,0** statt 2.
@@ -117,7 +142,7 @@ Dafür muss man direkt an den Gegner heran und riskiert Kontaktschaden.
 | Schaden | Cooldown | Reichweite | L1 | L2 | L3 | L4 | Ultimate |
 |---|---|---|---|---|---|---|---|
 | 6 (+2) | 1,8 s | 400 px | 3,3 | 4,6 | 5,9 | 7,3 | 7,3 |
-| bei vollen Treffern gesamt | | | 13,3 | 18,3 | 23,5 | 29,1 | 72,7 |
+| bei vollen Treffern gesamt (2 / 3 / 4 / 5 Treffer, Ultimate 10) | | | 6,7 | 13,7 | 23,5 | 36,4 | 72,7 |
 
 Startwerte für den Flug: Tempo 450 px/s, Suchradius für das nächste Ziel 200 px, Lebensdauer 2,5 s.
 
@@ -128,6 +153,8 @@ Startwerte für den Flug: Tempo 450 px/s, Suchradius für das nächste Ziel 200 
 - Buff: Schaden **×1,25**, Angriffs-Cooldown **×0,8** (für Cooldowns, die während des Buffs beginnen), Schild wird aufgefüllt.
 - Der Cooldown beginnt beim Trinken und läuft auch, wenn eine andere Waffe aktiv ist.
 - **Ultimate „Koffeinschock“**: längerer Buff, dazu 30 % mehr Lauftempo und keine Verlangsamung.
+- **Level (Story 028, nur Optik, keine Spielwerte):** Während des Buffs steigen über dem Spieler 1 / 2 / 3 / 3 Dampfschwaden
+  auf, auf Level 4 zeichnet der Buff zusätzlich einen zweiten Ring. Dauer, Cooldown und Schild je Level bleiben wie unten.
 
 | | L1 | L2 | L3 | L4 | Ultimate |
 |---|---|---|---|---|---|

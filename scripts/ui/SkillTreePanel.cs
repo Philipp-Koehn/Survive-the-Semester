@@ -50,10 +50,7 @@ public partial class SkillTreePanel : Control
     private const float LinkWidth = 6.0f;
     private const float InfoGap = 14.0f;
     private const int LockSize = 28;
-    private static readonly Color Gold = new(0.961f, 0.659f, 0.141f);
-    private static readonly Color Cream = new(0.957f, 0.918f, 0.835f);
-    private static readonly Color Grey = new(0.35f, 0.39f, 0.38f);
-    private static readonly Color Dark = new(0.063f, 0.165f, 0.188f);
+    private const string ThemeType = "SkillTreePanel";
 
     private static readonly string[] IconColors =
     {
@@ -82,6 +79,15 @@ public partial class SkillTreePanel : Control
     private Card _armed;
 
     private static MetaProgress Meta => MetaProgress.Instance;
+
+    // The colours of the links, the root frame and the info box come from the theme (type SkillTreePanel).
+    private Color Gold => GetThemeColor("gold", ThemeType);
+
+    private Color Cream => GetThemeColor("cream", ThemeType);
+
+    private Color Grey => GetThemeColor("grey", ThemeType);
+
+    private Color Dark => GetThemeColor("dark", ThemeType);
 
     private WeaponSkillTree Tree => Meta.SkillTree.Weapons[_selected];
 
@@ -162,7 +168,7 @@ public partial class SkillTreePanel : Control
                 Icon = weapon.Icon,
                 ExpandIcon = true,
                 Alignment = HorizontalAlignment.Left,
-                TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps,
+                TextureFilter = WeaponArt.Filter,
                 CustomMinimumSize = new Vector2(0, IconSize + 16),
             };
             weapon.Free();
@@ -182,7 +188,7 @@ public partial class SkillTreePanel : Control
         {
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps,
+            TextureFilter = WeaponArt.Filter,
             MouseFilter = MouseFilterEnum.Ignore,
         };
         _view.AddChild(_root);
@@ -213,7 +219,14 @@ public partial class SkillTreePanel : Control
                 button.FocusEntered += () => ShowInfo(card);
                 button.MouseEntered += () => ShowInfo(card);
                 button.FocusExited += () => Leave(card);
-                button.MouseExited += () => Leave(card);
+                // A node with the keyboard focus keeps its box and its started purchase.
+                button.MouseExited += () =>
+                {
+                    if (!button.HasFocus())
+                    {
+                        Leave(card);
+                    }
+                };
                 HoverFocus.Follow(button);
                 _view.AddChild(button);
                 _cards.Add(card);
@@ -341,24 +354,15 @@ public partial class SkillTreePanel : Control
 
     private string StateText(Card card)
     {
-        int bought = Meta.GetSkills(WeaponPath).Count;
         int price = Meta.SkillTree.Prices[card.Node - 1];
-        if (card.Node <= bought)
+        return Meta.GetNodeState(WeaponPath, card.Node, card.Side) switch
         {
-            return Owns(card.Node, card.Side) ? "Gekauft" : "Nicht gewählt";
-        }
-
-        if (card.Node > bought + 1)
-        {
-            return $"Gesperrt. Preis: {price}";
-        }
-
-        if (Meta.Credits < price)
-        {
-            return $"Preis: {price} (zu teuer)";
-        }
-
-        return card == _armed ? $"Nochmal klicken: kaufen für {price}" : $"Preis: {price}";
+            SkillNodeState.Owned => "Gekauft",
+            SkillNodeState.NotChosen => "Nicht gewählt",
+            SkillNodeState.Locked => $"Gesperrt. Preis: {price}",
+            SkillNodeState.TooExpensive => $"Preis: {price} (zu teuer)",
+            _ => card == _armed ? $"Nochmal klicken: kaufen für {price}" : $"Preis: {price}",
+        };
     }
 
     // Beside the whole column of nodes, level with the node, so no node is covered: left for a left choice.
@@ -409,35 +413,32 @@ public partial class SkillTreePanel : Control
 
     private void Press(Card card)
     {
-        int next = Meta.GetSkills(WeaponPath).Count + 1;
         string line;
-        if (card.Node < next)
+        switch (Meta.GetNodeState(WeaponPath, card.Node, card.Side))
         {
-            line = Owns(card.Node, card.Side)
-                ? "Das können Sie schon."
-                : "Sie haben sich anders entschieden. Dafür müssten Sie zurücksetzen.";
-        }
-        else if (card.Node > next)
-        {
-            line = "Der Reihe nach. Erst die Stufe davor.";
-        }
-        else if (Meta.Credits < Meta.SkillTree.Prices[card.Node - 1])
-        {
-            line = "Dafür reichen Ihre Credits nicht.";
-        }
-        else if (_armed != card)
-        {
-            _armed = card;
-            line = "Sicher? Noch einmal klicken.";
-        }
-        else if (Meta.TryBuyNode(WeaponPath, card.Side))
-        {
-            _armed = null;
-            line = card.Node == SkillTree.UltimateNode ? "Meisterklasse. Ab Level 4 gehört sie Ihnen." : "Eine gute Wahl.";
-        }
-        else
-        {
-            line = "Dafür reichen Ihre Credits nicht.";
+            case SkillNodeState.Owned:
+                line = "Das können Sie schon.";
+                break;
+            case SkillNodeState.NotChosen:
+                line = "Sie haben sich anders entschieden. Dafür müssten Sie zurücksetzen.";
+                break;
+            case SkillNodeState.Locked:
+                line = "Der Reihe nach. Erst die Stufe davor.";
+                break;
+            case SkillNodeState.TooExpensive:
+                line = "Dafür reichen Ihre Credits nicht.";
+                break;
+            case SkillNodeState.Buyable when _armed != card:
+                _armed = card;
+                line = "Sicher? Noch einmal klicken.";
+                break;
+            default:
+                // The state said buyable, so this can only fail if the data changed under the page.
+                _armed = null;
+                line = !Meta.TryBuyNode(WeaponPath, card.Side)
+                    ? "Das hat nicht geklappt."
+                    : card.Node == SkillTree.UltimateNode ? "Meisterklasse. Ab Level 4 gehört sie Ihnen." : "Eine gute Wahl.";
+                break;
         }
 
         _speech.Text = $"Professor: {line}";
@@ -496,31 +497,25 @@ public partial class SkillTreePanel : Control
         }
 
         _root.Texture = _weaponButtons[_selected].Icon;
-        int bought = Meta.GetSkills(WeaponPath).Count;
         foreach (Card card in _cards)
         {
-            bool locked = card.Node > bought + 1;
-            bool owned = Owns(card.Node, card.Side);
-            StringName look;
-            float alpha = 1.0f;
-            if (card.Node <= bought)
+            SkillNodeState state = Meta.GetNodeState(WeaponPath, card.Node, card.Side);
+            string look = state switch
             {
-                look = owned ? "SkillNodeOwned" : "SkillNodeLocked";
-                alpha = owned ? 1.0f : UnchosenIconAlpha;
-            }
-            else if (!locked && Meta.Credits >= Meta.SkillTree.Prices[card.Node - 1])
+                SkillNodeState.Owned => "SkillNodeOwned",
+                SkillNodeState.Buyable => card == _armed ? "SkillNodeArmed" : "SkillNode",
+                _ => "SkillNodeLocked",
+            };
+            float alpha = state switch
             {
-                look = card == _armed ? "SkillNodeArmed" : "SkillNode";
-            }
-            else
-            {
-                look = "SkillNodeLocked";
-                alpha = LockedIconAlpha;
-            }
+                SkillNodeState.Owned or SkillNodeState.Buyable => 1.0f,
+                SkillNodeState.NotChosen => UnchosenIconAlpha,
+                _ => LockedIconAlpha,
+            };
 
             card.Button.ThemeTypeVariation = look;
             card.Button.Icon = Tree.GetChoice(card.Node, card.Side).Symbol;
-            card.Lock.Visible = locked;
+            card.Lock.Visible = state == SkillNodeState.Locked;
             var tint = new Color(1.0f, 1.0f, 1.0f, alpha);
             foreach (string name in IconColors)
             {

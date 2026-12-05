@@ -1,0 +1,4 @@
+Reviewed-Content-Hash: Survive-the-Semester/scripts/Player/Weapons/Weapon.cs 0fb2782585618d15335a5dffeaa31ed3153a7bdf
+Reviewed-Content-Hash: Survive-the-Semester/scripts/Player/Weapons/AfterglowField.cs a1221b10da375d7f8f5e9eac665610ad17d9ef8f
+Reviewed-Content-Hash: Survive-the-Semester/scenes/Player/Weapons/Pen.tscn 85195a1760a3e305a6c0d70b9eefb2a452641f71
+Reviewed-Content-Hash: Survive-the-Semester/scenes/Player/Weapons/Calculator.tscn 6813ad634d8b12fa764af2b8c455d14468c6f0a3

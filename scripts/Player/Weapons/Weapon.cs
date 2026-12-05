@@ -46,6 +46,13 @@ public abstract partial class Weapon : Node2D
     [Export]
     public int DamagePerLevel { get; set; } = 2;
 
+    /// <summary>
+    /// Pixels of <see cref="Range"/> gained per upgrade level (Story 028). The range choice of the skill tree
+    /// multiplies it, like it multiplies the base range.
+    /// </summary>
+    [Export]
+    public float RangePerLevel { get; set; }
+
     /// <summary>Seconds taken off the cooldown per upgrade level.</summary>
     [Export]
     public double CooldownReductionPerLevel { get; set; } = 0.05;
@@ -122,6 +129,7 @@ public abstract partial class Weapon : Node2D
                     break;
                 case SkillStat.Range:
                     Range *= 1.0f + choice.Value;
+                    _skillRangeFactor *= 1.0f + choice.Value;
                     break;
                 case SkillStat.Duration:
                     SkillDurationBonus += choice.Value;
@@ -130,7 +138,7 @@ public abstract partial class Weapon : Node2D
         }
     }
 
-    /// <summary>Raises the level by one: more damage, shorter cooldown. Does nothing on the maximum level.</summary>
+    /// <summary>Raises the level by one: more damage, shorter cooldown, more range. Does nothing on the maximum level.</summary>
     public void LevelUp()
     {
         if (IsMaxLevel)
@@ -140,13 +148,17 @@ public abstract partial class Weapon : Node2D
 
         Level++;
         Damage += DamagePerLevel;
+        Range += RangePerLevel * _skillRangeFactor;
         Cooldown = Mathf.Max(MinCooldown, Cooldown - CooldownReductionPerLevel);
     }
 
-    /// <summary>Applies the ultimate upgrade once the weapon is on its maximum level.</summary>
+    /// <summary>
+    /// Applies the ultimate upgrade once the weapon is on its maximum level and its skill tree unlocked the ultimate
+    /// (<see cref="IsUltimateUnlocked"/>). Does nothing otherwise.
+    /// </summary>
     public void ApplyUltimate()
     {
-        if (!IsMaxLevel || HasUltimate)
+        if (!IsMaxLevel || !IsUltimateUnlocked || HasUltimate)
         {
             return;
         }
@@ -188,6 +200,7 @@ public abstract partial class Weapon : Node2D
     private SkillSide[] _skills = System.Array.Empty<SkillSide>();
     private float _skillDamageFactor = 1.0f;
     private float _skillCooldownFactor = 1.0f;
+    private float _skillRangeFactor = 1.0f;
     private PlayerStats _stats;
     private double _cooldownLeft;
     private double _sinceShot;

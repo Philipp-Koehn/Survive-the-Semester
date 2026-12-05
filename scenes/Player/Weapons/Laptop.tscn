@@ -24,6 +24,7 @@ ZoneRadius = 80.0
 ZoneRadiusPerLevel = 20.0
 JumpRange = 120.0
 MaxJumps = 3
+MaxLevelJumps = 1
 DigitZeroTexture = ExtResource("10_null")
 DigitOneTexture = ExtResource("11_eins")
 SparkTextures = Array[Texture2D]([ExtResource("20_funken1"), ExtResource("21_funken2"), ExtResource("22_funken3"), ExtResource("23_funken4")])

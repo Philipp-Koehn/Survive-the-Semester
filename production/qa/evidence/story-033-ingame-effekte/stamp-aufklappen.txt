@@ -1,0 +1,1 @@
+Reviewed-Content-Hash: scripts/Player/Weapons/FolderCover.cs 33b5978f9af978d23d680eaf4c756d22743118ad

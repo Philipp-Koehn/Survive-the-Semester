@@ -81,14 +81,8 @@ public partial class CrashZoneChain : Node2D
     /// <summary>Virus: Sekunden zwischen zwei Ticks. Muss über 0 liegen, wenn es Schaden gibt.</summary>
     public double VirusTickInterval { get; init; }
 
-    /// <summary>Backup (Story 029): zeichnet den Schildring. Das Nachladen macht die Waffe.</summary>
-    public bool ShowsBackup { get; init; }
-
     /// <summary>Virus: Symbol, das in jeder Zone kreist. Null = keins.</summary>
     public Texture2D VirusSymbol { get; init; }
-
-    /// <summary>Backup: Symbol in der Mitte jeder Zone. Null = keins.</summary>
-    public Texture2D BackupSymbol { get; init; }
 
     private const int VirusSymbols = 3;
     private const float VirusSymbolOrbit = 0.55f;
@@ -98,11 +92,9 @@ public partial class CrashZoneChain : Node2D
 
     // Nur Aussehen.
     private const float VirusRingInset = 14.0f;
-    private const float BackupRingInset = 22.0f;
     private const float SkillRingWidth = 4.0f;
     private const int VirusDashes = 16;
     private static readonly Color VirusColor = new(0.85f, 0.2f, 1.0f);
-    private static readonly Color BackupColor = new(0.3f, 0.7f, 1.0f);
 
     // Absorbs the rounding error of summed frame deltas, so the tick at the very end is not lost.
     private const double TimeTolerance = 1e-6;
@@ -193,11 +185,6 @@ public partial class CrashZoneChain : Node2D
                 DrawVirusRing(local);
             }
 
-            if (ShowsBackup)
-            {
-                DrawArc(local, Radius - BackupRingInset, 0.0f, Mathf.Tau, EdgeSegments, BackupColor, SkillRingWidth);
-            }
-
             DrawSkillSymbols(local);
         }
 
@@ -240,13 +227,6 @@ public partial class CrashZoneChain : Node2D
     // Liegt wie die Zone unter Spieler und Gegnern.
     private void DrawSkillSymbols(Vector2 center)
     {
-        if (BackupSymbol != null)
-        {
-            // Über der Mitte, dort steht beim Einschlag meist der getroffene Gegner.
-            WeaponArt.DrawCentered(this, BackupSymbol, center + Vector2.Up * (Radius * VirusSymbolOrbit),
-                ZoneSymbolAlpha, ZoneSymbolScale);
-        }
-
         if (VirusSymbol == null)
         {
             return;
@@ -315,6 +295,11 @@ public partial class CrashZoneChain : Node2D
             if (Covers(enemy.GlobalPosition))
             {
                 enemy.SetSpeedModifier(this, enemy.IsInGroup(BossGroup) ? BossSpeedFactor : SpeedFactor);
+                HackedMark.Apply(enemy, ZeroTexture, OneTexture);
+                if (VirusDamage > 0)
+                {
+                    StateMark.Apply(enemy, StateMarkKind.Virus, StateMark.Linger, VirusSymbol);
+                }
             }
             else
             {

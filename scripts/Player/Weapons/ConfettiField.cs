@@ -46,7 +46,14 @@ public partial class ConfettiField : Node2D
     /// <summary>True für Gegner, die im Kegel stehen.</summary>
     public System.Predicate<Node2D> Covers { get; init; }
 
+    // Konfettiregen (Aussehen): die Schnipsel rieseln kurz von oben auf ihren Platz, danach liegen sie still.
+    private const float FallHeight = 60.0f;
+    private const double FallSeconds = 0.4;
+    private const double MaxFallDelay = 0.6;
+
     private Vector2[] _pieces;
+    private double[] _delays;
+    private double _age;
     private int _ticksLeft;
     private double _nextTickIn;
 
@@ -57,8 +64,10 @@ public partial class ConfettiField : Node2D
         _ticksLeft = Mathf.RoundToInt(Duration / TickInterval);
         _nextTickIn = TickInterval;
         _pieces = new Vector2[Mathf.Max(0, PieceCount)];
+        _delays = new double[_pieces.Length];
         for (int i = 0; i < _pieces.Length; i++)
         {
+            _delays[i] = GD.RandRange(0.0, MaxFallDelay);
             float angle = (float)GD.RandRange(-HalfAngle, HalfAngle);
             _pieces[i] = Direction.Rotated(angle) * (Radius * (float)GD.RandRange(0.2, 1.0));
         }
@@ -67,6 +76,12 @@ public partial class ConfettiField : Node2D
     /// <inheritdoc/>
     public override void _PhysicsProcess(double delta)
     {
+        if (_age < MaxFallDelay + FallSeconds)
+        {
+            _age += delta;
+            QueueRedraw();
+        }
+
         _nextTickIn -= delta;
         if (_nextTickIn > 0)
         {
@@ -101,14 +116,22 @@ public partial class ConfettiField : Node2D
         DrawColoredPolygon(cone, new Color(FillColor, FillAlpha));
         for (int i = 0; i < _pieces.Length; i++)
         {
+            // Vor dem Start unsichtbar, dann von oben herab (schneller werdend), dann am Platz.
+            float fall = Mathf.Clamp((float)((_age - _delays[i]) / FallSeconds), 0.0f, 1.0f);
+            if (_age < _delays[i])
+            {
+                continue;
+            }
+
+            Vector2 spot = _pieces[i] + Vector2.Up * (FallHeight * (1.0f - fall * fall));
             if (PieceTextures != null && PieceTextures.Count > 0)
             {
-                WeaponArt.DrawCentered(this, PieceTextures[i % PieceTextures.Count], _pieces[i]);
+                WeaponArt.DrawCentered(this, PieceTextures[i % PieceTextures.Count], spot);
                 continue;
             }
 
             var size = new Vector2(PieceSize, PieceSize);
-            DrawRect(new Rect2(_pieces[i] - size / 2.0f, size), PieceColors[i % PieceColors.Length]);
+            DrawRect(new Rect2(spot - size / 2.0f, size), PieceColors[i % PieceColors.Length]);
         }
     }
 }

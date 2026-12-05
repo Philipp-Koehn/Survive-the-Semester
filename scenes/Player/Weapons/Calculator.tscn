@@ -15,5 +15,6 @@ WeaponName = "Taschenrechner"
 Icon = ExtResource("9_icon")
 Damage = 5
 Cooldown = 1.2
-Range = 120.0
+Range = 100.0
+RangePerLevel = 15.0
 SymbolTextures = Array[Texture2D]([ExtResource("20_zeichen1"), ExtResource("21_zeichen2"), ExtResource("22_zeichen3"), ExtResource("23_zeichen4"), ExtResource("24_zeichen5"), ExtResource("25_zeichen6")])

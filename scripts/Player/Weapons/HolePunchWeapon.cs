@@ -13,10 +13,14 @@ using Godot;
 /// </summary>
 public partial class HolePunchWeapon : Weapon
 {
-    /// <summary>Öffnungswinkel des Kegels in Grad.</summary>
+    /// <summary>Öffnungswinkel des Kegels in Grad auf Level 1.</summary>
     // Höchstens 359: bei 360 Grad lässt sich der gezeichnete Kegel nicht mehr als Fläche füllen.
     [Export(PropertyHint.Range, "1,359,1")]
-    public float ConeAngleDegrees { get; set; } = 60.0f;
+    public float ConeAngleDegrees { get; set; } = 50.0f;
+
+    /// <summary>Story 028: so viele Grad öffnet sich der Kegel je weiterem Level (Level 4 darf 359 Grad nicht überschreiten).</summary>
+    [Export]
+    public float ConeAnglePerLevel { get; set; } = 10.0f;
 
     /// <summary>Bis zu dieser Entfernung (Pixel bis zum Gegnerrand) gilt der volle Schaden. Berührung ist 28.</summary>
     [Export]
@@ -59,6 +63,10 @@ public partial class HolePunchWeapon : Weapon
     [Export]
     public Godot.Collections.Array<Texture2D> FlameTextures { get; set; } = new();
 
+    /// <summary>Aktenordner (Skill 3B): Bild des Ordners, der beim Schild-Nachladen aufklappt.</summary>
+    [Export]
+    public Texture2D FolderTexture { get; set; }
+
     /// <summary>Tacker: Tempo-Faktor getroffener Gegner.</summary>
     [ExportGroup("Skilltree")]
     [Export(PropertyHint.Range, "0,1,0.05")]
@@ -93,17 +101,26 @@ public partial class HolePunchWeapon : Weapon
     public int FolderShield { get; set; } = 3;
 
     // Nur Aussehen.
-    private const double FolderFlashSeconds = 0.35;
-    private const float FolderFlashRadius = 46.0f;
-    private const float FolderFlashWidth = 6.0f;
-    private const int FolderFlashSegments = 32;
-    private static readonly Color StaplerColor = new(0.75f, 0.78f, 0.85f);
-    private static readonly Color FolderColor = new(0.3f, 0.85f, 1.0f);
+    // Großauftrag: Anzeige "jede 3. Salve", eine Punktreihe rechts neben der Figur (wie beim Stift).
+    private const float DotsX = 26.0f;
+    private const float DotSize = 5.0f;
+    private const float DotGap = 3.0f;
+    private const float DotEmptyAlpha = 0.3f;
+    private const float DotEdgeAlpha = 0.8f;
+    private const double DotsGlowSeconds = 0.45;
+    private static readonly Color DotFillColor = new(1.0f, 0.55f, 0.08f);
+    private static readonly Color DotGlowColor = new(1.0f, 0.9f, 0.3f);
+    private static readonly Color DotEdgeColor = new(0.4f, 0.2f, 0.02f);
+    private const float HitPieceScale = 1.2f;
+    private const double HitPieceSeconds = 0.35;
+    private const float HitPieceSpread = 0.7f;
+    private const float HitPieceDrift = 20.0f;
 
     private double _secondSalvoLeft;
     private Vector2 _salvoDirection;
     private int _salvoCount;
-    private double _folderFlashLeft;
+    private double _glowLeft;
+    private bool _dotsShown;
 
     /// <inheritdoc/>
     public override void _PhysicsProcess(double delta)
@@ -120,9 +137,19 @@ public partial class HolePunchWeapon : Weapon
 
         base._PhysicsProcess(delta);
 
-        if (_folderFlashLeft > 0)
+        if (_glowLeft > 0)
         {
-            _folderFlashLeft -= delta;
+            _glowLeft -= delta;
+            if (_glowLeft <= 0)
+            {
+                QueueRedraw();
+            }
+        }
+
+        bool show = IsActive && HasSkill(3, SkillSide.A);
+        if (show != _dotsShown)
+        {
+            _dotsShown = show;
             QueueRedraw();
         }
     }
@@ -130,14 +157,22 @@ public partial class HolePunchWeapon : Weapon
     /// <inheritdoc/>
     public override void _Draw()
     {
-        if (_folderFlashLeft <= 0)
+        if (!_dotsShown)
         {
             return;
         }
 
-        float fade = (float)(_folderFlashLeft / FolderFlashSeconds);
-        DrawArc(Vector2.Zero, FolderFlashRadius, 0.0f, Mathf.Tau, FolderFlashSegments,
-            new Color(FolderColor, fade), FolderFlashWidth);
+        // Die Punkte füllen sich je Salve, bei der verstärkten Salve leuchten alle kurz golden.
+        int count = BulkOrderEvery;
+        int filled = _salvoCount % count;
+        float top = -(count * (DotSize + DotGap) - DotGap) / 2.0f;
+        for (int i = 0; i < count; i++)
+        {
+            var dot = new Rect2(DotsX, top + i * (DotSize + DotGap), DotSize, DotSize);
+            Color color = _glowLeft > 0 ? DotGlowColor : DotFillColor;
+            DrawRect(dot.Grow(1.0f), new Color(DotEdgeColor, DotEdgeAlpha));
+            DrawRect(dot, _glowLeft > 0 || i < filled ? color : new Color(color, DotEmptyAlpha));
+        }
     }
 
     /// <inheritdoc/>
@@ -164,7 +199,7 @@ public partial class HolePunchWeapon : Weapon
     {
         Vector2 origin = GlobalPosition;
         Vector2 direction = _salvoDirection;
-        float halfAngle = Mathf.DegToRad(ConeAngleDegrees) / 2.0f;
+        float halfAngle = Mathf.DegToRad(ConeAngleDegrees + ConeAnglePerLevel * (Level - 1)) / 2.0f;
 
         _salvoCount++;
         bool isBulkOrder = HasSkill(3, SkillSide.A) && _salvoCount % BulkOrderEvery == 0;
@@ -191,11 +226,21 @@ public partial class HolePunchWeapon : Weapon
             }
 
             hasHit = true;
+            // Ort vor dem Treffer merken: der Gegner kann daran sterben.
+            Vector2 enemyPosition = enemy.GlobalPosition;
             enemy.Call("TakeDamage", Mathf.RoundToInt(fullDamage * DamageFactorAt(DistanceToEdge(origin, enemy))));
+            // Zwei Papierschnipsel fliegen schräg in Schussrichtung vom Gegner weg.
+            for (int piece = 0; piece < 2 && ConfettiTextures.Count > 0; piece++)
+            {
+                float side = piece == 0 ? -HitPieceSpread : HitPieceSpread;
+                SpriteBurst.Spawn(this, enemyPosition, new[] { ConfettiTextures[(_salvoCount + piece) % ConfettiTextures.Count] },
+                    HitPieceScale, HitPieceSeconds, direction.Rotated(side) * HitPieceDrift);
+            }
+
             if (HasSkill(2, SkillSide.A) && enemy is Enemy stapled)
             {
-                TimedSlow.Apply(stapled, "tacker", StaplerSpeedFactor, StaplerDuration, StaplerColor);
-                ShowSkillOnEnemy(stapled, 2);
+                TimedSlow.Apply(stapled, "tacker", StaplerSpeedFactor, StaplerDuration);
+                StateMark.Apply(stapled, StateMarkKind.Staple, StaplerDuration);
             }
 
             if (HasUltimate && !enemy.IsQueuedForDeletion())
@@ -207,14 +252,15 @@ public partial class HolePunchWeapon : Weapon
         if (hasHit && HasSkill(3, SkillSide.B))
         {
             Stats?.RestoreShield(FolderShield);
-            _folderFlashLeft = FolderFlashSeconds;
-            ShowSkillAbovePlayer(3);
+            FolderCover.Spawn(this, FolderTexture);
         }
 
         if (isBulkOrder)
         {
-            ShowSkillAbovePlayer(3);
+            _glowLeft = DotsGlowSeconds;
         }
+
+        QueueRedraw();
 
         if (HasSkill(2, SkillSide.B))
         {

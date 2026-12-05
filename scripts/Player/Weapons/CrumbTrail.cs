@@ -13,9 +13,12 @@ public partial class CrumbTrail : Node2D
     private const double TimeTolerance = 1e-4;
 
     // Nur Aussehen: Krümel an jeder so vielten Stelle.
-    private const int CrumbEvery = 4;
-    private const float CrumbScale = 1.4f;
-    private static readonly Color TrailColor = new(0.96f, 0.55f, 0.68f, 0.45f);
+    private const int CrumbEvery = 2;
+    private const float CrumbScale = 2.0f;
+    private const float EdgeWidth = 2.0f;
+    private const float EdgeAlphaFactor = 1.3f;
+    private const int EdgeSegments = 24;
+    private static readonly Color TrailColor = new(0.96f, 0.55f, 0.68f, 0.6f);
 
     /// <summary>Schaden je Tick.</summary>
     public int Damage { get; init; }
@@ -84,7 +87,12 @@ public partial class CrumbTrail : Node2D
         foreach ((Vector2 position, double born) in _points)
         {
             float age = (float)((_time - born) / Duration);
-            DrawCircle(position, Radius * (1.0f - age * 0.5f), new Color(TrailColor, TrailColor.A * (1.0f - age)));
+            float radius = Radius * (1.0f - age * 0.5f);
+            float alpha = TrailColor.A * (1.0f - age);
+            DrawCircle(position, radius, new Color(TrailColor, alpha));
+            // Dünner Rand, damit die Spur sich vom Boden abhebt.
+            DrawArc(position, radius, 0.0f, Mathf.Tau, EdgeSegments, new Color(TrailColor, alpha * EdgeAlphaFactor),
+                EdgeWidth);
             if (index++ % CrumbEvery == 0 && Textures != null && Textures.Count > 0)
             {
                 WeaponArt.DrawCentered(this, Textures[Textures.Count - 1], position, scale: CrumbScale);

@@ -4,6 +4,7 @@ using Godot;
 /// <summary>
 /// Radiergummi (Story 018, design/waffen-konzept.md, 3.5): wirft ein <see cref="EraserProjectile"/> auf den
 /// am weitesten entfernten Gegner in Reichweite, das dann von Gegner zu Gegner springt.
+/// Waffen-Level (Story 028): 2 / 3 / 4 / 5 Treffer pro Wurf (<see cref="MaxHits"/>, <see cref="MaxHitsPerLevel"/>).
 /// Ultimate "Krümel-Teilung": beim ersten Treffer teilt es sich. Der Schadensfaktor der Ultimate steht in der
 /// Szene (<see cref="Weapon.UltimateDamageMultiplier"/>).
 /// Skilltree (Story 029, design/upgrade-konzept.md, 2.4): Knoten 2 Bumerang (A) oder Krümelspur (B),
@@ -27,9 +28,13 @@ public partial class EraserWeapon : Weapon
     [Export]
     public float HitRadius { get; set; } = 16.0f;
 
-    /// <summary>Höchstens so viele Treffer pro Wurf ohne Ultimate.</summary>
+    /// <summary>Höchstens so viele Treffer pro Wurf ohne Ultimate auf Level 1.</summary>
     [Export]
-    public int MaxHits { get; set; } = 4;
+    public int MaxHits { get; set; } = 2;
+
+    /// <summary>Story 028: so viele Treffer pro Wurf mehr je weiterem Level.</summary>
+    [Export]
+    public int MaxHitsPerLevel { get; set; } = 1;
 
     /// <summary>Krümel-Teilung: in so viele Gummis teilt es sich beim ersten Treffer.</summary>
     [Export]
@@ -91,11 +96,13 @@ public partial class EraserWeapon : Weapon
     public double EagerCooldownReduction { get; set; } = 0.1;
 
     // Nur Aussehen.
-    private const double EagerFlashSeconds = 0.15;
-    private const float EagerFlashRadius = 38.0f;
-    private const float EagerFlashWidth = 4.0f;
-    private const int EagerFlashArcs = 3;
+    // Übereifer: ein kleiner Blitz rechts neben der Figur, kein Ring.
+    private const double EagerFlashSeconds = 0.25;
+    private const float EagerBoltWidth = 3.0f;
+    private const float EagerBoltOutline = 2.0f;
+    private static readonly Vector2[] EagerBolt = { new(34, -40), new(27, -27), new(36, -25), new(26, -8) };
     private static readonly Color EagerColor = new(1.0f, 0.9f, 0.15f);
+    private static readonly Color EagerEdgeColor = new(0.55f, 0.4f, 0.0f);
 
     private double _eagerFlashLeft;
 
@@ -119,18 +126,15 @@ public partial class EraserWeapon : Weapon
             return;
         }
 
-        float part = Mathf.Tau / EagerFlashArcs;
-        for (int i = 0; i < EagerFlashArcs; i++)
-        {
-            DrawArc(Vector2.Zero, EagerFlashRadius, part * i, part * (i + 0.5f), 8, EagerColor, EagerFlashWidth);
-        }
+        float fade = (float)(_eagerFlashLeft / EagerFlashSeconds);
+        DrawPolyline(EagerBolt, new Color(EagerEdgeColor, fade), EagerBoltWidth + EagerBoltOutline);
+        DrawPolyline(EagerBolt, new Color(EagerColor, fade), EagerBoltWidth);
     }
 
     private void OnEagerHit()
     {
         ReduceCooldown(EagerCooldownReduction);
         _eagerFlashLeft = EagerFlashSeconds;
-        ShowSkillAbovePlayer(3);
     }
 
     /// <inheritdoc/>
@@ -151,8 +155,6 @@ public partial class EraserWeapon : Weapon
             SwingBonus = HasSkill(3, SkillSide.A) ? SwingDamageBonus : 0.0f,
             OnHit = HasSkill(3, SkillSide.B) ? OnEagerHit : null,
             Trail = HasSkill(2, SkillSide.B) ? LayTrail(damage) : null,
-            ReturnSymbol = HasSkill(2, SkillSide.A) ? GetSkillSymbol(2) : null,
-            SwingSymbol = HasSkill(3, SkillSide.A) ? GetSkillSymbol(3) : null,
         };
 
         var projectile = new EraserProjectile
@@ -165,7 +167,7 @@ public partial class EraserWeapon : Weapon
             SearchRadius = SearchRadius,
             Lifetime = Lifetime,
             HitRadius = HitRadius,
-            HitsLeft = HasUltimate ? 1 : MaxHits,
+            HitsLeft = HasUltimate ? 1 : MaxHits + MaxHitsPerLevel * (Level - 1),
             SplitCount = HasUltimate ? SplitCount : 0,
             SplitHits = SplitHits,
             SplitSpreadDegrees = SplitSpreadDegrees,

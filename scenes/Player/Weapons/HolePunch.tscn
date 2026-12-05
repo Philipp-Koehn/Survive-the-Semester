@@ -11,6 +11,7 @@
 [ext_resource type="Texture2D" path="res://assets/weapons/fx_flamme_2.png" id="21_flamme2"]
 [ext_resource type="Texture2D" path="res://assets/weapons/fx_flamme_3.png" id="22_flamme3"]
 [ext_resource type="Texture2D" path="res://assets/weapons/fx_flamme_4.png" id="23_flamme4"]
+[ext_resource type="Texture2D" path="res://assets/weapons/fx_ordner_1.png" id="24_ordner"]
 
 [node name="HolePunch" type="Node2D"]
 script = ExtResource("1_weapon")
@@ -19,9 +20,10 @@ Icon = ExtResource("9_icon")
 Damage = 26
 DamagePerLevel = 10
 Cooldown = 2.4
-Range = 110.0
+Range = 140.0
 UltimateDamageMultiplier = 1.0
-ConeAngleDegrees = 60.0
+ConeAngleDegrees = 50.0
+ConeAnglePerLevel = 10.0
 FullDamageDistance = 45.0
 MinDamageFactor = 0.3
 BurnDamage = 5
@@ -32,3 +34,4 @@ ConfettiDuration = 0.3
 ConfettiCount = 28
 ConfettiTextures = Array[Texture2D]([ExtResource("11_konfetti"), ExtResource("12_konfetti"), ExtResource("13_konfetti"), ExtResource("14_konfetti"), ExtResource("15_konfetti")])
 FlameTextures = Array[Texture2D]([ExtResource("20_flamme1"), ExtResource("21_flamme2"), ExtResource("22_flamme3"), ExtResource("23_flamme4")])
+FolderTexture = ExtResource("24_ordner")

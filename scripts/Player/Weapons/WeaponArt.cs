@@ -15,13 +15,14 @@ public static class WeaponArt
 
     /// <summary>
     /// Zeichnet <paramref name="texture"/> mittig auf <paramref name="center"/>, bei <paramref name="scale"/> 1
-    /// in Spielgröße.
+    /// in Spielgröße. <paramref name="tint"/> färbt das Bild ein (Werte über 1 hellen auf, unter 1 dunkeln ab).
     /// </summary>
     public static void DrawCentered(CanvasItem canvas, Texture2D texture, Vector2 center, float alpha = 1.0f,
-        float scale = 1.0f)
+        float scale = 1.0f, Color? tint = null)
     {
         Vector2 size = texture.GetSize() / PixelsPerUnit * scale;
-        canvas.DrawTextureRect(texture, new Rect2(center - size / 2.0f, size), false, new Color(1.0f, 1.0f, 1.0f, alpha));
+        Color color = tint ?? Colors.White;
+        canvas.DrawTextureRect(texture, new Rect2(center - size / 2.0f, size), false, new Color(color, color.A * alpha));
     }
 
     /// <summary>

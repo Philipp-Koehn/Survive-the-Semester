@@ -6,6 +6,7 @@ using Godot;
 /// legt beim Einschlag seiner Hacker-Zahlen (Story 024) an der Trefferstelle eine Slow-Zone (<see cref="CrashZoneChain"/>), deren Radius mit jedem Level
 /// wächst. Gegner, die in keiner dieser Zonen stehen, kommen zuerst, der nächste zuerst.
 /// Schaden nimmt nur das Ziel.
+/// Waffen-Level (Story 028): Zonenradius 80 / 100 / 120 / 140 px, auf der höchsten Level ein Sprung (<see cref="MaxLevelJumps"/>).
 /// Ultimate "Netzwerk-Absturz": die Zone springt auf Gegner knapp außerhalb weiter und bildet eine Kette.
 /// Skilltree (Story 029, design/upgrade-konzept.md, 2.4): Knoten 2 Virus (A) oder Zweiter Tab (B),
 /// Knoten 3 Bluescreen (A) oder Backup (B).
@@ -39,6 +40,10 @@ public partial class LaptopWeapon : Weapon
     /// <summary>Netzwerk-Absturz: höchstens so viele Sprünge pro Schuss, also eine Zone mehr.</summary>
     [Export]
     public int MaxJumps { get; set; } = 3;
+
+    /// <summary>Story 028: auf der höchsten Level (ohne Ultimate) so viele Sprünge, also Zonen mehr pro Schuss.</summary>
+    [Export]
+    public int MaxLevelJumps { get; set; } = 1;
 
     /// <summary>Flugtempo der Zahlen in Pixeln pro Sekunde.</summary>
     [Export]
@@ -81,13 +86,24 @@ public partial class LaptopWeapon : Weapon
     [Export]
     public float BackupShieldPerSecond { get; set; } = 2.0f;
 
-    // Nur Aussehen.
-    private static readonly Color BluescreenColor = new(0.15f, 0.35f, 1.0f);
-
     // Absorbs the rounding error of summed frame deltas.
     private const double ChargeTolerance = 1e-4;
 
+    // Nur Aussehen der Backup-Anzeige: Diskette und Ladebalken links neben der Figur, solange sie in der eigenen Zone steht.
+    private const float BackupX = -30.0f;
+    private const float DiskSize = 14.0f;
+    private const float DiskShutterWidth = 8.0f;
+    private const float DiskShutterHeight = 4.0f;
+    private const float DiskLabelInset = 2.0f;
+    private const float DiskLabelHeight = 6.0f;
+    private const float BarHeight = 4.0f;
+    private const float BarGap = 3.0f;
+    private const float BackupAlpha = 0.85f;
+    private static readonly Color BackupEdgeColor = new(0.02f, 0.2f, 0.08f);
+    private static readonly Color BackupLightColor = new(0.75f, 1.0f, 0.7f);
+
     private double _backupCharge;
+    private bool _backupShown;
 
     // Die Zonen früherer Schüsse, solange sie liegen.
     private readonly List<CrashZoneChain> _zones = new();
@@ -114,8 +130,7 @@ public partial class LaptopWeapon : Weapon
         Shoot(target);
         if (HasSkill(2, SkillSide.B) && FindTarget(target) is Node2D other)
         {
-            Shoot(other);
-            ShowSkillAbovePlayer(2);
+            Shoot(other, true);
         }
 
         SoundManager.PlayWennDa("laptop");
@@ -129,13 +144,14 @@ public partial class LaptopWeapon : Weapon
             ?? FindNearestEnemy(enemy => enemy != taken);
     }
 
-    private void Shoot(Node2D target)
+    private void Shoot(Node2D target, bool asWindow = false)
     {
         // Ein Schadenswurf pro Schuss, beim Abschuss.
         int damage = RollHitDamage();
         AddChild(new DigitProjectile
         {
             TopLevel = true,
+            AsWindow = asWindow,
             Position = GlobalPosition,
             Speed = ProjectileSpeed,
             HitRadius = ProjectileHitRadius,
@@ -149,9 +165,8 @@ public partial class LaptopWeapon : Weapon
                     hit.Call("TakeDamage", damage);
                     if (HasSkill(3, SkillSide.A) && hit is Enemy enemy && !enemy.IsInGroup("bosses"))
                     {
-                        TimedSlow.Apply(enemy, "bluescreen", BluescreenSpeedFactor, BluescreenDuration,
-                            BluescreenColor);
-                        ShowSkillOnEnemy(enemy, 3);
+                        TimedSlow.Apply(enemy, "bluescreen", BluescreenSpeedFactor, BluescreenDuration);
+                        StateMark.Apply(enemy, StateMarkKind.Bluescreen, BluescreenDuration);
                     }
                 }
 
@@ -177,7 +192,14 @@ public partial class LaptopWeapon : Weapon
     // Mehrere eigene Zonen übereinander laden nicht schneller.
     private void ChargeBackup(double delta)
     {
-        if (!IsInZone(GlobalPosition))
+        bool inZone = IsInZone(GlobalPosition);
+        if (inZone || _backupShown)
+        {
+            _backupShown = inZone;
+            QueueRedraw();
+        }
+
+        if (!inZone)
         {
             _backupCharge = 0.0;
             return;
@@ -192,12 +214,35 @@ public partial class LaptopWeapon : Weapon
         }
     }
 
+    /// <inheritdoc/>
+    public override void _Draw()
+    {
+        if (!_backupShown)
+        {
+            return;
+        }
+
+        // Diskette, darunter der Ladebalken; er füllt sich mit dem Schild-Nachladen.
+        var disk = new Rect2(BackupX - DiskSize / 2.0f, -DiskSize, DiskSize, DiskSize);
+        DrawRect(disk.Grow(1.0f), new Color(BackupEdgeColor, BackupAlpha));
+        DrawRect(disk, new Color(CrashZoneChain.CrashColor, BackupAlpha));
+        DrawRect(new Rect2(disk.GetCenter().X - DiskShutterWidth / 2.0f, disk.Position.Y, DiskShutterWidth,
+            DiskShutterHeight), new Color(BackupLightColor, BackupAlpha));
+        DrawRect(new Rect2(disk.Position.X + DiskLabelInset, disk.End.Y - DiskLabelHeight,
+            DiskSize - DiskLabelInset * 2.0f, DiskLabelHeight), new Color(BackupLightColor, BackupAlpha));
+
+        var bar = new Rect2(disk.Position.X, disk.End.Y + BarGap, DiskSize, BarHeight);
+        DrawRect(bar.Grow(1.0f), new Color(BackupEdgeColor, BackupAlpha));
+        DrawRect(new Rect2(bar.Position, new Vector2(bar.Size.X * Mathf.Clamp((float)_backupCharge, 0.0f, 1.0f),
+            bar.Size.Y)), new Color(CrashZoneChain.CrashColor, BackupAlpha));
+    }
+
     // Auch wenn das Ziel am Treffer gestorben ist, liegt die Zone an der Trefferstelle.
     private void PlaceZones(Vector2 hitPosition)
     {
         float radius = ZoneRadius + ZoneRadiusPerLevel * (Level - 1);
         var centers = new List<Vector2> { hitPosition };
-        int jumps = HasUltimate ? MaxJumps : 0;
+        int jumps = HasUltimate ? MaxJumps : IsMaxLevel ? MaxLevelJumps : 0;
         while (centers.Count <= jumps && FindJumpTarget(centers, radius) is Vector2 next)
         {
             centers.Add(next);
@@ -219,9 +264,7 @@ public partial class LaptopWeapon : Weapon
                 ? Mathf.Max(1, Mathf.RoundToInt(HitDamageWithoutCrit() * VirusDamageFraction))
                 : 0,
             VirusTickInterval = VirusTickInterval,
-            ShowsBackup = HasSkill(3, SkillSide.B),
             VirusSymbol = HasSkill(2, SkillSide.A) ? GetSkillSymbol(2) : null,
-            BackupSymbol = HasSkill(3, SkillSide.B) ? GetSkillSymbol(3) : null,
         };
         AddChild(zone);
         _zones.Add(zone);

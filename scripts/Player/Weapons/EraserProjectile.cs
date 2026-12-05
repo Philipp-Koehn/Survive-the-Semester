@@ -25,15 +25,16 @@ public partial class EraserProjectile : Node2D
     private const double TrailPointSeconds = 0.035;
     private const float TrailScale = 1.7f;
     private const float TrailMinAlpha = 0.35f;
-    private const float SplitBurstScale = 2.5f;
-    private const float ReturnRingRadius = 17.0f;
+    private const float HitBurstScale = 2.0f;
+    // Bumerang: dünne, blasse Bogenlinie zum Spieler. Radierschwung: größer und heller je Treffer.
+    private const int ReturnArcSteps = 14;
+    private const float ReturnArcBow = 0.2f;
+    private const float ReturnArcWidth = 2.0f;
     private const float SwingScalePerHit = 0.12f;
     private const float SwingMaxScale = 2.2f;
-    private const float SwingHaloRadius = 13.0f;
-    private const float SymbolLift = 30.0f;
-    private const double SymbolSeconds = 0.4;
-    private static readonly Color ReturnColor = new(0.35f, 0.9f, 1.0f);
-    private static readonly Color SwingColor = new(1.0f, 0.35f, 0.1f, 0.5f);
+    private const float SwingBrightnessPerHit = 0.12f;
+    private const float SwingMaxBrightness = 1.6f;
+    private static readonly Color ReturnColor = new(0.8f, 0.95f, 1.0f, 0.4f);
     private static readonly Vector2 BodySize = new(22.0f, 13.0f);
     private static readonly Color PinkColor = new(1.0f, 0.5f, 0.65f);
     private static readonly Color BlueColor = new(0.25f, 0.4f, 0.85f);
@@ -185,30 +186,47 @@ public partial class EraserProjectile : Node2D
     {
         DrawCrumbTrail();
 
-        // Radierschwung: mit jedem Treffer des Wurfs wird das Gummi größer und glüht.
+        // Radierschwung: mit jedem Treffer des Wurfs wird das Gummi etwas größer und heller (nur Zeichnung).
         float scale = 1.0f;
+        float brightness = 1.0f;
         if (Throw.SwingBonus > 0 && Throw.HitCount > 0)
         {
             scale = Mathf.Min(SwingMaxScale, 1.0f + SwingScalePerHit * Throw.HitCount);
-            DrawCircle(Vector2.Zero, SwingHaloRadius * scale, SwingColor);
+            brightness = Mathf.Min(SwingMaxBrightness, 1.0f + SwingBrightnessPerHit * Throw.HitCount);
         }
 
         if (_isReturning)
         {
-            DrawArc(Vector2.Zero, ReturnRingRadius * scale, 0.0f, Mathf.Tau, 24, ReturnColor, 3.0f);
+            DrawReturnArc();
         }
 
+        var tint = new Color(brightness, brightness, brightness);
         DrawSetTransform(Vector2.Zero, (float)_age * SpinSpeed, new Vector2(scale, scale));
         if (Texture != null)
         {
-            WeaponArt.DrawCentered(this, Texture, Vector2.Zero);
+            WeaponArt.DrawCentered(this, Texture, Vector2.Zero, tint: tint);
             return;
         }
 
         var body = new Rect2(-BodySize / 2.0f, BodySize);
-        DrawRect(body, PinkColor);
-        DrawRect(new Rect2(body.Position, new Vector2(BodySize.X * 0.4f, BodySize.Y)), BlueColor);
+        DrawRect(body, PinkColor * tint);
+        DrawRect(new Rect2(body.Position, new Vector2(BodySize.X * 0.4f, BodySize.Y)), BlueColor * tint);
         DrawRect(body, Colors.White, false, 2.0f);
+    }
+
+    // Bumerang: leicht gebogene Linie vom Gummi zum Spieler (die Linie liegt in Gummi-Koordinaten).
+    private void DrawReturnArc()
+    {
+        Vector2 end = GetParent<Node2D>().GlobalPosition - GlobalPosition;
+        Vector2 control = end / 2.0f + end.Orthogonal() * ReturnArcBow;
+        var points = new Vector2[ReturnArcSteps + 1];
+        for (int i = 0; i <= ReturnArcSteps; i++)
+        {
+            float t = (float)i / ReturnArcSteps;
+            points[i] = control.Lerp(Vector2.Zero, 1.0f - t).Lerp(control.Lerp(end, t), t);
+        }
+
+        DrawPolyline(points, ReturnColor, ReturnArcWidth);
     }
 
     private void RecordTrail(double delta)
@@ -325,18 +343,14 @@ public partial class EraserProjectile : Node2D
     private void DealHit(Node2D enemy)
     {
         int damage = Throw.CountHit(Damage);
+        // Ort vor dem Treffer merken: der Gegner kann daran sterben. Auch das Teilen am ersten Treffer zeigt diesen Ausbruch.
+        SpriteBurst.Spawn(GetParent(), enemy.GlobalPosition, CrumbTextures, HitBurstScale, scuff: PinkColor);
         if (enemy.HasMethod("TakeDamage"))
         {
             enemy.Call("TakeDamage", damage);
         }
 
         Throw.OnHit?.Invoke();
-
-        // Erst ab dem zweiten Treffer macht der Radierschwung mehr Schaden.
-        if (Throw.HitCount > 1)
-        {
-            ShowSymbol("radierschwung", Throw.SwingSymbol);
-        }
     }
 
     private void StartReturn()
@@ -344,14 +358,6 @@ public partial class EraserProjectile : Node2D
         _isReturning = true;
         _target = null;
         _returnLeft = Throw.MaxReturnSeconds;
-        ShowSymbol("bumerang", Throw.ReturnSymbol);
-    }
-
-    // An der Waffe, also höchstens eines je Art; es bleibt an der Stelle des Gummis stehen.
-    private void ShowSymbol(StringName key, Texture2D symbol)
-    {
-        SkillSymbol.Show(GetParent<Node2D>(), key, symbol, GlobalPosition + Vector2.Up * SymbolLift, SymbolSeconds,
-            isTopLevel: true);
     }
 
     // Das Ziel ist die Waffe, also der Spieler. Die Zeitgrenze beendet den Flug auch, wenn er nie ankommt.
@@ -391,8 +397,6 @@ public partial class EraserProjectile : Node2D
     // Die Teilstücke bekommen eine neue Lebensdauer und suchen ab dem nächsten Frame selbst.
     private void Split()
     {
-        SpriteBurst.Spawn(GetParent(), GlobalPosition, CrumbTextures, SplitBurstScale);
-
         for (int i = 0; i < SplitCount; i++)
         {
             float angle = Mathf.DegToRad(SplitSpreadDegrees) * (i - (SplitCount - 1) / 2.0f);

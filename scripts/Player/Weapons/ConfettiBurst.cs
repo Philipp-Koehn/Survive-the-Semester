@@ -19,7 +19,8 @@ public partial class ConfettiBurst : Node2D
     private static readonly Color ConeColor = new(1.0f, 0.55f, 0.08f);
     private static readonly Color BrightConeColor = new(1.0f, 0.78f, 0.22f);
     private static readonly Color BrightEdgeColor = new(1.0f, 0.95f, 0.7f);
-    private static readonly Color BulkOrderColor = new(1.0f, 0.12f, 0.1f);
+    // Großauftrag: deutlich größere Schnipsel, sonst wie eine normale Salve (Rot bleibt Gefahren vorbehalten).
+    private const float BulkPieceScale = 2.4f;
 
     private static readonly Color[] PieceColors =
     {
@@ -47,7 +48,7 @@ public partial class ConfettiBurst : Node2D
     /// <summary>Hellere Salve mit Rand und größeren Schnipseln (zweite Salve der Doppellochung).</summary>
     public bool IsBright { get; init; }
 
-    /// <summary>Roter Kegel mit Rand: verstärkte Salve des Großauftrags (Story 029).</summary>
+    /// <summary>Deutlich größere Schnipsel: verstärkte Salve des Großauftrags (Story 029).</summary>
     public bool IsBulkOrder { get; init; }
 
     // Ziel jedes Schnipsels, relativ zur Salve.
@@ -93,12 +94,11 @@ public partial class ConfettiBurst : Node2D
         }
 
         float fade = 1.0f - progress;
-        Color fill = IsBulkOrder ? BulkOrderColor : IsBright ? BrightConeColor : ConeColor;
-        bool strong = IsBright || IsBulkOrder;
-        DrawColoredPolygon(cone, new Color(fill, (strong ? BrightConeAlpha : ConeAlpha) * fade));
-        if (strong)
+        Color fill = IsBright ? BrightConeColor : ConeColor;
+        DrawColoredPolygon(cone, new Color(fill, (IsBright ? BrightConeAlpha : ConeAlpha) * fade));
+        if (IsBright)
         {
-            var edge = new Color(IsBulkOrder ? BulkOrderColor : BrightEdgeColor, fade);
+            var edge = new Color(BrightEdgeColor, fade);
             float angle = Direction.Angle();
             DrawArc(Vector2.Zero, Radius - BrightEdgeWidth / 2.0f, angle - HalfAngle, angle + HalfAngle, ArcSteps * 2,
                 edge, BrightEdgeWidth);
@@ -108,16 +108,17 @@ public partial class ConfettiBurst : Node2D
 
         // Schnell raus, dann langsamer.
         float travel = 1.0f - (1.0f - progress) * (1.0f - progress);
+        float pieceScale = IsBulkOrder ? BulkPieceScale : IsBright ? BrightPieceScale : 1.0f;
         for (int i = 0; i < _targets.Length; i++)
         {
             if (PieceTextures != null && PieceTextures.Count > 0)
             {
                 WeaponArt.DrawCentered(this, PieceTextures[i % PieceTextures.Count], _targets[i] * travel,
-                    scale: IsBright || IsBulkOrder ? BrightPieceScale : 1.0f);
+                    scale: pieceScale);
                 continue;
             }
 
-            var size = new Vector2(PieceSize, PieceSize);
+            var size = new Vector2(PieceSize, PieceSize) * pieceScale;
             DrawRect(new Rect2(_targets[i] * travel - size / 2.0f, size), PieceColors[i % PieceColors.Length]);
         }
     }

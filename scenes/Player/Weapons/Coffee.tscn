@@ -6,6 +6,7 @@
 [ext_resource type="Texture2D" path="res://assets/weapons/fx_dampf_2.png" id="21_dampf2"]
 [ext_resource type="Texture2D" path="res://assets/weapons/fx_blitz_1.png" id="22_blitz1"]
 [ext_resource type="Texture2D" path="res://assets/weapons/fx_blitz_2.png" id="23_blitz2"]
+[ext_resource type="Texture2D" path="res://assets/weapons/icon_kaffee_buff.png" id="24_cup"]
 
 [node name="Coffee" type="Node2D"]
 script = ExtResource("1_weapon")
@@ -24,5 +25,9 @@ BuffCooldownMultiplier = 0.8
 ShieldRestore = 8
 ShieldRestorePerLevel = 2
 UltimateMoveSpeedMultiplier = 1.3
+SteamCount = 1
+SteamCountPerLevel = 1
+MaxSteamCount = 3
+SecondRingFromLevel = 4
+CupTexture = ExtResource("24_cup")
 SteamTextures = Array[Texture2D]([ExtResource("20_dampf1"), ExtResource("21_dampf2")])
-BoltTextures = Array[Texture2D]([ExtResource("22_blitz1"), ExtResource("23_blitz2")])

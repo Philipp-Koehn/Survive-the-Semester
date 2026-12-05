@@ -1,0 +1,14 @@
+Reviewed-Content-Hash: Survive-the-Semester/scripts/Player/Weapons/Weapon.cs d2a8771eedb073547c3c3f03beb6f47b903e6e7d
+Reviewed-Content-Hash: Survive-the-Semester/scripts/Player/Weapons/PenWeapon.cs 31a13b66a15a49c57dc7a47418b3507c8135a5ea
+Reviewed-Content-Hash: Survive-the-Semester/scripts/Player/Weapons/LaptopWeapon.cs 83ae816507d1c6acbfb4e9cc254b8acbd3951575
+Reviewed-Content-Hash: Survive-the-Semester/scripts/Player/Weapons/HolePunchWeapon.cs 544d3fe35200e15721bd1a43c73eb5b813fa14a6
+Reviewed-Content-Hash: Survive-the-Semester/scripts/Player/Weapons/EraserWeapon.cs 456b0f0cc47f90a77615192fc774e352dd0644e3
+Reviewed-Content-Hash: Survive-the-Semester/scripts/Player/Weapons/CoffeeWeapon.cs 6cce150b0122999037d0212e33fbed4289b01582
+Reviewed-Content-Hash: Survive-the-Semester/scenes/Player/Weapons/Pen.tscn f72e0e8941d3997d7e742372d2f6672392907e44
+Reviewed-Content-Hash: Survive-the-Semester/scenes/Player/Weapons/Calculator.tscn b1ad7ba3fcb700bfe08a1c3e7c0f85268ea06e71
+Reviewed-Content-Hash: Survive-the-Semester/scenes/Player/Weapons/Laptop.tscn 1930d790991d886e6e44d97bd63831caa40ffad1
+Reviewed-Content-Hash: Survive-the-Semester/scenes/Player/Weapons/HolePunch.tscn e97740cc39889ea08297f9a0f3597692b8be3e6f
+Reviewed-Content-Hash: Survive-the-Semester/scenes/Player/Weapons/Eraser.tscn 760c2b20d03bc5563765b426ca05182360a1c03d
+Reviewed-Content-Hash: Survive-the-Semester/scenes/Player/Weapons/Coffee.tscn 854de2b9562e7c9403184d1076f060907c02ec72
+Reviewed-Content-Hash: Survive-the-Semester/design/waffen-konzept.md 0b4c9104801d31367787147e9381262a945bf6c1
+Reviewed-Content-Hash: Survive-the-Semester/design/balance-waffen.md 1651610256f2e5603e2c12e2f09ec4a31451117c

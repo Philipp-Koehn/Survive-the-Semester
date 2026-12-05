@@ -5,10 +5,10 @@ extends SceneTree
 # Mit Screenshots (ohne --headless):
 #   Godot --path . -s res://tests/integration/spieler/waffen_slots_test.gd -- bild
 # Ohne die Zeile "ERGEBNIS:" am Ende ist der Lauf nicht durchgelaufen und gilt als fehlgeschlagen.
-# Der lokale Spielstand wird gesichert, durch einen Teststand ersetzt und am Ende wiederhergestellt.
+# Der echte Spielstand wird nie angefasst: der Test nutzt ein eigenes MetaProgress mit eigener Datei unter user://test_saves/.
 
 const OUT := "res://production/qa/evidence/story-016-drei-waffen-slots/"
-const SAVE := "user://meta_progress.json"
+const SAVE := "user://test_saves/waffen_slots.json"
 const PEN := "res://scenes/Player/Weapons/Pen.tscn"
 const CALCULATOR := "res://scenes/Player/Weapons/Calculator.tscn"
 const LAPTOP := "res://scenes/Player/Weapons/Laptop.tscn"
@@ -19,16 +19,17 @@ var upgrades: Node
 var shots := false
 var checks := 0
 var fails := 0
-var old_save: Variant = null
 
 
 func _initialize() -> void:
 	shots = "bild" in OS.get_cmdline_user_args()
-	if FileAccess.file_exists(SAVE):
-		old_save = FileAccess.get_file_as_string(SAVE)
-	# Teststand mit dem Laptop als Startwaffe, vor dem ersten Zugriff auf MetaProgress.
+	# Teststand mit dem Laptop als Startwaffe, vor dem ersten Zugriff des Spiels auf MetaProgress.Instance.
 	# Der Skilltree des Laptops ist voll gekauft (Story 029), sonst wird keine Ultimate angeboten.
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SAVE.get_base_dir()))
 	_write(SAVE, '{"Credits":0,"UnlockedStarters":["%s"],"SelectedStarter":"%s","PassiveLevels":[0,0,0],"SkillTrees":{"%s":[0,0,0,0]}}' % [LAPTOP, LAPTOP, LAPTOP])
+	var meta: RefCounted = load("res://scripts/Player/MetaProgress.cs").new()
+	meta.call("Open", SAVE, null, null)
+	meta.call("MakeCurrent")
 
 	main = load("res://main.tscn").instantiate()
 	# Keine Wellen und Spawns: der Test braucht keine Gegner
@@ -41,10 +42,8 @@ func _initialize() -> void:
 
 
 func _finalize() -> void:
-	if old_save != null:
-		_write(SAVE, old_save)
-	else:
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE.get_base_dir()))
 
 
 func _write(path: String, text: String) -> void:
@@ -68,10 +67,11 @@ func _run() -> void:
 	_check("Zweite Waffe passt", inventory.call("TryAddWeapon", load(PEN)))
 	var cards := await _offer()
 	_check("Mit 2 Waffen wird eine neue Waffe angeboten", _contains(cards, "Neue Waffe"))
-	# Eine Karte ohne neue Waffe wählen, damit ein Platz frei bleibt
-	var pick := 0 if not "Neue Waffe" in cards[0] else 1
-	await _press_key([KEY_1, KEY_2][pick])
-	_check("Die Auswahl per Zahlentaste schließt das Level-Up", not upgrades.get("IsChoosing"))
+	# Die erste Karte ohne neue Waffe wählen, damit ein Platz frei bleibt (die Reihenfolge der Karten ist zufällig)
+	var pick := cards.find_custom(func(text): return not "Neue Waffe" in text)
+	_check("Mit 2 Waffen wird auch ein Level angeboten", pick >= 0)
+	upgrades.call("Choose", pick)
+	_check("Die Auswahl einer Karte schließt das Level-Up", not upgrades.get("IsChoosing"))
 
 	_check("Dritte Waffe passt", inventory.call("TryAddWeapon", load(PEN)))
 	_check("Vierte Waffe wird abgelehnt", not inventory.call("TryAddWeapon", load(CALCULATOR)))

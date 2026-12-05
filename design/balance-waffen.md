@@ -1,6 +1,6 @@
 # Balance: Waffen, Spielerwerte und Fortschritt
 
-Story 009 · Stand 2026-11-16, Waffen Stand 2026-12-03 (Story 018, alle 6 Waffen; Laptop Story 023) · Werte aus den Szenen und Skripten gerechnet, nicht geschätzt.
+Story 009 · Stand 2026-11-16, Waffen Stand 2026-12-04 (Story 018, alle 6 Waffen; Laptop Story 023; Waffen-Level Story 028) · Werte aus den Szenen und Skripten gerechnet, nicht geschätzt.
 Quellen: `Weapon.cs` mit `PenWeapon.cs`, `CalculatorWeapon.cs`, `LaptopWeapon.cs`, `HolePunchWeapon.cs`, `EraserWeapon.cs`, `EraserProjectile.cs`, `CoffeeWeapon.cs`, `PlayerStats.cs`,
 `Pen/Calculator/Laptop/HolePunch/Eraser/Coffee.tscn`, `ExperienceSystem.cs`,
 `PassiveUpgrades.tres`, `RunManager.cs`, Gegner nur gelesen (`scenes/enemies/*.tscn`, `WaveManager.cs`).
@@ -15,12 +15,13 @@ Krit (10 % × Faktor 2) erhöht den Erwartungswert um ×1,10, Schadens-Multiplik
 | Waffe | L1 | L2 | L3 | L4 | Ultimate |
 |---|---|---|---|---|---|
 | Stift (10, +10 pro Level, 2,0 s) | 10 / 2,00 = 5,00 | 20 / 1,95 = 10,26 | 30 / 1,90 = 15,79 | 40 / 1,85 = 21,62 | 80 / 1,85 = 43,24 |
-| Taschenrechner (5, +2, 1,2 s), pro Gegner im Radius 120 px | 5 / 1,20 = 4,17 | 7 / 1,15 = 6,09 | 9 / 1,10 = 8,18 | 11 / 1,05 = 10,48 | 22 / 1,05 = 20,95 |
+| Taschenrechner (5, +2, 1,2 s), pro Gegner im Radius (100 / 115 / 130 / 145 px, Story 028) | 5 / 1,20 = 4,17 | 7 / 1,15 = 6,09 | 9 / 1,10 = 8,18 | 11 / 1,05 = 10,48 | 22 / 1,05 = 20,95 |
 | Laptop (5, +2, 2,5 s), nur das Ziel, 350 px | 5 / 2,50 = 2,00 | 7 / 2,45 = 2,86 | 9 / 2,40 = 3,75 | 11 / 2,35 = 4,68 | 22 / 2,35 = 9,36 |
-| Locher ganz nah (26, +10, 2,4 s), pro Gegner im Kegel 60° | 26 / 2,40 = 10,83 | 36 / 2,35 = 15,32 | 46 / 2,30 = 20,00 | 56 / 2,25 = 24,89 | 2 × 56 / 2,25 = 49,78, mit Brand 59,78 |
+| Locher ganz nah (26, +10, 2,4 s), pro Gegner im Kegel (50° / 60° / 70° / 80°, Story 028) | 26 / 2,40 = 10,83 | 36 / 2,35 = 15,32 | 46 / 2,30 = 20,00 | 56 / 2,25 = 24,89 | 2 × 56 / 2,25 = 49,78, mit Brand 59,78 |
 | Locher am Rand der Reichweite (30 %) | 8 / 2,40 = 3,33 | 11 / 2,35 = 4,68 | 14 / 2,30 = 6,09 | 17 / 2,25 = 7,56 | 2 × 17 / 2,25 = 15,11, mit Brand 25,11 |
 | Radiergummi (6, +2, 1,8 s), pro getroffenem Gegner, 400 px | 6 / 1,80 = 3,33 | 8 / 1,75 = 4,57 | 10 / 1,70 = 5,88 | 12 / 1,65 = 7,27 | 12 / 1,65 = 7,27 |
-| Radiergummi, gesamt bei vollen Treffern (4, Ultimate 10) | 13,33 | 18,29 | 23,53 | 29,09 | 72,73 |
+| Radiergummi, gesamt bei vollen Treffern (2 / 3 / 4 / 5 seit Story 028, Ultimate 10) | 6,67 | 13,71 | 23,53 | 36,36 | 72,73 |
+| Stift, gesamt bei Gegnern auf einer Linie (1 / 1 / 2 / 3 Gegner seit Story 028, Ultimate alle) | 5,00 | 10,26 | 31,58 | 64,86 | 43,24 je Gegner |
 | Kaffeebecher | kein Schaden | kein Schaden | kein Schaden | kein Schaden | kein Schaden |
 
 - Rollen: Der Stift ist der Boss-Töter, aus der Entfernung ab Level 2 die stärkste Waffe gegen ein einzelnes Ziel (direkt am Gegner ist der Locher stärker). Er tötet einen Standardgegner (10 HP) mit einem Treffer, einen Hausaufgaben-Stapel (40 HP) mit 4 (L2 und L3 mit 2, L4 mit 1), jeweils ohne die Wochen-Skalierung der Gegner. Er schafft aber nur etwa 0,5 Kills pro Sekunde und liegt damit schon ab Woche 1 unter der Spawnrate (0,67 pro Sekunde). Stehenbleiben reicht also nicht, Flächenschaden wird früh gebraucht.
@@ -43,14 +44,14 @@ Quellen: `LaptopWeapon.cs`, `CrashZoneChain.cs`, `Laptop.tscn`. Startwerte, noch
 | Cooldown | 2,50 s | 2,45 s | 2,40 s | 2,35 s | 2,35 s |
 | Reichweite | 350 px | 350 px | 350 px | 350 px | 525 px |
 | Zonenradius | 80 px | 100 px | 120 px | 140 px | 140 px |
-| Zonen pro Schuss, höchstens | 1 | 1 | 1 | 1 | 4 |
+| Zonen pro Schuss, höchstens | 1 | 1 | 1 | 2 (Story 028) | 4 |
 | Anteil der Zeit, in der eine Zone liegt (2,0 s / Cooldown) | 80 % | 82 % | 83 % | 85 % | 85 % |
 | Durchschnittstempo eines Bosses, der in jeder Zone stehen bleibt | 80 % | 80 % | 79 % | 79 % | 79 % |
 
 - Die letzten beiden Zeilen sind Obergrenzen der Wirkung: Gegner laufen aus der Zone heraus. Bei 120 px/s und halbem Tempo braucht ein Standardgegner von der Mitte bis zum Rand 1,3 s (L1) bis 2,3 s (L4), wenn er geradeaus läuft.
 - Die Zonendauer (2,0 s) ist kürzer als jeder Cooldown ohne Buff. Beim nächsten Schuss liegt dann keine Zone mehr, die Regel „Gegner außerhalb zuerst“ wirkt also erst, wenn der Cooldown unter 2,0 s fällt (mit Kaffee-Buff ab L2: 1,96 bis 1,88 s).
 
-**Zone.** Radius `ZoneRadius` = 80 px plus `ZoneRadiusPerLevel` = 20 px je Level. Er wächst nicht mit der Reichweite. **Schaden nimmt nur das Ziel**, die DPS gelten also für einen Gegner.
+**Zone.** Radius `ZoneRadius` = 80 px plus `ZoneRadiusPerLevel` = 20 px je Level. Er wächst nicht mit der Reichweite. Auf der höchsten Level (L4, auch ohne Ultimate) springt die Kette einmal weiter (`MaxLevelJumps` = 1, Story 028), also zwei Zonen pro Schuss. **Schaden nimmt nur das Ziel**, die DPS gelten also für einen Gegner.
 
 **Ultimate „Netzwerk-Absturz“.** Von der letzten Zone springt die Kette auf den nächsten Gegner (zum Mittelpunkt dieser Zone), dessen Mittelpunkt in keiner Zone der Kette liegt und höchstens `JumpRange` = 120 px vom Zonenrand entfernt ist (bei 140 px Radius also 260 px von der Mitte). Höchstens `MaxJumps` = 3 Sprünge, also 4 Zonen. Alle entstehen gleichzeitig. Die Ultimate gibt weiterhin Schaden × 2 und Reichweite × 1,5.
 
@@ -60,11 +61,11 @@ Quellen: `LaptopWeapon.cs`, `CrashZoneChain.cs`, `Laptop.tscn`. Startwerte, noch
 
 Startwerte aus `waffen-konzept.md`, noch nicht erprobt.
 
-**Locher (Schrotflinte, geändert am 03.12.2026).** Konfetti-Kegel von `ConeAngleDegrees` = 60° in Richtung des nächsten Gegners. Jeder Gegner, dessen Mittelpunkt im Kegel liegt, wird einmal getroffen, ein Schadenswurf pro Salve. Alle Entfernungen zählen vom Spieler bis zum Gegnerrand (Mittelpunktabstand minus Körperradius). Reichweite 110 px, Ultimate 165 px. Voller Schaden bis `FullDamageDistance` = 45 px (Berührung = 28 px), dann linear bis `MinDamageFactor` = 0,3 an der Reichweitengrenze. Ultimate „Doppellochung“: zweite Salve nach `SecondSalvoDelay` = 0,25 s in dieselbe Richtung, mit eigenem Schadenswurf. Sie entfällt, wenn bis dahin eine andere Waffe gewählt ist. Die Ultimate-Werte gelten, wenn beide Salven treffen.
+**Locher (Schrotflinte, geändert am 03.12.2026).** Konfetti-Kegel von `ConeAngleDegrees` = 50° plus `ConeAnglePerLevel` = 10° je Level (50° / 60° / 70° / 80°, Story 028; vorher fest 60°) in Richtung des nächsten Gegners. Jeder Gegner, dessen Mittelpunkt im Kegel liegt, wird einmal getroffen, ein Schadenswurf pro Salve. Alle Entfernungen zählen vom Spieler bis zum Gegnerrand (Mittelpunktabstand minus Körperradius). Reichweite 140 px (am 04.12.2026 von 110 vergrößert), Ultimate 210 px. Voller Schaden bis `FullDamageDistance` = 45 px (Berührung = 28 px), dann linear bis `MinDamageFactor` = 0,3 an der Reichweitengrenze. Ultimate „Doppellochung“: zweite Salve nach `SecondSalvoDelay` = 0,25 s in dieselbe Richtung, mit eigenem Schadenswurf. Sie entfällt, wenn bis dahin eine andere Waffe gewählt ist. Die Ultimate-Werte gelten, wenn beide Salven treffen.
 
 **Brand (nur Ultimate).** `BurnDamage` = 5 alle `BurnInterval` = 0,5 s, `BurnDuration` = 3 s (6 Ticks), Quellen `BurnEffect.cs`, `HolePunchWeapon.cs`. Der Brandschaden wird je Salve mit Schadens-Multiplikator, Buff und Krit gewürfelt. Er fällt nicht mit der Entfernung ab und stapelt nicht. Solange der Abstand zwischen zwei Treffern unter 3 s liegt, brennt das Ziel dauerhaft (10 DPS).
 
-**Radiergummi.** Zuerst der am weitesten entfernte Gegner in Reichweite (400 px, Ultimate 600 px), dann der nächste im Umkreis `SearchRadius` = 200 px. `FlightSpeed` 450 px/s, `Lifetime` 2,5 s, `HitRadius` 16 px, höchstens `MaxHits` = 4 Treffer, jeder Gegner einmal pro Wurf, ein Schadenswurf pro Wurf. Ohne nächstes Ziel fliegt es geradeaus, prallt von Wänden und Hindernissen ab und sucht weiter. Ultimate „Krümel-Teilung“: beim ersten Treffer `SplitCount` = 3 Teilstücke (`SplitSpreadDegrees` = 40°), je `SplitHits` = 3 Treffer, mit neuer Lebensdauer. Höchstens 10 Treffer pro Wurf.
+**Radiergummi.** Zuerst der am weitesten entfernte Gegner in Reichweite (400 px, Ultimate 600 px), dann der nächste im Umkreis `SearchRadius` = 200 px. `FlightSpeed` 450 px/s, `Lifetime` 2,5 s, `HitRadius` 16 px, höchstens `MaxHits` = 2 plus `MaxHitsPerLevel` = 1 je Level Treffer (2 / 3 / 4 / 5, Story 028; vorher fest 4), jeder Gegner einmal pro Wurf, ein Schadenswurf pro Wurf. Ohne nächstes Ziel fliegt es geradeaus, prallt von Wänden und Hindernissen ab und sucht weiter. Ultimate „Krümel-Teilung“: beim ersten Treffer `SplitCount` = 3 Teilstücke (`SplitSpreadDegrees` = 40°), je `SplitHits` = 3 Treffer, mit neuer Lebensdauer. Höchstens 10 Treffer pro Wurf.
 
 **Kaffeebecher.** Wird getrunken, wenn er gewählt und bereit ist. Schaden × `BuffDamageMultiplier` 1,25, Angriffs-Cooldown × `BuffCooldownMultiplier` 0,8 (nur für Cooldowns, die im Buff beginnen), Ultimate zusätzlich Lauftempo × 1,3 und keine Verlangsamung. Der eigene Cooldown wird nicht verkürzt.
 
@@ -93,7 +94,7 @@ DPS = Gegner auf der Linie × 80 / 1,85.
 
 Gegen ein einzelnes Ziel (Boss) ändert sich nichts.
 
-**Nachleuchten (Taschenrechner).** Jeder Puls lässt an der Pulsstelle ein Feld mit dem Radius der Waffe (180 px) liegen. Es folgt dem Spieler nicht, bleibt `AfterglowDuration` = 1,0 s und macht alle `AfterglowTickInterval` = 0,5 s Schaden, also 2 Treffer (nach 0,5 s und 1,0 s). Tickschaden = max(1; Pulsschaden × `AfterglowDamageFraction` 0,25), gerundet mit `Mathf.RoundToInt` (bei ,5 zur geraden Zahl). Pulsschaden ist der gewürfelte Wert, ein Krit-Puls gibt also auch ein stärkeres Feld.
+**Nachleuchten (Taschenrechner).** Jeder Puls lässt an der Pulsstelle ein Feld mit dem Radius der Waffe liegen (seit Story 028 auf Level 4 mit Ultimate 217,5 px, vorher 180 px). Es folgt dem Spieler nicht, bleibt `AfterglowDuration` = 1,0 s und macht alle `AfterglowTickInterval` = 0,5 s Schaden, also 2 Treffer (nach 0,5 s und 1,0 s). Tickschaden = max(1; Pulsschaden × `AfterglowDamageFraction` 0,25), gerundet mit `Mathf.RoundToInt` (bei ,5 zur geraden Zahl). Pulsschaden ist der gewürfelte Wert, ein Krit-Puls gibt also auch ein stärkeres Feld.
 
 Ohne Krit: Puls 22, Tick 6 (aus 5,5). DPS pro Gegner = (22 + Ticks × 6) / 1,05.
 
@@ -111,6 +112,40 @@ Ohne Krit: Puls 22, Tick 6 (aus 5,5). DPS pro Gegner = (22 + Ticks × 6) / 1,05.
 
 - Seit Story 017 liegt der Stift gegen ein **einzelnes** Ziel wieder klar vorne (43,24 gegen höchstens 32,38 DPS des Taschenrechners mit Nachleuchten).
 - Der Stift mit Ultimate trifft Gruppen nur, wenn die Gegner in einer Linie stehen, dann aber mit mehr Schaden pro Gegner als der Taschenrechner (43,24 gegen höchstens 32,38 DPS). Reichweite 375 gegen 180 px.
+
+### Waffen-Level sichtbar (Story 028, Stand 2026-12-04)
+
+Quellen: `upgrade-konzept.md` Abschnitt 3, `Weapon.cs` (`RangePerLevel`), `PenWeapon.cs`, `LaptopWeapon.cs`, `HolePunchWeapon.cs`, `EraserWeapon.cs`, `CoffeeWeapon.cs` und die sechs Szenen. Startwerte, noch nicht erprobt (Story 011). Schaden und Cooldown je Level bleiben, die DPS je Gegner in der Tabelle oben ändern sich nicht. Neu ist, wie viele Gegner oder wie viel Fläche ein Schuss erreicht. Ohne Krit, Schadens-Multiplikator 1,0, ohne Skilltree.
+
+| Waffe | L1 | L2 | L3 | L4 | Ultimate |
+|---|---|---|---|---|---|
+| Stift: Größe, Tempo | 0,7, 600 px/s | 1,0, 700 px/s | 1,0, 700 px/s | 1,0, 700 px/s | wie L4 |
+| Stift: Gegner pro Schuss auf einer Linie | 1 | 1 | 2 | 3 | alle auf der Linie |
+| Stift: Gesamt-DPS, Gegner auf der Linie | 5,00 | 10,26 | 2 × 15,79 = 31,58 | 3 × 21,62 = 64,86 | n × 43,24 |
+| Taschenrechner: Radius | 100 px | 115 px | 130 px | 145 px | 217,5 px (145 × 1,5) |
+| Taschenrechner: Fläche gegenüber bisher (120 px) | 0,69 | 0,92 | 1,17 | 1,46 | 3,29 (Radius 217,5 gegen 120) |
+| Taschenrechner: DPS je Gegner | 4,17 | 6,09 | 8,18 | 10,48 | 20,95 |
+| Taschenrechner: Gesamt-DPS bei gleicher Gegnerdichte (Gegner im alten Radius = 1) | 2,89 | 5,59 | 9,60 | 15,30 | |
+| Laptop: Zonenradius | 80 px | 100 px | 120 px | 140 px | 140 px |
+| Laptop: Zonen pro Schuss, höchstens | 1 | 1 | 1 | 2 | 4 |
+| Laptop: Zonenfläche pro Schuss, höchstens (px², bei Überlappung weniger) | 20 106 | 31 416 | 45 239 | 123 150 | 246 301 |
+| Laptop: DPS aufs Ziel | 2,00 | 2,86 | 3,75 | 4,68 | 9,36 |
+| Locher: Kegel | 50° | 60° | 70° | 80° | 80° |
+| Locher: Fläche gegenüber bisher (60°, 110 px) | 1,35 | 1,62 | 1,89 | 2,16 | 4,86 (Radius 210 px) |
+| Locher: DPS je Gegner ganz nah | 10,83 | 15,32 | 20,00 | 24,89 | 49,78 + 10 Brand |
+| Locher: Gesamt-DPS ganz nah bei gleicher Gegnerdichte (Gegner im alten 60°-Kegel mit 110 px = 1) | 14,62 | 24,82 | 37,78 | 53,69 | |
+| Radiergummi: Treffer pro Wurf | 2 | 3 | 4 | 5 | 10 (Teilung) |
+| Radiergummi: DPS je Treffer | 3,33 | 4,57 | 5,88 | 7,27 | 7,27 |
+| Radiergummi: Gesamt-DPS bei vollen Treffern | 6,67 | 13,71 | 23,53 | 36,36 | 72,73 |
+| Kaffeebecher: Dampfschwaden, zweiter Ring | 1, nein | 2, nein | 3, nein | 3, ja | wie L4 |
+
+- **Stift:** Der Durchschlag trifft Gegner, deren Mittelpunkt höchstens `PierceHalfWidth` = 20 px neben der Linie Spieler–Einschlag liegt, hinter dem Ziel und höchstens `Range` vom Spieler entfernt, die nächsten zuerst, mit demselben Schadenswurf. Ein Boss zählt je Schuss einmal. Gegen ein einzelnes Ziel (Boss) bleibt der Stift bei 5,00 / 10,26 / 15,79 / 21,62 DPS, die Rolle als Boss-Töter ändert sich nicht, nur das Geschoss ist auf Level 1 langsamer und dünner. Der Gesamt-DPS gilt nur, wenn alle auf einer Linie stehen. Zum Vergleich auf Level 3: 2 Gegner im Radius bringen dem Taschenrechner 2 × 8,18 = 16,36 DPS, dem Stift 31,58, wenn beide auf einer Linie stehen. Der Stift braucht die Linie, der Taschenrechner nur den Radius, die Schwarm-Rolle bleibt beim Taschenrechner (er trifft ab 4 Gegnern im Radius mehr als der Stift mit voller Linie: 4 × 8,18 = 32,73).
+- **Taschenrechner:** Die Ultimate gibt Reichweite × 1,5. Der Radius des Pulses und des Nachleuchten-Felds wächst deshalb von 180 auf 217,5 px (Fläche × 1,46). Das ist eine Folge des Level-Radius, keine eigene Änderung der Ultimate. Bleibt das Feld zu groß, ist die Stellschraube `Range` und `RangePerLevel` in `Calculator.tscn`. Die Reichweite zum Zielen (`FindNearestEnemy`) ist dieselbe Zahl: Auf Level 1 pulst die Waffe erst, wenn ein Gegner im Umkreis von 100 px steht (vorher 120 px).
+- **Laptop:** Der Radius wuchs schon vorher mit dem Level. Neu ist nur der Sprung auf Level 4. Er springt zum nächsten Gegner außerhalb der Zone, höchstens `JumpRange` = 120 px vom Zonenrand, und legt dort eine zweite Zone von 140 px. Ohne passenden Gegner bleibt es bei einer Zone. Der Laptop macht weiter nur dem Ziel Schaden.
+- **Locher:** Die Fläche gilt für den vollen Radius, der Schaden fällt mit der Entfernung ab (siehe oben). Der Gesamt-DPS ist daher die Obergrenze für Gegner ganz nah. Skilltree „+20 % Reichweite“ multipliziert die Reichweite, der Winkel bleibt.
+- **Radiergummi:** Auf Level 1 trifft ein Wurf nur 2 Gegner (vorher 4), auf Level 4 5 (vorher 4). Ultimate und Skilltree unverändert.
+- **Kaffeebecher:** nur Optik, die Werte der Tabelle in Abschnitt 1 bleiben.
+- **Skilltree (Story 029):** Die Wahlen wirken auf die Level-Werte. „+15 % Radius“ des Taschenrechners und „+20 % Reichweite“ von Locher und Radiergummi multiplizieren die Reichweite auch für den Pro-Level-Zuwachs (`Weapon.RangePerLevel` wird mit dem Reichweiten-Faktor des Skilltrees multipliziert, die Ultimate folgt danach).
 
 ## 2. Spielerwerte gegen Gegnerschaden pro Woche
 
@@ -229,6 +264,28 @@ Story 023 (2026-12-03, vom Nutzer geändert, noch nicht erprobt). Schaden, Coold
 | `NetworkCrashRadius` | `Laptop.tscn` | 250 px → entfällt | Die Ultimate bildet eine Kette aus 140-px-Zonen. |
 | `JumpRange` / `MaxJumps` | `Laptop.tscn` | neu: 120 px / 3 | Ultimate „Netzwerk-Absturz“. |
 | `NetworkCrashVisualDuration` | `Laptop.tscn` | 0,35 s → entfällt | Die Zonen sind für ihre ganze Dauer zu sehen. |
+
+Story 028 (2026-12-04, Werte aus `upgrade-konzept.md` Abschnitt 3, noch nicht erprobt):
+
+| Wert | Datei | alt → neu | Begründung |
+|---|---|---|---|
+| `RangePerLevel` | `scripts/Player/Weapons/Weapon.cs` (Standard für alle Waffen) | neu: 0 | Reichweite je Level, vom Skilltree-Reichweiten-Faktor multipliziert. Nur der Taschenrechner nutzt es. |
+| `Range` Taschenrechner | `Calculator.tscn` | 120 → 100 | Pulsradius auf Level 1: 100 px (L1 bewusst schwach). |
+| `RangePerLevel` Taschenrechner | `Calculator.tscn` | neu: 15 px | Radius 100 / 115 / 130 / 145 px. Ultimate: bis 217,5 px statt 180. |
+| `ProjectileSpeed` Stift | `Pen.tscn` | 700 (Code-Standard, nicht in der Szene) → 600 | Level 1: langsames Geschoss. |
+| `ProjectileScale` Stift | `Pen.tscn` | neu: 0,7 | Level 1: dünnes Geschoss (vorher 1,0). |
+| `GrownFromLevel` Stift | `Pen.tscn` | neu: 2 | Ab Level 2 größer und schneller. |
+| `GrownProjectileSpeed` Stift | `Pen.tscn` | neu: 700 px/s | Entspricht dem bisherigen Tempo. |
+| `GrownProjectileScale` Stift | `Pen.tscn` | neu: 1,0 | Entspricht der bisherigen Größe. |
+| `FirstPierceLevel` Stift | `Pen.tscn` | neu: 3 | Durchschlag 1 Gegner auf Level 3, 2 auf Level 4. |
+| `MaxLevelJumps` Laptop | `Laptop.tscn` | neu: 1 | Ein Sprung (zweite Zone) auf Level 4. `ZoneRadius` / `ZoneRadiusPerLevel` bleiben (80 / 100 / 120 / 140 px). |
+| `ConeAngleDegrees` Locher | `HolePunch.tscn` | 60 → 50 | Kegel auf Level 1: 50°. |
+| `ConeAnglePerLevel` Locher | `HolePunch.tscn` | neu: 10° | Kegel 50° / 60° / 70° / 80°. |
+| `Range` Locher | `HolePunch.tscn` | 110 → 140 px | Nutzer nach dem Spieltest (04.12.2026): Reichweite soll größer sein. Ultimate 210 statt 165 px. Voller Schaden weiter bis 45 px, der Abfall auf 30 % liegt jetzt auf 140 px. |
+| `MaxHits` Radiergummi | `Eraser.tscn` | 4 → 2 | Treffer pro Wurf auf Level 1: 2. |
+| `MaxHitsPerLevel` Radiergummi | `Eraser.tscn` | neu: 1 | 2 / 3 / 4 / 5 Treffer pro Wurf. |
+| `SteamCount`, `SteamCountPerLevel`, `MaxSteamCount` Kaffeebecher | `Coffee.tscn` | Dampf fest 3 (Konstante im Code) → 1 / +1 / höchstens 3 | Nur Optik: 1 / 2 / 3 / 3 Dampfschwaden. |
+| `SecondRingFromLevel` Kaffeebecher | `Coffee.tscn` | neu: 4 | Nur Optik: zweiter Ring auf Level 4. |
 
 ## 6. Probelauf bis mindestens Woche 7
 

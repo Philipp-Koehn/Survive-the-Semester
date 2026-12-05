@@ -22,12 +22,6 @@ public sealed class EraserThrow
     /// <summary>Krümelspur: die gemeinsame Spur. Null = ohne.</summary>
     public CrumbTrail Trail { get; init; }
 
-    /// <summary>Bumerang: Symbol am Wendepunkt. Null = keins.</summary>
-    public Texture2D ReturnSymbol { get; init; }
-
-    /// <summary>Radierschwung: Symbol an jedem verstärkten Treffer. Null = keins.</summary>
-    public Texture2D SwingSymbol { get; init; }
-
     /// <summary>Gegner, die auf einem Rückflug schon getroffen wurden (Instanz-IDs).</summary>
     public HashSet<ulong> ReturnHits { get; } = new();
 

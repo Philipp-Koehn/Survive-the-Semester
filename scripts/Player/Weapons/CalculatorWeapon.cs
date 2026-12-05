@@ -70,10 +70,12 @@ public partial class CalculatorWeapon : Weapon
     [Export]
     public int SolarShield { get; set; } = 2;
 
-    // Nur Aussehen. Die Symbole liegen über dem Text der Pulswelle.
-    private const float SymbolLift = 88.0f;
-    private static readonly Color EchoColor = new(1.0f, 0.55f, 0.15f);
-    private static readonly Color SolarColor = new(1.0f, 0.9f, 0.2f);
+    // Nur Aussehen.
+    private const float HitSignScale = 1.0f;
+    private const double HitSignSeconds = 0.4;
+    private const float HitSignRise = 16.0f;
+    private const float HitSignSpread = 8.0f;
+    private static readonly Color CompoundGoldColor = new(1.0f, 0.82f, 0.15f);
 
     // Nachrechnen: der ausstehende zweite Puls.
     private double _echoLeft;
@@ -88,8 +90,7 @@ public partial class CalculatorWeapon : Weapon
             _echoLeft -= delta;
             if (_echoLeft <= 0)
             {
-                Pulse(_echoDamage, EchoColor);
-                ShowSkillAbovePlayer(2, SymbolLift);
+                Pulse(_echoDamage, PulseColor, true);
             }
         }
 
@@ -117,7 +118,7 @@ public partial class CalculatorWeapon : Weapon
     }
 
     // Ein Puls um die aktuelle Position mit allen Skilltree-Effekten.
-    private void Pulse(int damage, Color color)
+    private void Pulse(int damage, Color color, bool echo = false)
     {
         var hits = new List<Node2D>();
         foreach (Node node in GetTree().GetNodesInGroup("enemies"))
@@ -137,25 +138,36 @@ public partial class CalculatorWeapon : Weapon
             float bonus = Mathf.Min(CompoundMaxBonus, CompoundBonusPerHit * hits.Count);
             damage = Mathf.RoundToInt(damage * (1.0f + bonus));
             caption = $"+{Mathf.RoundToInt(bonus * 100.0f)} %";
-            ShowSkillAbovePlayer(3, SymbolLift);
+            // Zinseszins: je höher der Bonus, desto goldener die Welle.
+            color = PulseColor.Lerp(CompoundGoldColor, CompoundMaxBonus > 0.0f ? bonus / CompoundMaxBonus : 0.0f);
         }
 
-        foreach (Node2D hit in hits)
+        for (int i = 0; i < hits.Count; i++)
         {
+            Node2D hit = hits[i];
+            // Ort vor dem Treffer merken: der Gegner kann daran sterben.
+            Vector2 hitPosition = hit.GlobalPosition;
             hit.Call("TakeDamage", damage);
+            if (SymbolTextures.Count > 0)
+            {
+                // Je Treffer ein anderes Rechenzeichen, leicht versetzt, damit sie sich nicht decken.
+                var offset = new Vector2((i % 3 - 1) * HitSignSpread, 0.0f);
+                SpriteBurst.Spawn(this, hitPosition + offset, new[] { SymbolTextures[i % SymbolTextures.Count] },
+                    HitSignScale, HitSignSeconds, Vector2.Up * HitSignRise);
+            }
+
             if (HasSkill(2, SkillSide.B) && hit is Enemy enemy)
             {
-                TimedSlow.Apply(enemy, "wurzelziehen", RootSlowFactor, RootSlowDuration, PulseColor);
-                ShowSkillOnEnemy(enemy, 2);
+                TimedSlow.Apply(enemy, "wurzelziehen", RootSlowFactor, RootSlowDuration);
+                StateMark.Apply(enemy, StateMarkKind.Root, RootSlowDuration);
             }
         }
 
         if (HasSkill(3, SkillSide.B) && hits.Count >= SolarMinHits)
         {
             Stats?.RestoreShield(SolarShield);
-            color = SolarColor;
             caption = $"+{SolarShield} Schild";
-            ShowSkillAbovePlayer(3, SymbolLift);
+            SolarDots.Spawn(this);
         }
 
         if (HasUltimate)
@@ -172,6 +184,7 @@ public partial class CalculatorWeapon : Weapon
             SymbolTextures = SymbolTextures,
             WaveColor = color,
             Caption = caption,
+            Echo = echo,
         });
         ShowFlash();
     }
